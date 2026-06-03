@@ -1,0 +1,478 @@
+{
+  "me/ichun/mods/portalgun/client/core/EquipPortalGunHandler": {
+    "name": "me/ichun/mods/portalgun/client/core/EquipPortalGunHandler",
+    "interfaces": [
+      "me/ichun/mods/ichunutil/client/render/item/ItemRenderingHelper$SwingProofHandler$IItemEquippedHandler"
+    ]
+  },
+  "me/ichun/mods/portalgun/client/core/EventHandlerClient": {
+    "name": "me/ichun/mods/portalgun/client/core/EventHandlerClient",
+    "annotations": [
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onModelRegistry(Lnet/minecraftforge/client/event/ModelRegistryEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onModelBake(Lnet/minecraftforge/client/event/ModelBakeEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onKeyEvent(Lme/ichun/mods/ichunutil/client/keybind/KeyEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onRenderTick(Lnet/minecraftforge/fml/common/gameevent/TickEvent$RenderTickEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onClientTick(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onClientDisconnect(Lnet/minecraftforge/fml/common/network/FMLNetworkEvent$ClientDisconnectionFromServerEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onHandRender(Lnet/minecraftforge/client/event/RenderHandEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onFovModifierEvent(Lnet/minecraftforge/client/event/EntityViewRenderEvent$FOVModifier;)V"
+      }
+    ]
+  },
+  "me/ichun/mods/portalgun/client/render/ItemRenderPortalGun": {
+    "name": "me/ichun/mods/portalgun/client/render/ItemRenderPortalGun",
+    "interfaces": [
+      "me/ichun/mods/ichunutil/client/model/item/IModelBase"
+    ]
+  },
+  "me/ichun/mods/portalgun/client/render/RenderPortalProjectile$RenderFactory": {
+    "name": "me/ichun/mods/portalgun/client/render/RenderPortalProjectile$RenderFactory",
+    "interfaces": [
+      "net/minecraftforge/fml/client/registry/IRenderFactory"
+    ]
+  },
+  "me/ichun/mods/portalgun/client/render/TileEntityRendererPortalMaster$PortalShaderCallback": {
+    "name": "me/ichun/mods/portalgun/client/render/TileEntityRendererPortalMaster$PortalShaderCallback",
+    "interfaces": [
+      "me/ichun/mods/ichunutil/client/render/ShaderHelper$IShaderCallback"
+    ]
+  },
+  "me/ichun/mods/portalgun/client/sound/PortalAmbienceSound": {
+    "name": "me/ichun/mods/portalgun/client/sound/PortalAmbienceSound",
+    "interfaces": [
+      "net/minecraft/client/audio/ITickableSound"
+    ]
+  },
+  "me/ichun/mods/portalgun/common/PortalGun": {
+    "name": "me/ichun/mods/portalgun/common/PortalGun",
+    "annotations": [
+      {
+        "type": "CLASS",
+        "name": "Lnet/minecraftforge/fml/common/Mod;",
+        "target": "me/ichun/mods/portalgun/common/PortalGun",
+        "values": {
+          "acceptableRemoteVersions": {
+            "value": "[7.1.0,7.2.0)"
+          },
+          "acceptedMinecraftVersions": {
+            "value": "[1.12,1.13)"
+          },
+          "certificateFingerprint": {
+            "value": "4db5c2bd1b556f252a5b8b54b256d381b2a0a6b8"
+          },
+          "dependencies": {
+            "value": "required-after:ichunutil@[7.2.0,8.0.0)"
+          },
+          "guiFactory": {
+            "value": "me.ichun.mods.ichunutil.common.core.config.GenericModGuiFactory"
+          },
+          "modid": {
+            "value": "portalgun"
+          },
+          "name": {
+            "value": "PortalGun"
+          },
+          "version": {
+            "value": "7.1.0"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lnet/minecraftforge/fml/common/Mod$Instance;",
+        "target": "instance",
+        "value": {
+          "value": "portalgun"
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lnet/minecraftforge/fml/common/SidedProxy;",
+        "target": "proxy",
+        "values": {
+          "clientSide": {
+            "value": "me.ichun.mods.portalgun.client.core.ProxyClient"
+          },
+          "serverSide": {
+            "value": "me.ichun.mods.portalgun.common.core.ProxyCommon"
+          }
+        }
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/Mod$EventHandler;",
+        "target": "onPreInit(Lnet/minecraftforge/fml/common/event/FMLPreInitializationEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/Mod$EventHandler;",
+        "target": "onPostInit(Lnet/minecraftforge/fml/common/event/FMLPostInitializationEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/Mod$EventHandler;",
+        "target": "onServerStopping(Lnet/minecraftforge/fml/common/event/FMLServerStoppingEvent;)V"
+      }
+    ]
+  },
+  "me/ichun/mods/portalgun/common/core/ChunkLoadHandler": {
+    "name": "me/ichun/mods/portalgun/common/core/ChunkLoadHandler",
+    "interfaces": [
+      "net/minecraftforge/common/ForgeChunkManager$LoadingCallback"
+    ]
+  },
+  "me/ichun/mods/portalgun/common/core/Config": {
+    "name": "me/ichun/mods/portalgun/common/core/Config",
+    "annotations": [
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "entityGrabWeightBase",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntMinMax;",
+        "target": "entityGrabWeightBase",
+        "values": {
+          "min": {
+            "type": "INT",
+            "value": "0"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "maxShootDistance",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          },
+          "useSession": {
+            "type": "BOOL",
+            "value": "true"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntMinMax;",
+        "target": "maxShootDistance",
+        "values": {
+          "min": {
+            "type": "INT",
+            "value": "1"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "canFireThroughGlass",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          },
+          "useSession": {
+            "type": "BOOL",
+            "value": "true"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "canFireThroughGlass"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "canFireThroughLiquid",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          },
+          "useSession": {
+            "type": "BOOL",
+            "value": "true"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "canFireThroughLiquid"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "canPortalsResizeWhenCreated",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "canPortalsResizeWhenCreated"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "canPortalProjectilesChunkload",
+        "values": {
+          "category": {
+            "value": "portalgun"
+          },
+          "changeable": {
+            "type": "BOOL",
+            "value": "false"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "canPortalProjectilesChunkload"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "equipItemSound",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "equipItemSound"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "portalgunIndicatorSize",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntMinMax;",
+        "target": "portalgunIndicatorSize",
+        "values": {
+          "max": {
+            "type": "INT",
+            "value": "100"
+          },
+          "min": {
+            "type": "INT",
+            "value": "0"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "seeThroughPortals",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "seeThroughPortals"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "fancyPortals",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/IntBool;",
+        "target": "fancyPortals"
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "keyGrab",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "keyReset",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      },
+      {
+        "type": "FIELD",
+        "name": "Lme/ichun/mods/ichunutil/common/core/config/annotations/ConfigProp;",
+        "target": "keyZoom",
+        "values": {
+          "category": {
+            "value": "clientOnly"
+          },
+          "side": {
+            "type": "ENUM",
+            "value": "Lnet/minecraftforge/fml/relauncher/Side;/CLIENT"
+          }
+        }
+      }
+    ]
+  },
+  "me/ichun/mods/portalgun/common/core/EventHandlerServer": {
+    "name": "me/ichun/mods/portalgun/common/core/EventHandlerServer",
+    "annotations": [
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onBlockBreak(Lnet/minecraftforge/event/world/BlockEvent$BreakEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onClickBlock(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$LeftClickBlock;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onItemCrafted(Lnet/minecraftforge/fml/common/gameevent/PlayerEvent$ItemCraftedEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onLivingUpdate(Lnet/minecraftforge/event/entity/living/LivingEvent$LivingUpdateEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onServerTick(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ServerTickEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onWorldUnload(Lnet/minecraftforge/event/world/WorldEvent$Unload;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onPlayerLogout(Lnet/minecraftforge/fml/common/gameevent/PlayerEvent$PlayerLoggedOutEvent;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onEntityEnterChunk(Lnet/minecraftforge/event/entity/EntityEvent$EnteringChunk;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onRegisterBlock(Lnet/minecraftforge/event/RegistryEvent$Register;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onRegisterItem(Lnet/minecraftforge/event/RegistryEvent$Register;)V"
+      },
+      {
+        "type": "METHOD",
+        "name": "Lnet/minecraftforge/fml/common/eventhandler/SubscribeEvent;",
+        "target": "onRegisterSoundEvent(Lnet/minecraftforge/event/RegistryEvent$Register;)V"
+      }
+    ]
+  },
+  "me/ichun/mods/portalgun/common/portal/info/ChannelIndicator": {
+    "name": "me/ichun/mods/portalgun/common/portal/info/ChannelIndicator",
+    "interfaces": [
+      "java/lang/Comparable"
+    ]
+  },
+  "me/ichun/mods/portalgun/common/tileentity/TilePortalMaster": {
+    "name": "me/ichun/mods/portalgun/common/tileentity/TilePortalMaster",
+    "interfaces": [
+      "net/minecraft/util/ITickable"
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+package me.ichun.mods.portalgun.common.core;
+
+import java.io.File;
+import me.ichun.mods.ichunutil.client.keybind.KeyBind;
+import me.ichun.mods.ichunutil.common.core.config.ConfigBase;
+import me.ichun.mods.ichunutil.common.core.config.annotations.ConfigProp;
+import me.ichun.mods.ichunutil.common.core.config.annotations.IntBool;
+import me.ichun.mods.ichunutil.common.core.config.annotations.IntMinMax;
+import net.minecraftforge.fml.relauncher.Side;
+
+public class Config
+  extends ConfigBase
+{
+  @ConfigProp(category = "portalgun")
+  @IntMinMax(min = 0)
+  public int entityGrabWeightBase = 100;
+
+  @ConfigProp(category = "portalgun", useSession = true)
+  @IntMinMax(min = 1)
+  public int maxShootDistance = 10000;
+
+  @ConfigProp(category = "portalgun", useSession = true)
+  @IntBool
+  public int canFireThroughGlass = 0;
+
+  @ConfigProp(category = "portalgun", useSession = true)
+  @IntBool
+  public int canFireThroughLiquid = 0;
+
+  @ConfigProp(category = "portalgun")
+  @IntBool
+  public int canPortalsResizeWhenCreated = 1;
+
+  @ConfigProp(category = "portalgun", changeable = false)
+  @IntBool
+  public int canPortalProjectilesChunkload = 1;
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  @IntBool
+  public int equipItemSound = 1;
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  @IntMinMax(min = 0, max = 100)
+  public int portalgunIndicatorSize = 30;
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  @IntBool
+  public int seeThroughPortals = 1;
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  @IntBool
+  public int fancyPortals = 1;
+
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  public KeyBind keyGrab = new KeyBind(34);
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  public KeyBind keyReset = new KeyBind(19);
+
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT)
+  public KeyBind keyZoom = new KeyBind(-98);
+
+
+  public Config(File file) {
+    super(file);
+  }
+
+
+  public String getModId() {
+    return "PortalGun".toLowerCase();
+  }
+
+
+  public String getModName() {
+    return "PortalGun";
+  }
+}

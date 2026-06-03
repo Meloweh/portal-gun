@@ -1,0 +1,264 @@
+package me.ichun.mods.portalgun.common.core;
+import com.mojang.util.UUIDTypeAdapter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import me.ichun.mods.ichunutil.common.core.network.AbstractPacket;
+import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
+import me.ichun.mods.ichunutil.common.item.ItemGeneric;
+import me.ichun.mods.ichunutil.common.item.ItemHandler;
+import me.ichun.mods.portalgun.common.PortalGun;
+import me.ichun.mods.portalgun.common.block.BlockPortal;
+import me.ichun.mods.portalgun.common.item.ItemPortalGun;
+import me.ichun.mods.portalgun.common.packet.PacketPortalChannelIndicator;
+import me.ichun.mods.portalgun.common.portal.PortalGunHelper;
+import me.ichun.mods.portalgun.common.portal.info.ChannelIndicator;
+import me.ichun.mods.portalgun.common.portal.info.ChannelInfo;
+import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
+import me.ichun.mods.portalgun.common.portal.world.PortalsInWorldSavedData;
+import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.FurnaceRecipes;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.event.entity.EntityEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.PlayerEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.oredict.OreDictionary;
+import net.minecraftforge.registries.IForgeRegistryEntry;
+
+public class EventHandlerServer {
+  public ArrayList<ChannelIndicator> portalChannelsToUpdate = new ArrayList<>();
+
+  public HashMap<String, ArrayList<ChannelIndicator>> portalChannelListeners = new HashMap<>();
+
+  public HashMap<Integer, PortalsInWorldSavedData> portalInfoByDimension = new HashMap<>();
+
+
+  @SubscribeEvent
+  public void onBlockBreak(BlockEvent.BreakEvent event) {
+    ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)event.getPlayer());
+    if (is.getItem() == PortalGun.itemPortalGun)
+    {
+      event.setCanceled(true);
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+    ItemStack is = event.getEntityPlayer().getHeldItem(EnumHand.MAIN_HAND);
+    if (is.getItem() == PortalGun.itemPortalGun)
+    {
+      event.setCanceled(true);
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onItemCrafted(PlayerEvent.ItemCraftedEvent event) {
+    ItemStack is = event.crafting;
+    if (is.isItemEqual(PortalGun.itemPortalGunISInstance))
+    {
+      ItemPortalGun.setRandomNBTTags(is, event.player);
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+    if (!(event.getEntityLiving().getEntityWorld()).isRemote && event.getEntityLiving() instanceof EntityZombie) {
+
+      EntityZombie zombie = (EntityZombie)event.getEntityLiving();
+      if (zombie.getHeldItem(EnumHand.MAIN_HAND).getItem() == PortalGun.itemPortalGun && zombie.getRNG().nextFloat() < 0.008F)
+      {
+        PortalGunHelper.shootPortal((EntityLivingBase)zombie, zombie.getHeldItem(EnumHand.MAIN_HAND), zombie.getRNG().nextBoolean());
+      }
+    } 
+  }
+
+
+  @SubscribeEvent
+  public void onServerTick(TickEvent.ServerTickEvent event) {
+    if (event.phase == TickEvent.Phase.END) {
+
+      this.portalChannelsToUpdate.forEach(this::updatePortalChannelListeners);
+      this.portalChannelsToUpdate.clear();
+    } 
+  }
+
+
+  public void updatePortalInfo(World world, PortalInfo info, boolean removal) {
+    PortalsInWorldSavedData data = getWorldSaveData(world.provider.getDimension());
+    data.updatePortalInfo(world, info, removal);
+    ChannelIndicator indicator = data.getChannelIndicator(info.uuid, info.channelName, world.provider.getDimension(), getWorldSaveData(0).getChannel(info.uuid, info.channelName));
+    if (info.isTypeA) {
+
+      indicator.portalAAvailable = !removal;
+    }
+    else {
+
+      indicator.portalBAvailable = !removal;
+    } 
+    if (this.portalChannelsToUpdate.contains(indicator))
+    {
+      this.portalChannelsToUpdate.remove(indicator);
+    }
+    this.portalChannelsToUpdate.add(indicator);
+  }
+
+
+  public ChannelIndicator getPortalChannelIndicator(EntityPlayer player, String uuid, String channel, int dimension) {
+    String playerUuid = UUIDTypeAdapter.fromUUID(player.getGameProfile().getId());
+    ArrayList<ChannelIndicator> listeningChannels = this.portalChannelListeners.computeIfAbsent(playerUuid, k -> new ArrayList());
+    ChannelIndicator indicatorToReturn = null;
+    for (ChannelIndicator indicator : listeningChannels) {
+
+      if (indicator.info.uuid.equals(uuid) && indicator.info.channelName.equals(channel)) {
+
+        indicatorToReturn = indicator;
+        break;
+      } 
+    } 
+    if (indicatorToReturn == null) {
+
+      indicatorToReturn = getWorldSaveData((player.getEntityWorld()).provider.getDimension()).getChannelIndicator(uuid, channel, dimension, getWorldSaveData(0).getChannel(uuid, channel));
+      listeningChannels.add(indicatorToReturn);
+    } 
+    return indicatorToReturn;
+  }
+
+
+  public void updatePortalChannelListeners(ChannelIndicator indicator) {
+    for (Map.Entry<String, ArrayList<ChannelIndicator>> e : this.portalChannelListeners.entrySet()) {
+
+      for (ChannelIndicator listenedIndicator : e.getValue()) {
+
+        if (listenedIndicator.equals(indicator)) {
+          UUID uuid;
+
+
+          try {
+            uuid = UUIDTypeAdapter.fromString(e.getKey());
+          }
+          catch (IllegalArgumentException ex) {
+
+            uuid = EntityHelper.uuidExample;
+            PortalGun.LOGGER.error("This UUID wasn't valid. Game no likey: " + (String)e.getKey());
+            ex.printStackTrace();
+          } 
+
+          EntityPlayerMP player = FMLCommonHandler.instance().getMinecraftServerInstance().getPlayerList().getPlayerByUUID(uuid);
+          if (player != null) {
+
+            PortalGun.channel.sendTo((AbstractPacket)new PacketPortalChannelIndicator(indicator.info.uuid, indicator.info.channelName, indicator.dimension, indicator.info.colourA, indicator.portalAAvailable, indicator.info.colourB, indicator.portalBAvailable), (EntityPlayer)player);
+
+            break;
+          } 
+
+          PortalGun.LOGGER.error("Uh oh, this shouldn't be happening! We can't find a player we're trying to updatePortalChannelListeners! We're telling EVERYONE then.");
+          PortalGun.channel.sendToAll((AbstractPacket)new PacketPortalChannelIndicator(indicator.info.uuid, indicator.info.channelName, indicator.dimension, indicator.info.colourA, indicator.portalAAvailable, indicator.info.colourB, indicator.portalBAvailable));
+        } 
+      } 
+    } 
+  }
+
+
+  public PortalsInWorldSavedData getWorldSaveData(int i) {
+    PortalsInWorldSavedData data = this.portalInfoByDimension.get(Integer.valueOf(i));
+    if (data == null) {
+
+      WorldServer world = DimensionManager.getWorld(i);
+      data = (world != null) ? PortalGunHelper.getSaveDataForWorld((World)world) : new PortalsInWorldSavedData("PortalGunPortalData_somethingBroke");
+    } 
+    return data;
+  }
+
+
+  public ChannelInfo lookupChannel(String uuid, String channelName) {
+    PortalsInWorldSavedData data = getWorldSaveData(0);
+    return data.getChannel(uuid, channelName);
+  }
+
+
+  @SubscribeEvent
+  public void onWorldUnload(WorldEvent.Unload event) {
+    if (!(event.getWorld()).isRemote)
+    {
+      this.portalInfoByDimension.remove(Integer.valueOf((event.getWorld()).provider.getDimension()));
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+    this.portalChannelListeners.remove(UUIDTypeAdapter.fromUUID(event.player.getGameProfile().getId()));
+  }
+
+
+  @SubscribeEvent
+  public void onEntityEnterChunk(EntityEvent.EnteringChunk event) {
+    if (PortalGun.config.canPortalProjectilesChunkload == 1)
+    {
+      ChunkLoadHandler.checkAndCreateTicket(event);
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onRegisterBlock(RegistryEvent.Register<Block> event) {
+    PortalGun.blockPortal = ((Block)(new BlockPortal()).setRegistryName("portalgun", "block_portal")).setUnlocalizedName("portalgun.block.portal").setHardness(0.0F).setLightLevel(0.675F).setResistance(10000.0F);
+
+    event.getRegistry().register(PortalGun.blockPortal);
+  }
+
+
+  @SubscribeEvent
+  public void onRegisterItem(RegistryEvent.Register<Item> event) {
+    PortalGun.itemEnderPearlDust = ((Item)(new ItemGeneric()).setRegistryName("portalgun", "item_dust_ender_pearl")).setUnlocalizedName("portalgun.item.dustEnderPearl").setCreativeTab(CreativeTabs.MATERIALS);
+    PortalGun.itemMiniatureBlackHole = ((Item)(new ItemGeneric() { @SideOnly(Side.CLIENT) public boolean hasEffect(ItemStack stack) { return true; } }).setMaxStackSize(1).setRegistryName("portalgun", "item_miniature_black_hole")).setUnlocalizedName("portalgun.item.miniatureBlackHole").setCreativeTab(CreativeTabs.MATERIALS);
+    PortalGun.itemPortalGun = ((Item)(new ItemPortalGun()).setFull3D().setRegistryName("portalgun", "item_portalgun")).setUnlocalizedName("portalgun.item.portalgun").setCreativeTab(CreativeTabs.TOOLS);
+
+    event.getRegistry().register(PortalGun.itemEnderPearlDust);
+    event.getRegistry().register(PortalGun.itemMiniatureBlackHole);
+    event.getRegistry().register(PortalGun.itemPortalGun);
+
+    FurnaceRecipes.instance().addSmelting(Items.ENDER_PEARL, new ItemStack(PortalGun.itemEnderPearlDust, 1), 0.15F);
+    OreDictionary.registerOre("dustEnderPearl", PortalGun.itemEnderPearlDust);
+
+    PortalGun.itemPortalGunISInstance = new ItemStack(PortalGun.itemPortalGun, 1, 0);
+  }
+
+
+  @SubscribeEvent
+  public void onRegisterSoundEvent(RegistryEvent.Register<SoundEvent> event) {
+    SoundIndex.init(event.getRegistry());
+  }
+
+
+  public void onServerStopping() {
+    this.portalChannelListeners.clear();
+    this.portalInfoByDimension.clear();
+    ChunkLoadHandler.entToTicketMap.clear();
+  }
+}

@@ -1,0 +1,290 @@
+Manifest-Version: 1.0
+
+Name: me/ichun/mods/portalgun/common/block/BlockPortal.class
+SHA-256-Digest: PbaTlO31DkRy4q35WLKQi9L0pnzc9JfOHYy5OvTscqE=
+
+Name: assets/portalgun/textures/model/pg.png
+SHA-256-Digest: FmAyQV70kzbBxwDe6fjpBMJ+Bn9bD1wU2UYKmiOjk6Q=
+
+Name: me/ichun/mods/portalgun/common/core/ChunkLoadHandler.class
+SHA-256-Digest: H8tPykINJI+3Mh5VMphmI2OUrGL0xbvnJoRRmt1X/2k=
+
+Name: me/ichun/mods/portalgun/common/portal/info/ChannelIndicator.clas
+ s
+SHA-256-Digest: As/Q9LTf0RodaDvY5Hbo75yzFO740jQqauuy3mYYbyA=
+
+Name: assets/portalgun/sounds/portal/portal_exit_01.ogg
+SHA-256-Digest: 6pM06hT80nlT+MI9RPxJu/rwqTDRKq9USF/c31094ZE=
+
+Name: assets/portalgun/textures/overlay/lfull.png
+SHA-256-Digest: 6rZugsVYDYMGodqXZU/aCm8aXJVwwYsyB8ZiD6ZtLpE=
+
+Name: assets/portalgun/sounds/portal/portal_exit_02.ogg
+SHA-256-Digest: usJXjfu4NSzO4YxCPnijJiR/MffQwJ9kHux8sAMpy/A=
+
+Name: assets/portalgun/sounds/portal/portal_fizzle_02.ogg
+SHA-256-Digest: rBW4p8BlpbfS7mtTeQTryGmpS9Rhyuz11cHTsVS2Jt0=
+
+Name: assets/portalgun/sounds/portal/portal_invalid_surface_03.ogg
+SHA-256-Digest: MMeF3my7ImVeQiCGTSaPdxErKlgoCh29+ZmxoIqtle0=
+
+Name: assets/portalgun/textures/model/pg_glow.png
+SHA-256-Digest: Uimlk9k9jbF+mQODLStilwUanWfIbe1cKOz4L3/gjdg=
+
+Name: me/ichun/mods/portalgun/common/portal/PortalGunHelper.class
+SHA-256-Digest: H0gXI9nMLWuu9a37bZzRu4qUq0FO5gaaA6XCAwDktEA=
+
+Name: assets/portalgun/lang/en_us.lang
+SHA-256-Digest: IkOP1v8UU8/irhtO+yz5xJDvJVqEngTU0uVY86NAw14=
+
+Name: me/ichun/mods/portalgun/client/core/ProxyClient.class
+SHA-256-Digest: 9AabdB6SKtR7t3QzlcyXXGXkajPmZDfPAJeowNCRjHE=
+
+Name: assets/portalgun/textures/items/item_dust_ender_pearl.png
+SHA-256-Digest: gCsAen/JULvG9g74UFIWcT+kXwPNHjvuLW/UIpn3icg=
+
+Name: assets/portalgun/textures/overlay/rfull.png
+SHA-256-Digest: eZYZuYDEnAWpjHWTTZnb+niotL+9VSDtyX4WYOxR+UU=
+
+Name: me/ichun/mods/portalgun/common/portal/info/ChannelInfo.class
+SHA-256-Digest: Nef8yKuLE36nnd3OcveyimdVIDErgXRrWrvVTb6w1pM=
+
+Name: assets/portalgun/sounds/portalgun/object_use_stop_01.ogg
+SHA-256-Digest: kp9uPZhYP64eJj0eKQdCa1evXgAJaVpc9x2oSwztlu8=
+
+Name: me/ichun/mods/portalgun/common/core/Config.class
+SHA-256-Digest: PucM/UyKYzlefhOXEEB3uyBz5CwEXL66OOapIuzy4n0=
+
+Name: me/ichun/mods/portalgun/client/sound/PortalAmbienceSound.class
+SHA-256-Digest: fAhePGsu+Gw+mjKL2phFiS2xU17Te3E9Mv46gWe7ojw=
+
+Name: assets/portalgun/recipes/miniature_black_hole.json
+SHA-256-Digest: zg0rWy2z4tWI7fRWpICOzqiZ9+hg58FbfF4m+/Q4pbI=
+
+Name: me/ichun/mods/portalgun/common/packet/PacketRequestPortalChannel
+ Indicator.class
+SHA-256-Digest: ul8PNimh7mWFYuY7mXZJSNzPZaM1KH/jvYUIxyxxxVw=
+
+Name: me/ichun/mods/portalgun/client/core/EventHandlerClient.class
+SHA-256-Digest: enRLzFHdQ9G0dXTahgNhPIj+Mkq9Dz9PQdNhpb+2UDU=
+
+Name: assets/portalgun/sounds/portalgun/object_use_lp_loop.ogg
+SHA-256-Digest: xtE8yRxe1ScLC7ZmOC7fbM6CzaICZYaEdt4ldhfHxew=
+
+Name: assets/portalgun/sounds/portal/portal_fizzle_01.ogg
+SHA-256-Digest: 9hxDM9oCeuInVyauyHH+OamvkFMQQrCh71OXVx32DGM=
+
+Name: assets/portalgun/sounds/portal/portal_invalid_surface_02.ogg
+SHA-256-Digest: YfiYWVTJo4sKi9xUmlSqSJogldbT39dcUmHsv+g/ZCg=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portalgun_activation_01.og
+ g
+SHA-256-Digest: lWZJ0xyBJZX3TLmJW41711iswWvrTpatIn9sqooi6yc=
+
+Name: assets/portalgun/shaders/portal.fsh
+SHA-256-Digest: ZPrOvkh9LClw2FbCTdnch45tYeEI7KvNvIVWUgSXDec=
+
+Name: assets/portalgun/sounds/portalgun/object_use_lp_start.ogg
+SHA-256-Digest: v5DpsL9FhwXa2F9WYtg9PgFzJk55PW8Ej6ex8b04fr8=
+
+Name: me/ichun/mods/portalgun/common/portal/info/PortalInfo.class
+SHA-256-Digest: kxrLOsbD30Q9Y2iFINfLAsNGRYAAcncq4GKVdSUZq8E=
+
+Name: META-INF/fml_cache_annotation.json
+SHA-256-Digest: L0EHG1+VSLYOW5r3TaheBmI3dXbwIwIO1UEyhQWiAO8=
+
+Name: assets/portalgun/textures/overlay/rempty.png
+SHA-256-Digest: MKRSQjJYSqbEEw0YQG6s6/ryTfSlZonpJPTTHOKIgUk=
+
+Name: me/ichun/mods/portalgun/common/entity/EntityPortalProjectile.cla
+ ss
+SHA-256-Digest: dJBTG/HAjx1O8ZCnhoATXhu/4Wb0UCLijBtHh03sAno=
+
+Name: me/ichun/mods/portalgun/client/render/TileEntityRendererPortalMa
+ ster$PortalShaderCallback.class
+SHA-256-Digest: 8aTzWdaH/qH+fvD8LeczRigO6jnINTQAU1kF6ywDsL8=
+
+Name: assets/portalgun/textures/overlay/lempty.png
+SHA-256-Digest: RgnGjZlw9my3MyDG9uQBBaFCZD0w9qckZxm7CgtlAnA=
+
+Name: me/ichun/mods/portalgun/common/tileentity/TilePortalMaster.class
+SHA-256-Digest: EKU/Fg/fRLTi45auH5iXEU+o0UHUIjbPNvnngIzKJBw=
+
+Name: me/ichun/mods/portalgun/common/PortalGun.class
+SHA-256-Digest: y9nJdA2Fb/SxRaLDs10TFE4H68pQq0DqVvXqYm1ksjc=
+
+Name: assets/portalgun/sounds/portal/portal_invalid_surface_01.ogg
+SHA-256-Digest: H7MqONJ98YgO48d+8sXVTIOpek7tn6lbAf8HIBQmLYE=
+
+Name: me/ichun/mods/portalgun/client/render/RenderPortalProjectile.cla
+ ss
+SHA-256-Digest: YmJIa9lSb950Q0ajQl+D+MT35KEbRWO4DHX6QKCwf7I=
+
+Name: me/ichun/mods/portalgun/client/model/ModelPortalGun.class
+SHA-256-Digest: XVu5tx/ETT32UonenKGgo/iR7x4dCL2c1eow9r/HT4E=
+
+Name: me/ichun/mods/portalgun/common/portal/world/PortalsInWorldSavedD
+ ata.class
+SHA-256-Digest: ilQDq/s2lwUkPr/2lKCamU2O8H5nw0nNTWmFHpF5C8g=
+
+Name: META-INF/fml_cache_class_versions.json
+SHA-256-Digest: DTijVPlAS83XVW0MtQRHogze9A76sQ8GwhDKahEieto=
+
+Name: me/ichun/mods/portalgun/common/core/SoundIndex.class
+SHA-256-Digest: hpCaL9hcYDi5Cpsen3zP33vb8ILolVs57353UPDIA4U=
+
+Name: me/ichun/mods/portalgun/common/portal/PortalGunGrabHandler.class
+SHA-256-Digest: fCTl/Lud+iA3lblusUQJOP3HZ4nmfrUESGg1xATQrBQ=
+
+Name: me/ichun/mods/portalgun/common/core/EventHandlerServer.class
+SHA-256-Digest: 7hvH6FWgfY8k48rxGRP7UFSfemQsKm/6wjgTsuPuTo0=
+
+Name: assets/portalgun/textures/blocks/portalopen.png
+SHA-256-Digest: By0JpbPbzDhzf7MpK3Wo07WjrK/ItiKzBd12+u6sDX0=
+
+Name: me/ichun/mods/portalgun/client/model/ModelPortalProjectile.class
+SHA-256-Digest: h0J6EV49gFmsWaBGAztH5wCUC5BpbFxSUZ/SPibdOZA=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_blue_02.og
+ g
+SHA-256-Digest: Ah4VYXQpkQCK7pGuPdkSM8kzwBNAOAIsmoOYHjBF24U=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_blue_01.og
+ g
+SHA-256-Digest: ub/oBALxgAr5w+nsPJuI3LiYOs4GbHj/BpeSsODw8Pg=
+
+Name: me/ichun/mods/portalgun/common/core/EventHandlerServer$1.class
+SHA-256-Digest: zyGNxpGgdAg2d0vuZgGiI1bgoK0LZl5lVCsDGhvOFcM=
+
+Name: assets/portalgun/sounds/portal/portal_enter_02.ogg
+SHA-256-Digest: iwFUS7oZo8xhgHMumxtWuxb7BsYs96ivu6hl0H2pr08=
+
+Name: me/ichun/mods/portalgun/client/core/EquipPortalGunHandler.class
+SHA-256-Digest: 60n0N7yWNMUP8RkIFYw0F8kBr5/KkoVaYQtJYoW5qlQ=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_red_02.ogg
+SHA-256-Digest: 4qOTDBxX3t73cejDQGoUDEyL1Lu0DzU7v9L5ACXhLCc=
+
+Name: me/ichun/mods/portalgun/common/packet/PacketPortalChannelIndicat
+ or.class
+SHA-256-Digest: //NQ5eWtwK6i3Xi1/tBzseZjVVeG7MdxM8tKhawc4i8=
+
+Name: me/ichun/mods/portalgun/common/portal/PortalGunHelper$2.class
+SHA-256-Digest: p3VH44o2Dq2mk3zNNlcir6SYEi1EtbRZdiU0wk8PCeg=
+
+Name: assets/portalgun/recipes/portalgun.json
+SHA-256-Digest: BNQB/9W8+7OgD430XCc7YqSoQjkZaXVw+mmiqp/W2a0=
+
+Name: assets/portalgun/sounds/portalgun/object_use_failure_01.ogg
+SHA-256-Digest: QTumTp2cyZZQCS8QwEyb/Q+yz9Wog5U1QO5srUFK5J4=
+
+Name: assets/portalgun/sounds/portal/portal_open_red_01.ogg
+SHA-256-Digest: /rqB51Msa1vfABf/y+AXDLC6X0bQZ7831cm0XdQTKyY=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_blue_03.og
+ g
+SHA-256-Digest: CCxZvFeMXCmhpm89P474EwhRiUl9SsA6QxtYc8MgW7c=
+
+Name: me/ichun/mods/portalgun/client/render/RenderPortalProjectile$1.c
+ lass
+SHA-256-Digest: MT4ShIx52RKUa4o0hCILhiiCBcPuiWoFUIN5ITaohsg=
+
+Name: assets/portalgun/textures/blocks/portalclose.png
+SHA-256-Digest: o7HICuIH/N01KifZs3bmjhGeLxx1IqSR4l065qIfL9Y=
+
+Name: assets/portalgun/sounds/portal/portal_enter_01.ogg
+SHA-256-Digest: P/t08GxQVYYORFpJxQVEl0/5qaKZQeD0qHijPt4oBJM=
+
+Name: assets/portalgun/textures/items/portalgun.png
+SHA-256-Digest: YOko0or2b6Ev+/hR9jV8evGS5tz+gHj4JcHneYiKmPU=
+
+Name: me/ichun/mods/portalgun/common/tileentity/TilePortalBase.class
+SHA-256-Digest: bu1tcq3Xgd/OTkeeHJAV96JqJejt4Yhe+Bq7lceMM8c=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_red_03.ogg
+SHA-256-Digest: acQDn5MIXPzLoyuJAdMzN/c8ly8rJDBjWmFwnAxS8QA=
+
+Name: assets/portalgun/textures/blocks/portaloutlinefancy.png
+SHA-256-Digest: HlPa0vMwq26cGbKLpdRoIDgXHbv9YzTAoqKWhBZaBsg=
+
+Name: me/ichun/mods/portalgun/client/render/ItemRenderPortalGun.class
+SHA-256-Digest: CUgHqdZGbg5ljYzSRha6WjM5m7+I6h9jvg4sdmuPJv8=
+
+Name: me/ichun/mods/portalgun/common/packet/PacketGrabEvent.class
+SHA-256-Digest: sqQR800d4PGlRS9HJ/hqfB45qnnL3qdL8txhgPJ1w8Q=
+
+Name: assets/portalgun/sounds/portal/portal_open_blue_01.ogg
+SHA-256-Digest: 4XeyGacovDQMkXmCxgtsgau7PZWRxXe+4OUXXDEjlfo=
+
+Name: me/ichun/mods/portalgun/client/sound/PortalGunGrabSound.class
+SHA-256-Digest: ByaoHBDFnBGVqZdm/4xi0fhn2LtR3jikdOS4lqfN3u4=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_gun_fire_red_01.ogg
+SHA-256-Digest: S3j5pARf5hyhstGbdwAMqSbUQq7poNnxwpZtRGWXCCs=
+
+Name: me/ichun/mods/portalgun/client/render/RenderPortalProjectile$Ren
+ derFactory.class
+SHA-256-Digest: ixEXNuMcnr9LGpG8ZBGV3FU/s8TidYzA0ImDUMJQTck=
+
+Name: assets/portalgun/sounds.json
+SHA-256-Digest: BjesI9CxjSIaCtHhS5J8ed370M3DpjnHictPy2tvuBM=
+
+Name: pack.mcmeta
+SHA-256-Digest: 9VcRK46SDRH1QQpRskb+2LGp/gZW3mLzf2MUuUQh9Zk=
+
+Name: assets/portalgun/textures/blocks/portaloutline.png
+SHA-256-Digest: 9C4ymv60sRH3g5r0rb3odYNwHOLalx5lA98wqgU2aOU=
+
+Name: me/ichun/mods/portalgun/common/portal/PortalGunHelper$1.class
+SHA-256-Digest: 1E/tF6GjoMgobAFQrwuSIITNimeQOhX1LRAEzc3YZL8=
+
+Name: assets/portalgun/models/item/item_miniature_black_hole.json
+SHA-256-Digest: NI1+TWf2JQXA+wxhEgTFrMVYSPF+QfqHkjKFwWTXIvQ=
+
+Name: me/ichun/mods/portalgun/common/core/ProxyCommon.class
+SHA-256-Digest: puWNBAp0Cmi/6V7i0gM6tTGj4fTMWtJ0MDMDBv+DX7o=
+
+Name: me/ichun/mods/portalgun/common/packet/PacketKeyEvent.class
+SHA-256-Digest: Cgt4dk6Omwdbb+DkP75N4P/gzVmzBX7Rgssbd0nttYM=
+
+Name: me/ichun/mods/portalgun/client/render/TileEntityRendererPortalMa
+ ster.class
+SHA-256-Digest: 7+VPnWvzFdo+ks0TG8zLohD8uHZyXjlBIjB9yjToDFQ=
+
+Name: assets/portalgun/models/item/item_dust_ender_pearl.json
+SHA-256-Digest: icBGyDUVgiZ6jmpjWbdNY2OYL+DbTeVquE1dKwVts0k=
+
+Name: me/ichun/mods/portalgun/client/render/TileEntityRendererPortalMa
+ ster$1.class
+SHA-256-Digest: fHKef6xRXLlYjXRLLv1nrWwMIPmNCQP9N1ZMLZPM5VI=
+
+Name: me/ichun/mods/portalgun/common/portal/world/PortalPlacement.clas
+ s
+SHA-256-Digest: XOSGR2sXdjohRB+0WW2wiUXH9kWGJ5UOPoGky88wcQ4=
+
+Name: assets/portalgun/sounds/portal/portal_invalid_surface_04.ogg
+SHA-256-Digest: +2FLZjh1trfmRwACR17mkhPhVZP1+5nNq1n3udDPQ48=
+
+Name: assets/portalgun/sounds/portal/wpn_portal_ambient_lp_01.ogg
+SHA-256-Digest: VRuzLiOgI2wPMnjpCxCINFpc212arx+wPs/Ti2HVT8k=
+
+Name: me/ichun/mods/portalgun/common/item/ItemPortalGun.class
+SHA-256-Digest: jDaXZ/3mB4+OynkkQF7vBdYyaeLS2lBdKm8MQYET4tM=
+
+Name: assets/portalgun/sounds/portalgun/portal_invalid_surface_swt_01.
+ ogg
+SHA-256-Digest: PJfVbSHCNDqBo1F34rnN0agRbU4/pnhekKPDmvhvKyk=
+
+Name: assets/portalgun/sounds/portalgun/wpn_portal_fizzler_shimmy_01.o
+ gg
+SHA-256-Digest: 0FI11DiOyv8TCs5bnD4BUKeaukivwMADdyFXEVpBJvs=
+
+Name: assets/portalgun/sounds/portal/portal_enter_03.ogg
+SHA-256-Digest: AXTCDEpWyidGvI78jS5GfrVZEubO+k1nu4kbM0JBqb4=
+
+Name: mcmod.info
+SHA-256-Digest: I02iZCO65BcP3ztPgnD80rzRXnefgiLY9O93QkbdwME=
+
+Name: assets/portalgun/textures/items/item_miniature_black_hole.png
+SHA-256-Digest: /SEg3B5cxFfu4Rfbrb3Veme2C3QoN6oUFvFuHhhNzXY=
+
