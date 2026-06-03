@@ -73,7 +73,7 @@ public class WorldPortalRenderer {
   }
 
 
-  public static void renderWorldPortal(Minecraft mc, WorldPortal portal, Entity ent, float[] appliedOffset, float[] appliedRotation, float partialTick) {
+  public static void renderWorldPortal(Minecraft mc, WorldPortal portal, Entity ent, float[] appliedOffset, float[] appliedRotation, double thirdPersonDistance, float partialTick) {
     if (RendererHelper.canUseStencils() && renderLevel <= iChunUtil.config.maxRecursion - 1 && renderCount < iChunUtil.config.maxRendersPerTick && portal.hasPair()) {
 
       renderLevel++;
@@ -128,7 +128,7 @@ public class WorldPortalRenderer {
       rollFactor.add(Float.valueOf(appliedRotation[2]));
 
 
-      drawWorld(mc, portal, ent, appliedOffset, appliedRotation, partialTick);
+      drawWorld(mc, portal, ent, appliedOffset, appliedRotation, thirdPersonDistance, partialTick);
 
 
       if (!rollFactor.isEmpty())
@@ -161,7 +161,7 @@ public class WorldPortalRenderer {
   }
 
 
-  private static void drawWorld(Minecraft mc, WorldPortal worldPortal, Entity renderer, float[] posOffset, float[] rotOffset, float partialTick) {
+  private static void drawWorld(Minecraft mc, WorldPortal worldPortal, Entity renderer, float[] posOffset, float[] rotOffset, double thirdPersonDistance, float partialTick) {
     WorldPortal pair = worldPortal.getPair();
 
     TileEntityRendererDispatcher.instance.drawBatch(MinecraftForgeClient.getRenderPass());
@@ -205,7 +205,7 @@ public class WorldPortalRenderer {
       WorldPortals.eventHandlerClient.renderGlobalProxy.frustumUpdatePosChunkY = Integer.MIN_VALUE;
       WorldPortals.eventHandlerClient.renderGlobalProxy.frustumUpdatePosChunkZ = Integer.MIN_VALUE;
       WorldPortals.eventHandlerClient.renderGlobalProxy.viewFrustum.updateChunkPositions(renderer.posX, renderer.posZ);
-      drawWorld(WorldPortals.eventHandlerClient.renderGlobalProxy, renderer, worldPortal, pair, partialTick);
+      drawWorld(WorldPortals.eventHandlerClient.renderGlobalProxy, renderer, worldPortal, pair, thirdPersonDistance, partialTick);
     }
     finally {
       ets.pop();
@@ -266,7 +266,7 @@ public class WorldPortalRenderer {
   }
 
 
-  private static void drawWorld(RenderGlobalProxy renderglobal, Entity entity, WorldPortal portal, WorldPortal pair, float partialTick) {
+  private static void drawWorld(RenderGlobalProxy renderglobal, Entity entity, WorldPortal portal, WorldPortal pair, double thirdPersonDistance, float partialTick) {
     Minecraft mc = Minecraft.getMinecraft();
     ParticleManager particlemanager = mc.effectRenderer;
     GlStateManager.enableCull();
@@ -284,7 +284,7 @@ public class WorldPortalRenderer {
     double d1 = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTick;
     double d2 = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTick;
 
-    setupCameraTransform(mc, mc.entityRenderer, entity, partialTick, 2);
+    setupCameraTransform(mc, mc.entityRenderer, entity, thirdPersonDistance, partialTick, 2);
 
     ActiveRenderInfo.updateRenderInfo((EntityPlayer)mc.player, false);
     ClippingHelperPortal.getInstance();
@@ -491,7 +491,7 @@ public class WorldPortalRenderer {
   }
 
 
-  private static void setupCameraTransform(Minecraft mc, EntityRenderer entityRenderer, Entity entity, float partialTicks, int pass) {
+  private static void setupCameraTransform(Minecraft mc, EntityRenderer entityRenderer, Entity entity, double thirdPersonDistance, float partialTicks, int pass) {
     entityRenderer.farPlaneDistance = (mc.gameSettings.renderDistanceChunks * 16);
     GlStateManager.matrixMode(5889);
     GlStateManager.loadIdentity();
@@ -544,7 +544,7 @@ public class WorldPortalRenderer {
 
     } else if (mc.gameSettings.thirdPersonView > 0) {
 
-      entityRenderer.getClass(); double d3 = (entityRenderer.thirdPersonDistancePrev + (4.0F - entityRenderer.thirdPersonDistancePrev) * partialTicks);
+      double d3 = thirdPersonDistance;
 
       if (mc.gameSettings.debugCamEnable)
       {

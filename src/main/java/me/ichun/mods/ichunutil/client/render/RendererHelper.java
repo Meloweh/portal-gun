@@ -30,41 +30,59 @@ public class RendererHelper {
   }
 
   public static Vec3d getCameraPosition(Entity viewer, float partialTicks) {
-    Vec3d position = new Vec3d(viewer.posX, viewer.posY + viewer.getEyeHeight(), viewer.posZ);
     Minecraft mc = Minecraft.getMinecraft();
+    Vec3d position = new Vec3d(viewer.prevPosX + (viewer.posX - viewer.prevPosX) * partialTicks, viewer.prevPosY + (viewer.posY - viewer.prevPosY) * partialTicks + viewer.getEyeHeight(), viewer.prevPosZ + (viewer.posZ - viewer.prevPosZ) * partialTicks);
     if (mc.gameSettings.thirdPersonView > 0) {
-      double distance = mc.entityRenderer.thirdPersonDistance + (4.0F - mc.entityRenderer.thirdPersonDistance) * partialTicks;
-      if (!mc.gameSettings.debugCamEnable) {
-        double x = viewer.prevPosX + (viewer.posX - viewer.prevPosX) * partialTicks;
-        double y = viewer.prevPosY + (viewer.posY - viewer.prevPosY) * partialTicks;
-        double z = viewer.prevPosZ + (viewer.posZ - viewer.prevPosZ) * partialTicks;
-        float yaw = viewer.rotationYaw;
-        float pitch = viewer.rotationPitch;
-        if (mc.gameSettings.thirdPersonView == 2) {
-          pitch += 180.0F;
-        }
-        double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
-        double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
-        double offY = -MathHelper.sin(pitch * 0.017453292F) * distance;
-        for (int i = 0; i < 8; i++) {
-          float sx = ((i & 1) * 2 - 1) * 0.1F;
-          float sy = ((i >> 1 & 1) * 2 - 1) * 0.1F;
-          float sz = ((i >> 2 & 1) * 2 - 1) * 0.1F;
-          RayTraceResult trace = mc.world.rayTraceBlocks(new Vec3d(x + sx, y + sy, z + sz), new Vec3d(x - offX + sx + sz, y - offY + sy, z - offZ + sz));
-          if (trace != null) {
-            double hitDistance = trace.hitVec.distanceTo(new Vec3d(x, y, z));
-            if (hitDistance < distance) {
-              distance = hitDistance;
-            }
-          }
-        }
-        if (mc.gameSettings.thirdPersonView == 2) {
-          GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
-        }
-        position = position.addVector(-offX, -offY, -offZ);
+      double distance = getThirdPersonCameraDistance(viewer, partialTicks);
+      float yaw = viewer.rotationYaw;
+      float pitch = viewer.rotationPitch;
+      if (mc.gameSettings.thirdPersonView == 2) {
+        pitch += 180.0F;
       }
+      double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
+      double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
+      double offY = -MathHelper.sin(pitch * 0.017453292F) * distance;
+      position = position.addVector(-offX, -offY, -offZ);
     }
     return position;
+  }
+
+  public static double getThirdPersonCameraDistance(Entity viewer, float partialTicks) {
+    Minecraft mc = Minecraft.getMinecraft();
+    if (mc.gameSettings.thirdPersonView <= 0) {
+      return 0.0D;
+    }
+
+    double distance = mc.entityRenderer.thirdPersonDistancePrev + (mc.entityRenderer.thirdPersonDistance - mc.entityRenderer.thirdPersonDistancePrev) * partialTicks;
+    if (mc.gameSettings.debugCamEnable) {
+      return distance;
+    }
+
+    double x = viewer.prevPosX + (viewer.posX - viewer.prevPosX) * partialTicks;
+    double y = viewer.prevPosY + (viewer.posY - viewer.prevPosY) * partialTicks + viewer.getEyeHeight();
+    double z = viewer.prevPosZ + (viewer.posZ - viewer.prevPosZ) * partialTicks;
+    Vec3d eye = new Vec3d(x, y, z);
+    float yaw = viewer.rotationYaw;
+    float pitch = viewer.rotationPitch;
+    if (mc.gameSettings.thirdPersonView == 2) {
+      pitch += 180.0F;
+    }
+    double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
+    double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
+    double offY = -MathHelper.sin(pitch * 0.017453292F) * distance;
+    for (int i = 0; i < 8; i++) {
+      float sx = ((i & 1) * 2 - 1) * 0.1F;
+      float sy = ((i >> 1 & 1) * 2 - 1) * 0.1F;
+      float sz = ((i >> 2 & 1) * 2 - 1) * 0.1F;
+      RayTraceResult trace = mc.world.rayTraceBlocks(new Vec3d(x + sx, y + sy, z + sz), new Vec3d(x - offX + sx + sz, y - offY + sy, z - offZ + sz));
+      if (trace != null) {
+        double hitDistance = trace.hitVec.distanceTo(eye);
+        if (hitDistance < distance) {
+          distance = hitDistance;
+        }
+      }
+    }
+    return distance;
   }
 
   public static void renderLighting(double x, double y, double z, int randSeed, int bends, int spread, double heightOfBend, int layerCount, double layerSize, float intensity, int clr) {

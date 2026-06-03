@@ -129,7 +129,7 @@ public class TileEntityRendererPortalMaster
 
           if (PortalGun.config.seeThroughPortals == 1 && RendererHelper.canUseStencils())
           {
-            WorldPortalRenderer.renderWorldPortal(mc, (WorldPortal)self, entity, appliedOffset, appliedRotation, partialTick);
+            WorldPortalRenderer.renderWorldPortal(mc, (WorldPortal)self, entity, appliedOffset, appliedRotation, RendererHelper.getThirdPersonCameraDistance(entity, partialTick), partialTick);
           }
 
 
