@@ -2,8 +2,10 @@ package me.ichun.mods.ichunutil.common.module.worldportals.client.render.world;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.chunk.IRenderChunkWorldPortal;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.factory.ListChunkFactory;
@@ -287,6 +289,7 @@ public class RenderGlobalProxy extends RenderGlobal {
       } 
       List<Entity> list1 = Lists.newArrayList();
       List<Entity> list2 = Lists.newArrayList();
+      Set<Entity> handledEntities = new HashSet<>();
 
       float prevYaw = this.mc.player.prevRotationYaw;
       float prevPitch = this.mc.player.prevRotationPitch;
@@ -328,83 +331,18 @@ public class RenderGlobalProxy extends RenderGlobal {
         if (!classinheritancemultimap.isEmpty())
         {
           for (Entity entity2 : classinheritancemultimap) {
-
-            if (portal != null && pair != null && (entity2 != this.mc.player || this.mc.gameSettings.thirdPersonView != 0) && portal.lastScanEntities.contains(entity2) && portal.getPortalInsides(entity2).intersects(entity2.getEntityBoundingBox())) {
-
-              double eePosX = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * partialTicks;
-              double eePosY = entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * partialTicks;
-              double eePosZ = entity2.lastTickPosZ + (entity2.posZ - entity2.lastTickPosZ) * partialTicks;
-
-              AxisAlignedBB flatPlane = portal.getFlatPlane();
-              double centerX = (flatPlane.maxX + flatPlane.minX) / 2.0D;
-              double centerY = (flatPlane.maxY + flatPlane.minY) / 2.0D;
-              double centerZ = (flatPlane.maxZ + flatPlane.minZ) / 2.0D;
-
-              AxisAlignedBB pairFlatPlane = portal.getPair().getFlatPlane();
-              double destX = (pairFlatPlane.maxX + pairFlatPlane.minX) / 2.0D;
-              double destY = (pairFlatPlane.maxY + pairFlatPlane.minY) / 2.0D;
-              double destZ = (pairFlatPlane.maxZ + pairFlatPlane.minZ) / 2.0D;
-              GlStateManager.pushMatrix();
-
-              double rotX = eePosX - d3;
-              double rotY = eePosY - d4;
-              double rotZ = eePosZ - d5;
-
-              float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eePosY - centerY), (float)(eePosZ - centerZ) });
-              float[] appliedRot = portal.getQuaternionFormula().applyRotationalRotation(new float[] { 180.0F, 0.0F, 0.0F });
-
-
-              GlStateManager.translate(destX - eePosX + appliedOffset[0], destY - eePosY + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
-              GlStateManager.translate(rotX, rotY, rotZ);
-
-              GlStateManager.rotate(-appliedRot[0], 0.0F, 1.0F, 0.0F);
-              GlStateManager.rotate(-appliedRot[1], 1.0F, 0.0F, 0.0F);
-              GlStateManager.rotate(-appliedRot[2], 0.0F, 0.0F, 1.0F);
-
-              GlStateManager.translate(-rotX, -rotY, -rotZ);
-
-              this.renderManager.renderEntityStatic(entity2, partialTicks, false);
-
-              GlStateManager.popMatrix();
-            } 
-
-            if ((pair != null && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
-              continue;
+            if (handledEntities.add(entity2))
+            {
+              renderEntityForPortalPass(entity2, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2);
             }
-
-            boolean flag = (this.renderManager.shouldRender(entity2, camera, d0, d1, d2) || entity2 == this.mc.player || entity2.isRidingOrBeingRiddenBy((Entity)this.mc.player));
-
-            if (flag && (entity2.posY < 0.0D || entity2.posY >= 256.0D || this.world.isBlockLoaded(new BlockPos(entity2)))) {
-
-              this.countEntitiesRendered++;
-              boolean disableStencil = false;
-              if (pair != null && pair.lastScanEntities.contains(entity2) && pair.portalInsides.intersects(entity2.getEntityBoundingBox()))
-              {
-                disableStencil = true;
-              }
-              if (disableStencil)
-              {
-                GL11.glDisable(2960);
-              }
-              this.renderManager.renderEntityStatic(entity2, partialTicks, false);
-              if (disableStencil)
-              {
-                GL11.glEnable(2960);
-              }
-
-              if (isOutlineActive(entity2, entity, camera))
-              {
-                list1.add(entity2);
-              }
-
-              if (this.renderManager.isRenderMultipass(entity2))
-              {
-                list2.add(entity2);
-              }
-            } 
           } 
         }
       } 
+      if (portal != null && pair != null) {
+
+        renderPortalScanEntities(portal.lastScanEntities, handledEntities, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2);
+        renderPortalScanEntities(pair.lastScanEntities, handledEntities, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2);
+      }
 
       if (!list2.isEmpty())
       {
@@ -531,6 +469,92 @@ public class RenderGlobalProxy extends RenderGlobal {
 
       postRenderDamagedBlocks();
       this.mc.entityRenderer.disableLightmap();
+    } 
+  }
+
+  private void renderPortalScanEntities(List<Entity> scanEntities, Set<Entity> handledEntities, Entity viewEntity, ICamera camera, float partialTicks, int pass, @Nullable WorldPortal portal, @Nullable WorldPortal pair, double d0, double d1, double d2, double d3, double d4, double d5, List<Entity> outlineEntities, List<Entity> multipassEntities) {
+    for (Entity entity : scanEntities) {
+
+      if (entity != null && entity.world == this.world && !entity.isDead && handledEntities.add(entity))
+      {
+        renderEntityForPortalPass(entity, viewEntity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, outlineEntities, multipassEntities);
+      }
+    }
+  }
+
+  private void renderEntityForPortalPass(Entity entity2, Entity viewEntity, ICamera camera, float partialTicks, int pass, @Nullable WorldPortal portal, @Nullable WorldPortal pair, double d0, double d1, double d2, double d3, double d4, double d5, List<Entity> outlineEntities, List<Entity> multipassEntities) {
+    if (portal != null && pair != null && (entity2 != this.mc.player || this.mc.gameSettings.thirdPersonView != 0) && portal.lastScanEntities.contains(entity2) && portal.getPortalInsides(entity2).intersects(entity2.getEntityBoundingBox())) {
+
+      double eePosX = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * partialTicks;
+      double eePosY = entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * partialTicks;
+      double eePosZ = entity2.lastTickPosZ + (entity2.posZ - entity2.lastTickPosZ) * partialTicks;
+
+      AxisAlignedBB flatPlane = portal.getFlatPlane();
+      double centerX = (flatPlane.maxX + flatPlane.minX) / 2.0D;
+      double centerY = (flatPlane.maxY + flatPlane.minY) / 2.0D;
+      double centerZ = (flatPlane.maxZ + flatPlane.minZ) / 2.0D;
+
+      AxisAlignedBB pairFlatPlane = pair.getFlatPlane();
+      double destX = (pairFlatPlane.maxX + pairFlatPlane.minX) / 2.0D;
+      double destY = (pairFlatPlane.maxY + pairFlatPlane.minY) / 2.0D;
+      double destZ = (pairFlatPlane.maxZ + pairFlatPlane.minZ) / 2.0D;
+      GlStateManager.pushMatrix();
+
+      double rotX = eePosX - d3;
+      double rotY = eePosY - d4;
+      double rotZ = eePosZ - d5;
+
+      float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eePosY - centerY), (float)(eePosZ - centerZ) });
+      float[] appliedRot = portal.getQuaternionFormula().applyRotationalRotation(new float[] { 180.0F, 0.0F, 0.0F });
+
+
+      GlStateManager.translate(destX - eePosX + appliedOffset[0], destY - eePosY + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
+      GlStateManager.translate(rotX, rotY, rotZ);
+
+      GlStateManager.rotate(-appliedRot[0], 0.0F, 1.0F, 0.0F);
+      GlStateManager.rotate(-appliedRot[1], 1.0F, 0.0F, 0.0F);
+      GlStateManager.rotate(-appliedRot[2], 0.0F, 0.0F, 1.0F);
+
+      GlStateManager.translate(-rotX, -rotY, -rotZ);
+
+      this.renderManager.renderEntityStatic(entity2, partialTicks, false);
+
+      GlStateManager.popMatrix();
+    } 
+
+    if ((pair != null && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
+      return;
+    }
+
+    boolean flag = (this.renderManager.shouldRender(entity2, camera, d0, d1, d2) || entity2 == this.mc.player || entity2.isRidingOrBeingRiddenBy((Entity)this.mc.player));
+
+    if (flag && (entity2.posY < 0.0D || entity2.posY >= 256.0D || this.world.isBlockLoaded(new BlockPos(entity2)))) {
+
+      this.countEntitiesRendered++;
+      boolean disableStencil = false;
+      if (pair != null && pair.lastScanEntities.contains(entity2) && pair.getPortalInsides(entity2).intersects(entity2.getEntityBoundingBox()))
+      {
+        disableStencil = true;
+      }
+      if (disableStencil)
+      {
+        GL11.glDisable(2960);
+      }
+      this.renderManager.renderEntityStatic(entity2, partialTicks, false);
+      if (disableStencil)
+      {
+        GL11.glEnable(2960);
+      }
+
+      if (isOutlineActive(entity2, viewEntity, camera))
+      {
+        outlineEntities.add(entity2);
+      }
+
+      if (this.renderManager.isRenderMultipass(entity2))
+      {
+        multipassEntities.add(entity2);
+      }
     } 
   }
 
