@@ -45,6 +45,8 @@ import net.minecraftforge.client.MinecraftForgeClient;
 import org.lwjgl.opengl.GL11;
 
 public class RenderGlobalProxy extends RenderGlobal {
+  private static final int FULL_BRIGHTNESS = 15728880;
+
   public HashMap<WorldPortal, ViewFrustum> usedViewFrustums = new HashMap<>();
   public ArrayList<ViewFrustum> freeViewFrustums = new ArrayList<>();
 
@@ -508,14 +510,20 @@ public class RenderGlobalProxy extends RenderGlobal {
       return portal.scanRange.intersects(entityBounds) && portal.getPortalInsides(entity).intersects(entityBounds);
     }
 
+    private boolean isPortalSourceCutEntity(Entity entity, @Nullable WorldPortal portal, @Nullable WorldPortal pair) {
+      return portal != null && pair != null && (entity != this.mc.player || this.mc.gameSettings.thirdPersonView != 0) && isEntityCutByPortal(entity, portal);
+    }
+
     private boolean renderPortalCutEntityCopy(Entity entity2, float partialTicks, int pass, @Nullable WorldPortal portal, @Nullable WorldPortal pair, Set<Entity> portalCopyEntities) {
-      if (portal != null && pair != null && (entity2 != this.mc.player || this.mc.gameSettings.thirdPersonView != 0) && isEntityCutByPortal(entity2, portal)) {
-        if (pass != 0) {
-          return true;
-        }
-        if (!portalCopyEntities.add(entity2)) {
-          return true;
-        }
+      if (!isPortalSourceCutEntity(entity2, portal, pair)) {
+        return false;
+      }
+
+      if (pass != 0) {
+        return true;
+      }
+
+      if (portalCopyEntities.add(entity2)) {
 
         double eePosX = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * partialTicks;
         double eePosY = entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * partialTicks;
@@ -531,29 +539,47 @@ public class RenderGlobalProxy extends RenderGlobal {
         double destY = (pairFlatPlane.maxY + pairFlatPlane.minY) / 2.0D;
         double destZ = (pairFlatPlane.maxZ + pairFlatPlane.minZ) / 2.0D;
 
-        float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eePosY - centerY), (float)(eePosZ - centerZ) });
+        double eeEyeY = eePosY + entity2.getEyeHeight();
+        float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eeEyeY - centerY), (float)(eePosZ - centerZ) });
         float[] appliedRot = portal.getQuaternionFormula().applyRotationalRotation(new float[] { entity2.rotationYaw, entity2.rotationPitch, 0.0F });
 
         EntityTransformationStack ets = new EntityTransformationStack(entity2);
-        ets.translate(destX - eePosX + appliedOffset[0], destY - eePosY + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
+        ets.translate(destX - eePosX + appliedOffset[0], destY - eePosY - entity2.getEyeHeight() + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
         ets.rotate(appliedRot[0], appliedRot[1], appliedRot[2]);
         try {
-          this.renderManager.renderEntityStatic(entity2, partialTicks, false);
+          renderPortalCutEntityStatic(entity2, partialTicks);
         }
         finally {
           ets.pop();
         }
-        return true;
       }
-      return false;
+      return true;
+    }
+
+    private void renderPortalCutEntityStatic(Entity entity, float partialTicks) {
+      double renderX = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks - this.renderManager.renderPosX;
+      double renderY = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks - this.renderManager.renderPosY;
+      double renderZ = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks - this.renderManager.renderPosZ;
+      float renderYaw = entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * partialTicks;
+      OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float)(FULL_BRIGHTNESS % 65536), (float)(FULL_BRIGHTNESS / 65536));
+      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      boolean renderShadow = this.renderManager.isRenderShadow();
+      this.renderManager.setRenderShadow(false);
+      try {
+        this.renderManager.renderEntity(entity, renderX, renderY, renderZ, renderYaw, partialTicks, false);
+      }
+      finally {
+        this.renderManager.setRenderShadow(renderShadow);
+      }
     }
 
     private void renderEntityForPortalPass(Entity entity2, Entity viewEntity, ICamera camera, float partialTicks, int pass, @Nullable WorldPortal portal, @Nullable WorldPortal pair, double d0, double d1, double d2, double d3, double d4, double d5, List<Entity> outlineEntities, List<Entity> multipassEntities, Set<Entity> portalCopyEntities) {
+      boolean sourceCutEntity = isPortalSourceCutEntity(entity2, portal, pair);
       if (renderPortalCutEntityCopy(entity2, partialTicks, pass, portal, pair, portalCopyEntities)) {
         return;
       }
 
-      if ((pair != null && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
+      if ((pair != null && !sourceCutEntity && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
         return;
     }
 
@@ -571,7 +597,12 @@ public class RenderGlobalProxy extends RenderGlobal {
       {
         GL11.glDisable(2960);
       }
-      this.renderManager.renderEntityStatic(entity2, partialTicks, false);
+      if (isFirstPersonPortalPlayer(entity2, pair)) {
+        renderPortalCutEntityStatic(entity2, partialTicks);
+      }
+      else {
+        this.renderManager.renderEntityStatic(entity2, partialTicks, false);
+      }
       if (disableStencil)
       {
         GL11.glEnable(2960);
@@ -588,6 +619,10 @@ public class RenderGlobalProxy extends RenderGlobal {
       }
     } 
   }
+
+    private boolean isFirstPersonPortalPlayer(Entity entity, @Nullable WorldPortal pair) {
+      return pair != null && entity == this.mc.player && this.mc.gameSettings.thirdPersonView == 0;
+    }
 
 
   public boolean shouldRenderEntity(Entity ent, WorldPortal portal) {

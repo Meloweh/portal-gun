@@ -134,6 +134,8 @@ public class EntityTransformationStack
         EntityLivingBase living = (EntityLivingBase)EntityTransformationStack.this.entity;
         living.rotationYawHead += this.yaw;
         living.prevRotationYawHead += this.yaw;
+        living.renderYawOffset += this.yaw;
+        living.prevRenderYawOffset += this.yaw;
       } 
     }
 
@@ -203,6 +205,8 @@ public class EntityTransformationStack
         EntityLivingBase living = (EntityLivingBase)EntityTransformationStack.this.entity;
         living.rotationYawHead -= this.yaw;
         living.prevRotationYawHead -= this.yaw;
+        living.renderYawOffset -= this.yaw;
+        living.prevRenderYawOffset -= this.yaw;
       } 
     }
   }

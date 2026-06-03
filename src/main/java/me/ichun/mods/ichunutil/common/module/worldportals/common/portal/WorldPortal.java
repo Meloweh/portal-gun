@@ -230,7 +230,7 @@ public abstract class WorldPortal
             double destZ = (pairTeleportPlane.maxZ + pairTeleportPlane.minZ) / 2.0D;
 
             EntityTransformationStack ets = new EntityTransformationStack(ent);
-            ets.translate(destX - ent.posX + appliedOffset[0], destY - ent.posY + ent.getEyeHeight() + appliedOffset[1], destZ - ent.posZ + appliedOffset[2]);
+            ets.translate(destX - ent.posX + appliedOffset[0], destY - ent.posY - ent.getEyeHeight() + appliedOffset[1], destZ - ent.posZ + appliedOffset[2]);
             ets.rotate(appliedRotation[0], appliedRotation[1], appliedRotation[2]);
 
             ent.setPosition(ent.posX, ent.posY, ent.posZ);
