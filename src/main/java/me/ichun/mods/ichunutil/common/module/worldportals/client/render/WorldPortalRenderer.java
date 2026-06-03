@@ -197,11 +197,19 @@ public class WorldPortalRenderer {
       {
         mc.player.setActiveHand(usable.equals(mc.player.getHeldItem(EnumHand.MAIN_HAND)) ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND);
       }
-    } 
+    }
 
     EntityTransformationStack ets = (new EntityTransformationStack(renderer)).moveEntity(destX, destY, destZ, posOffset, rotOffset, partialTick);
-    drawWorld(WorldPortals.eventHandlerClient.renderGlobalProxy, renderer, worldPortal, pair, partialTick);
-    ets.pop();
+    try {
+      WorldPortals.eventHandlerClient.renderGlobalProxy.frustumUpdatePosChunkX = Integer.MIN_VALUE;
+      WorldPortals.eventHandlerClient.renderGlobalProxy.frustumUpdatePosChunkY = Integer.MIN_VALUE;
+      WorldPortals.eventHandlerClient.renderGlobalProxy.frustumUpdatePosChunkZ = Integer.MIN_VALUE;
+      WorldPortals.eventHandlerClient.renderGlobalProxy.viewFrustum.updateChunkPositions(renderer.posX, renderer.posZ);
+      drawWorld(WorldPortals.eventHandlerClient.renderGlobalProxy, renderer, worldPortal, pair, partialTick);
+    }
+    finally {
+      ets.pop();
+    }
 
     if (mc.gameSettings.thirdPersonView == 0)
     {
@@ -291,12 +299,12 @@ public class WorldPortalRenderer {
       mc.entityRenderer.setupFog(-1, partialTick);
       GlStateManager.matrixMode(5889);
       GlStateManager.loadIdentity();
-      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), mc.displayWidth / mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * 2.0F);
+      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * 2.0F);
       GlStateManager.matrixMode(5888);
       renderglobal.renderSky(partialTick, 2);
       GlStateManager.matrixMode(5889);
       GlStateManager.loadIdentity();
-      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), mc.displayWidth / mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
+      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
       GlStateManager.matrixMode(5888);
     } 
 
@@ -500,7 +508,7 @@ public class WorldPortalRenderer {
       GlStateManager.scale(entityRenderer.cameraZoom, entityRenderer.cameraZoom, 1.0D);
     } 
 
-    Project.gluPerspective(entityRenderer.getFOVModifier(partialTicks, true), mc.displayWidth / mc.displayHeight, 0.05F, entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
+    Project.gluPerspective(entityRenderer.getFOVModifier(partialTicks, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
     GlStateManager.matrixMode(5888);
     GlStateManager.loadIdentity();
 

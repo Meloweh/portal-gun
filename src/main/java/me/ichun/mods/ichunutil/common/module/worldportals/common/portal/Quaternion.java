@@ -58,21 +58,21 @@ public class Quaternion {
     } else {
       float max = Math.max(Math.max(m.m00, m.m11), m.m22);
       if (max == m.m00) {
-        float mag = (float)Math.sqrt((m.m00 - m.m11 + m.m22) + 1.0D);
+        float mag = (float)Math.sqrt((m.m00 - m.m11 - m.m22) + 1.0D);
         this.x = mag * 0.5F;
         mag = 0.5F / mag;
         this.y = (m.m01 + m.m10) * mag;
         this.z = (m.m20 + m.m02) * mag;
         this.w = (m.m21 - m.m12) * mag;
       } else if (max == m.m11) {
-        float mag = (float)Math.sqrt((m.m11 - m.m22 + m.m00) + 1.0D);
+        float mag = (float)Math.sqrt((m.m11 - m.m22 - m.m00) + 1.0D);
         this.y = mag * 0.5F;
         mag = 0.5F / mag;
         this.z = (m.m12 + m.m21) * mag;
         this.x = (m.m01 + m.m10) * mag;
         this.w = (m.m02 - m.m20) * mag;
       } else {
-        float mag = (float)Math.sqrt((m.m22 - m.m00 + m.m11) + 1.0D);
+        float mag = (float)Math.sqrt((m.m22 - m.m00 - m.m11) + 1.0D);
         this.z = mag * 0.5F;
         mag = 0.5F / mag;
         this.x = (m.m20 + m.m02) * mag;
