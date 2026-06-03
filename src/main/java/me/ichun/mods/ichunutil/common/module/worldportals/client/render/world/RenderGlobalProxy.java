@@ -57,6 +57,8 @@ public class RenderGlobalProxy extends RenderGlobal {
   public float playerPitch;
   public float playerPrevHeadYaw;
   public float playerHeadYaw;
+  public float playerPrevRenderYawOffset;
+  public float playerRenderYawOffset;
   public double playerPosX;
   public double playerPosY;
   public double playerPosZ;
@@ -221,6 +223,8 @@ public class RenderGlobalProxy extends RenderGlobal {
     this.playerPitch = this.mc.player.rotationPitch;
     this.playerPrevHeadYaw = this.mc.player.prevRotationYawHead;
     this.playerHeadYaw = this.mc.player.rotationYawHead;
+    this.playerPrevRenderYawOffset = this.mc.player.prevRenderYawOffset;
+    this.playerRenderYawOffset = this.mc.player.renderYawOffset;
     this.playerPosX = this.mc.player.posX;
     this.playerPosY = this.mc.player.posY;
     this.playerPosZ = this.mc.player.posZ;
@@ -301,6 +305,8 @@ public class RenderGlobalProxy extends RenderGlobal {
       float pitch = this.mc.player.rotationPitch;
       float prevYawHead = this.mc.player.prevRotationYawHead;
       float yawHead = this.mc.player.rotationYawHead;
+      float prevRenderYawOffset = this.mc.player.prevRenderYawOffset;
+      float renderYawOffset = this.mc.player.renderYawOffset;
       double posX = this.mc.player.posX;
       double posY = this.mc.player.posY;
       double posZ = this.mc.player.posZ;
@@ -317,6 +323,8 @@ public class RenderGlobalProxy extends RenderGlobal {
       this.mc.player.rotationPitch = this.playerPitch;
       this.mc.player.prevRotationYawHead = this.playerPrevHeadYaw;
       this.mc.player.rotationYawHead = this.playerHeadYaw;
+      this.mc.player.prevRenderYawOffset = this.playerPrevRenderYawOffset;
+      this.mc.player.renderYawOffset = this.playerRenderYawOffset;
       this.mc.player.posX = this.playerPosX;
       this.mc.player.posY = this.playerPosY;
       this.mc.player.posZ = this.playerPosZ;
@@ -397,6 +405,8 @@ public class RenderGlobalProxy extends RenderGlobal {
       this.mc.player.rotationPitch = pitch;
       this.mc.player.prevRotationYawHead = prevYawHead;
       this.mc.player.rotationYawHead = yawHead;
+      this.mc.player.prevRenderYawOffset = prevRenderYawOffset;
+      this.mc.player.renderYawOffset = renderYawOffset;
       this.mc.player.posX = posX;
       this.mc.player.posY = posY;
       this.mc.player.posZ = posZ;
