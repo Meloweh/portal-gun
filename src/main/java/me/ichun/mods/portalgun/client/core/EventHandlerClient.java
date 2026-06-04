@@ -9,6 +9,7 @@ import me.ichun.mods.ichunutil.client.model.item.ModelBaseWrapper;
 import me.ichun.mods.ichunutil.client.model.item.ModelEmpty;
 import me.ichun.mods.ichunutil.client.render.RendererHelper;
 import me.ichun.mods.ichunutil.common.core.network.AbstractPacket;
+import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
 import me.ichun.mods.ichunutil.common.grab.GrabHandler;
 import me.ichun.mods.ichunutil.common.iChunUtil;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
@@ -30,6 +31,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ModelBakeEvent;
@@ -43,6 +45,8 @@ import org.lwjgl.glfw.GLFW;
 
 public class EventHandlerClient
 {
+  public static final int GRAB_FAIL_SHAKE_DURATION = 8;
+
   public final ResourceLocation texEmptyL = new ResourceLocation("portalgun", "textures/overlay/lempty.png");
   public final ResourceLocation texEmptyR = new ResourceLocation("portalgun", "textures/overlay/rempty.png");
   public final ResourceLocation texFullL = new ResourceLocation("portalgun", "textures/overlay/lfull.png");
@@ -68,6 +72,8 @@ public class EventHandlerClient
   public boolean hasResetPortal;
 
   public int firingTime;
+  public int grabFailShakeTime;
+  public int prevGrabFailShakeTime;
 
   private int lastHandledInputTick = -1;
   private int lastHandledInputKey = Integer.MIN_VALUE;
@@ -153,7 +159,14 @@ public class EventHandlerClient
 
           if (isHoldingPortalGun)
           {
-            iChunUtil.proxy.nudgeHand(-15.0F);
+            if (hasLocalGrabTarget((EntityLivingBase)mc.player))
+            {
+              iChunUtil.proxy.nudgeHand(-15.0F);
+            }
+            else
+            {
+              startGrabFailShake();
+            }
           }
           PortalGun.channel.sendToServer((AbstractPacket)new PacketKeyEvent(5));
         }
@@ -209,6 +222,32 @@ public class EventHandlerClient
 
   private boolean keyMatches(KeyBind actual, KeyBind expected) {
     return expected != null && actual.keyIndex == expected.keyIndex && actual.holdShift == expected.holdShift && actual.holdCtrl == expected.holdCtrl && actual.holdAlt == expected.holdAlt;
+  }
+
+
+  private boolean hasLocalGrabTarget(EntityLivingBase living) {
+    if (GrabHandler.hasHandlerType(living, Side.CLIENT, null))
+    {
+      return true;
+    }
+    RayTraceResult hit = EntityHelper.getEntityLook(living, 5.0D);
+    return hit != null && (hit.type == RayTraceResult.Type.BLOCK || hit.type == RayTraceResult.Type.ENTITY);
+  }
+
+
+  private void startGrabFailShake() {
+    this.grabFailShakeTime = GRAB_FAIL_SHAKE_DURATION;
+    this.prevGrabFailShakeTime = GRAB_FAIL_SHAKE_DURATION;
+  }
+
+
+  public float getGrabFailShakeProgress(float partialTick) {
+    if (this.grabFailShakeTime <= 0 && this.prevGrabFailShakeTime <= 0)
+    {
+      return 0.0F;
+    }
+    float shakeTime = this.prevGrabFailShakeTime + (this.grabFailShakeTime - this.prevGrabFailShakeTime) * partialTick;
+    return MathHelper.clamp(shakeTime / (float)GRAB_FAIL_SHAKE_DURATION, 0.0F, 1.0F);
   }
 
 
@@ -310,6 +349,11 @@ public class EventHandlerClient
         this.lastCurrentItem = mc.player.inventory.currentItem;
         this.lastPortalGun = ItemHandler.getUsableDualHandedItem((EntityLivingBase)mc.player);
         this.firingTime++;
+        this.prevGrabFailShakeTime = this.grabFailShakeTime;
+        if (this.grabFailShakeTime > 0 && !mc.isGamePaused())
+        {
+          this.grabFailShakeTime--;
+        }
       } 
     } 
   }
@@ -337,6 +381,8 @@ public class EventHandlerClient
     this.zoomOriMouse = -1.0F;
     this.holdingResetKey = false;
     this.hasResetPortal = false;
+    this.grabFailShakeTime = 0;
+    this.prevGrabFailShakeTime = 0;
   }
 
 
