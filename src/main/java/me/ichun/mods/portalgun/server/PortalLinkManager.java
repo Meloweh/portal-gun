@@ -182,9 +182,14 @@ public final class PortalLinkManager {
 
   private static List<BlockPos> getPortalPositions(PortalBlockEntity portal) {
     List<BlockPos> positions = new ArrayList<>();
-    BlockPos base = portal.getBlockPos().relative(portal.getExtension().getOpposite(), portal.getPieceIndex());
-    for (int i = 0; i < Math.max(1, portal.getPortalHeight()); i++) {
-      positions.add(base.relative(portal.getExtension(), i));
+    Direction widthDirection = portalWidthDirection(portal.getFacing(), portal.getExtension());
+    BlockPos base = portal.getBlockPos()
+        .relative(widthDirection.getOpposite(), portal.getWidthIndex())
+        .relative(portal.getExtension().getOpposite(), portal.getHeightIndex());
+    for (int heightIndex = 0; heightIndex < Math.max(1, portal.getPortalHeight()); heightIndex++) {
+      for (int widthIndex = 0; widthIndex < Math.max(1, portal.getPortalWidth()); widthIndex++) {
+        positions.add(base.relative(widthDirection, widthIndex).relative(portal.getExtension(), heightIndex));
+      }
     }
     return positions;
   }
@@ -223,6 +228,18 @@ public final class PortalLinkManager {
 
   private static Vec3 directionVector(Direction direction) {
     return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
+  }
+
+  private static Direction portalWidthDirection(Direction facing, Direction extension) {
+    int x = facing.getStepY() * extension.getStepZ() - facing.getStepZ() * extension.getStepY();
+    int y = facing.getStepZ() * extension.getStepX() - facing.getStepX() * extension.getStepZ();
+    int z = facing.getStepX() * extension.getStepY() - facing.getStepY() * extension.getStepX();
+    for (Direction direction : Direction.values()) {
+      if (direction.getStepX() == x && direction.getStepY() == y && direction.getStepZ() == z) {
+        return direction;
+      }
+    }
+    return Direction.EAST;
   }
 
   private static boolean canTriggerPortal(Entity entity) {

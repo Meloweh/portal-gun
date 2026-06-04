@@ -169,32 +169,84 @@ public class PortalProjectile extends Entity {
     }
 
     Direction extension = face.getAxis().isVertical() ? horizontalDirectionFromMotion() : Direction.UP;
-    List<BlockPos> portalPositions = new ArrayList<>();
-    BlockPos base = surfacePos.relative(face);
-    for (int y = 0; y < Math.max(2, portalHeight); y++) {
-      portalPositions.add(base.relative(extension, y));
-    }
-
-    for (BlockPos pos : portalPositions) {
-      if (!canReplaceWithPortal(pos)) {
-        return false;
-      }
+    int width = Math.max(1, portalWidth);
+    int height = Math.max(2, portalHeight);
+    PortalCandidate candidate = findPortalPlacement(surfacePos, hit.getLocation(), face, extension, width, height);
+    if (candidate == null) {
+      return false;
     }
 
     removePreviousPlaceholderPortal();
-    int height = Math.max(2, portalHeight);
     BlockState portalState = PortalGunRegistries.PORTAL_BLOCK.get().defaultBlockState()
         .setValue(PortalBlock.FACING, face)
         .setValue(PortalBlock.TYPE_A, isTypeA());
-    for (int i = 0; i < portalPositions.size(); i++) {
-      BlockPos pos = portalPositions.get(i);
-      level().setBlock(pos, portalState, Block.UPDATE_ALL);
-      if (level().getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity) {
-        portalBlockEntity.configure(portalKey, isTypeA(), getColour(), face, extension, i, height);
+    for (int heightIndex = 0; heightIndex < height; heightIndex++) {
+      for (int widthIndex = 0; widthIndex < width; widthIndex++) {
+        int listIndex = heightIndex * width + widthIndex;
+        BlockPos pos = candidate.positions().get(listIndex);
+        level().setBlock(pos, portalState, Block.UPDATE_ALL);
+        if (level().getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity) {
+          portalBlockEntity.configure(portalKey, isTypeA(), getColour(), face, extension, widthIndex, heightIndex, width, height);
+        }
       }
     }
-    rememberPlaceholderPortal(portalPositions, face, extension);
+    rememberPlaceholderPortal(candidate.positions(), face, extension);
     return true;
+  }
+
+  private PortalCandidate findPortalPlacement(BlockPos surfacePos, Vec3 hitLocation, Direction face, Direction extension, int width, int height) {
+    Direction widthDirection = portalWidthDirection(face, extension);
+    PortalCandidate bestCandidate = null;
+    double bestDistance = Double.MAX_VALUE;
+    for (int hitWidthIndex = 0; hitWidthIndex < width; hitWidthIndex++) {
+      for (int hitHeightIndex = 0; hitHeightIndex < height; hitHeightIndex++) {
+        BlockPos supportOrigin = surfacePos.relative(widthDirection, -hitWidthIndex).relative(extension, -hitHeightIndex);
+        List<BlockPos> positions = getValidPortalPositions(supportOrigin, face, extension, widthDirection, width, height);
+        if (positions.isEmpty()) {
+          continue;
+        }
+
+        Vec3 center = averageCenter(positions);
+        double distance = center.distanceToSqr(hitLocation);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestCandidate = new PortalCandidate(positions);
+        }
+      }
+    }
+    return bestCandidate;
+  }
+
+  private List<BlockPos> getValidPortalPositions(BlockPos supportOrigin, Direction face, Direction extension, Direction widthDirection, int width, int height) {
+    List<BlockPos> positions = new ArrayList<>(width * height);
+    for (int heightIndex = 0; heightIndex < height; heightIndex++) {
+      for (int widthIndex = 0; widthIndex < width; widthIndex++) {
+        BlockPos supportPos = supportOrigin.relative(widthDirection, widthIndex).relative(extension, heightIndex);
+        if (!level().getBlockState(supportPos).isFaceSturdy(level(), supportPos, face)) {
+          return List.of();
+        }
+
+        BlockPos portalPos = supportPos.relative(face);
+        if (!canReplaceWithPortal(portalPos)) {
+          return List.of();
+        }
+        positions.add(portalPos);
+      }
+    }
+    return positions;
+  }
+
+  private static Vec3 averageCenter(List<BlockPos> positions) {
+    double x = 0.0D;
+    double y = 0.0D;
+    double z = 0.0D;
+    for (BlockPos pos : positions) {
+      x += pos.getX() + 0.5D;
+      y += pos.getY() + 0.5D;
+      z += pos.getZ() + 0.5D;
+    }
+    double count = Math.max(1, positions.size());
+    return new Vec3(x / count, y / count, z / count);
   }
 
   private boolean canReplaceWithPortal(BlockPos pos) {
@@ -208,6 +260,18 @@ public class PortalProjectile extends Entity {
       return movement.x >= 0.0D ? Direction.EAST : Direction.WEST;
     }
     return movement.z >= 0.0D ? Direction.SOUTH : Direction.NORTH;
+  }
+
+  private static Direction portalWidthDirection(Direction face, Direction extension) {
+    int x = face.getStepY() * extension.getStepZ() - face.getStepZ() * extension.getStepY();
+    int y = face.getStepZ() * extension.getStepX() - face.getStepX() * extension.getStepZ();
+    int z = face.getStepX() * extension.getStepY() - face.getStepY() * extension.getStepX();
+    for (Direction direction : Direction.values()) {
+      if (direction.getStepX() == x && direction.getStepY() == y && direction.getStepZ() == z) {
+        return direction;
+      }
+    }
+    return Direction.EAST;
   }
 
   private void removePreviousPlaceholderPortal() {
@@ -227,4 +291,6 @@ public class PortalProjectile extends Entity {
     setYRot((float) (Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG));
     setXRot((float) (Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG));
   }
+
+  private record PortalCandidate(List<BlockPos> positions) {}
 }

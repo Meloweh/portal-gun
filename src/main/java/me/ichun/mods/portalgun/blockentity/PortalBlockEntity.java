@@ -19,6 +19,9 @@ public class PortalBlockEntity extends BlockEntity {
   private int colour = 0x37A6FF;
   private Direction facing = Direction.NORTH;
   private Direction extension = Direction.UP;
+  private int widthIndex;
+  private int heightIndex;
+  private int portalWidth = 1;
   private int pieceIndex;
   private int portalHeight = 2;
 
@@ -32,14 +35,17 @@ public class PortalBlockEntity extends BlockEntity {
     }
   }
 
-  public void configure(String portalKey, boolean typeA, int colour, Direction facing, Direction extension, int pieceIndex, int portalHeight) {
+  public void configure(String portalKey, boolean typeA, int colour, Direction facing, Direction extension, int widthIndex, int heightIndex, int portalWidth, int portalHeight) {
     this.portalKey = portalKey;
     this.typeA = typeA;
     this.colour = colour;
     this.facing = facing;
     this.extension = extension;
-    this.pieceIndex = pieceIndex;
-    this.portalHeight = portalHeight;
+    this.widthIndex = widthIndex;
+    this.heightIndex = heightIndex;
+    this.portalWidth = Math.max(1, portalWidth);
+    this.pieceIndex = heightIndex;
+    this.portalHeight = Math.max(2, portalHeight);
     setChanged();
     if (level != null && !level.isClientSide()) {
       level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -66,6 +72,18 @@ public class PortalBlockEntity extends BlockEntity {
     return extension;
   }
 
+  public int getWidthIndex() {
+    return widthIndex;
+  }
+
+  public int getHeightIndex() {
+    return heightIndex;
+  }
+
+  public int getPortalWidth() {
+    return portalWidth;
+  }
+
   public int getPieceIndex() {
     return pieceIndex;
   }
@@ -82,8 +100,11 @@ public class PortalBlockEntity extends BlockEntity {
     colour = tag.getInt("colour");
     facing = Direction.from3DDataValue(tag.getInt("facing"));
     extension = Direction.from3DDataValue(tag.getInt("extension"));
-    pieceIndex = tag.getInt("pieceIndex");
-    portalHeight = Math.max(1, tag.getInt("portalHeight"));
+    widthIndex = tag.getInt("widthIndex");
+    heightIndex = tag.contains("heightIndex") ? tag.getInt("heightIndex") : tag.getInt("pieceIndex");
+    portalWidth = Math.max(1, tag.contains("portalWidth") ? tag.getInt("portalWidth") : 1);
+    pieceIndex = tag.contains("pieceIndex") ? tag.getInt("pieceIndex") : heightIndex;
+    portalHeight = Math.max(2, tag.contains("portalHeight") ? tag.getInt("portalHeight") : 2);
   }
 
   @Override
@@ -94,6 +115,9 @@ public class PortalBlockEntity extends BlockEntity {
     tag.putInt("colour", colour);
     tag.putInt("facing", facing.get3DDataValue());
     tag.putInt("extension", extension.get3DDataValue());
+    tag.putInt("widthIndex", widthIndex);
+    tag.putInt("heightIndex", heightIndex);
+    tag.putInt("portalWidth", portalWidth);
     tag.putInt("pieceIndex", pieceIndex);
     tag.putInt("portalHeight", portalHeight);
   }
