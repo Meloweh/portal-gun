@@ -192,15 +192,9 @@ public class WorldPortalRenderer {
     return RendererHelper.getThirdPersonCameraDistance(entity, partialTick);
   }
 
-  public static boolean hasAncestorThirdPersonPlayerCopyDestination(WorldPortal portal) {
-    for (int i = 0; i < thirdPersonPlayerCopyDestinations.size() - 1; i++)
-    {
-      if (thirdPersonPlayerCopyDestinations.get(i).contains(portal))
-      {
-        return true;
-      }
-    }
-    return false;
+  public static boolean hasParentThirdPersonPlayerCopyDestination(WorldPortal portal) {
+    int parentIndex = thirdPersonPlayerCopyDestinations.size() - 2;
+    return parentIndex >= 0 && thirdPersonPlayerCopyDestinations.get(parentIndex).contains(portal);
   }
 
   public static void markThirdPersonPlayerCopyDestination(WorldPortal portal) {

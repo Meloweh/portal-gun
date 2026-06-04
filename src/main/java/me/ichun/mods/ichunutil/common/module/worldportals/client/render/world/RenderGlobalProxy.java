@@ -336,6 +336,13 @@ public class RenderGlobalProxy extends RenderGlobal {
       this.mc.player.lastTickPosY = this.playerLastTickY;
       this.mc.player.lastTickPosZ = this.playerLastTickZ;
 
+      boolean handledThirdPersonPortalPlayer = false;
+      if (portal != null && pair != null && isThirdPersonPortalPlayer(this.mc.player))
+      {
+        handledThirdPersonPortalPlayer = true;
+        renderEntityForPortalPass(this.mc.player, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2, portalCopyEntities);
+      }
+
       for (RenderGlobal.ContainerLocalRenderInformation renderglobal$containerlocalrenderinformation : this.renderInfos) {
 
         Chunk chunk = this.world.getChunkFromBlockCoords(renderglobal$containerlocalrenderinformation.renderChunk.getPosition());
@@ -344,6 +351,10 @@ public class RenderGlobalProxy extends RenderGlobal {
         if (!classinheritancemultimap.isEmpty())
         {
             for (Entity entity2 : classinheritancemultimap) {
+              if (handledThirdPersonPortalPlayer && entity2 == this.mc.player)
+              {
+                continue;
+              }
               if (handledEntities.add(entity2))
               {
                 renderEntityForPortalPass(entity2, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2, portalCopyEntities);
@@ -539,10 +550,6 @@ public class RenderGlobalProxy extends RenderGlobal {
         return false;
       }
 
-      if (shouldSkipThirdPersonPortalPlayerCopy(entity2, pair)) {
-        return true;
-      }
-
       if (pass != 0) {
         return true;
       }
@@ -618,8 +625,9 @@ public class RenderGlobalProxy extends RenderGlobal {
       if (renderPortalCutEntityCopy(entity2, partialTicks, pass, portal, pair, portalCopyEntities)) {
         return;
       }
+      boolean pairCutEntity = isPairCutEntity(entity2, pair);
 
-      if ((pair != null && !sourceCutEntity && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
+      if ((pair != null && !sourceCutEntity && !pairCutEntity && !shouldRenderEntity(entity2, pair)) || !entity2.shouldRenderInPass(pass)) {
         return;
     }
 
@@ -628,7 +636,6 @@ public class RenderGlobalProxy extends RenderGlobal {
     if (flag && (entity2.posY < 0.0D || entity2.posY >= 256.0D || this.world.isBlockLoaded(new BlockPos(entity2)))) {
 
       this.countEntitiesRendered++;
-      boolean pairCutEntity = isPairCutEntity(entity2, pair);
       boolean disableStencil = shouldDisableStencilForPairCutEntity(entity2, pair, pairCutEntity);
       if (disableStencil)
       {
@@ -670,7 +677,7 @@ public class RenderGlobalProxy extends RenderGlobal {
     }
 
     private boolean shouldSkipThirdPersonPortalPlayerCopy(Entity entity, @Nullable WorldPortal destination) {
-      return isThirdPersonPortalPlayer(entity) && destination != null && WorldPortalRenderer.hasAncestorThirdPersonPlayerCopyDestination(destination);
+      return isThirdPersonPortalPlayer(entity) && destination != null && WorldPortalRenderer.hasParentThirdPersonPlayerCopyDestination(destination);
     }
 
     private void markThirdPersonPortalPlayerCopy(Entity entity, @Nullable WorldPortal destination) {
@@ -681,7 +688,16 @@ public class RenderGlobalProxy extends RenderGlobal {
     }
 
     private boolean isPairCutEntity(Entity entity, @Nullable WorldPortal pair) {
-      return pair != null && pair.lastScanEntities.contains(entity) && pair.getPortalInsides(entity).intersects(getEntityRenderBounds(entity));
+      if (pair == null)
+      {
+        return false;
+      }
+      AxisAlignedBB entityBounds = getEntityRenderBounds(entity);
+      if (isThirdPersonPortalPlayer(entity))
+      {
+        return pair.scanRange.intersects(entityBounds) && pair.getPortalInsides(entity).intersects(entityBounds);
+      }
+      return pair.lastScanEntities.contains(entity) && pair.getPortalInsides(entity).intersects(entityBounds);
     }
 
     private boolean shouldDisableStencilForPairCutEntity(Entity entity, @Nullable WorldPortal pair, boolean pairCutEntity) {
@@ -691,10 +707,11 @@ public class RenderGlobalProxy extends RenderGlobal {
 
   public boolean shouldRenderEntity(Entity ent, WorldPortal portal) {
     EnumFacing faceOn = portal.getFaceOn();
-    return ((portal.getPair() != null && !portal.getPair().getCullRender()) || ((faceOn.getFrontOffsetX() >= 0 || (ent.getEntityBoundingBox()).minX <= (portal.getFlatPlane()).minX) && (faceOn.getFrontOffsetX() <= 0 || (ent.getEntityBoundingBox()).maxX >= (portal.getFlatPlane()).minX) && (faceOn
-      .getFrontOffsetY() >= 0 || ((ent.getEntityBoundingBox()).maxY + (ent.getEntityBoundingBox()).minY) / 2.0D <= (portal.getFlatPlane()).minY) && (faceOn
-      .getFrontOffsetY() <= 0 || ((ent.getEntityBoundingBox()).maxY + (ent.getEntityBoundingBox()).minY) / 2.0D >= (portal.getFlatPlane()).minY) && (faceOn
-      .getFrontOffsetZ() >= 0 || (ent.getEntityBoundingBox()).minZ <= (portal.getFlatPlane()).minZ) && (faceOn.getFrontOffsetZ() <= 0 || (ent.getEntityBoundingBox()).maxZ >= (portal.getFlatPlane()).minZ)));
+    AxisAlignedBB entityBounds = getEntityRenderBounds(ent);
+    return ((portal.getPair() != null && !portal.getPair().getCullRender()) || ((faceOn.getFrontOffsetX() >= 0 || entityBounds.minX <= (portal.getFlatPlane()).minX) && (faceOn.getFrontOffsetX() <= 0 || entityBounds.maxX >= (portal.getFlatPlane()).minX) && (faceOn
+      .getFrontOffsetY() >= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D <= (portal.getFlatPlane()).minY) && (faceOn
+      .getFrontOffsetY() <= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D >= (portal.getFlatPlane()).minY) && (faceOn
+      .getFrontOffsetZ() >= 0 || entityBounds.minZ <= (portal.getFlatPlane()).minZ) && (faceOn.getFrontOffsetZ() <= 0 || entityBounds.maxZ >= (portal.getFlatPlane()).minZ)));
   }
 
 
