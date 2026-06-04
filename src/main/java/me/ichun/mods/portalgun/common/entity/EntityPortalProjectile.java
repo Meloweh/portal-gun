@@ -211,6 +211,9 @@ public class EntityPortalProjectile extends Entity {
         return;
       } 
     } 
+    if (tryCreateMoonPortal(vec3)) {
+      return;
+    }
     this.posX += this.motionX;
     this.posY += this.motionY;
     this.posZ += this.motionZ;
@@ -237,6 +240,50 @@ public class EntityPortalProjectile extends Entity {
     {
       ChunkLoadHandler.removeTicket(this);
     }
+  }
+
+
+  private boolean tryCreateMoonPortal(Vec3d nextPos) {
+    if (this.world.isRemote || PortalGun.config.moonPortals != 1 || this.portalInfo == null || this.shooter == null)
+    {
+      return false;
+    }
+    if (this.motionY <= 0.0D || !this.world.provider.isSurfaceWorld() || this.world.isDaytime())
+    {
+      return false;
+    }
+
+    int worldHeight = this.world.getActualHeight();
+    if (nextPos.y < worldHeight)
+    {
+      return false;
+    }
+
+    BlockPos skyPos = new BlockPos(this.posX, Math.min(worldHeight - 1, Math.max(1, this.posY)), this.posZ);
+    if (!this.world.canBlockSeeSky(skyPos))
+    {
+      return false;
+    }
+
+    this.portalInfo.setMoonPortal();
+    PortalGun.eventHandlerServer.updatePortalInfo(this.world, this.portalInfo, false);
+    ItemStack is = ItemHandler.getUsableDualHandedItem(this.shooter);
+    if (is.getTagCompound() != null) {
+
+      NBTTagCompound tag = is.getTagCompound();
+      tag.setBoolean("lastFired", this.portalInfo.isTypeA);
+      if (this.shooter instanceof EntityPlayer) {
+
+        ((EntityPlayer)this.shooter).inventory.markDirty();
+      }
+      else {
+
+        this.shooter.setItemStackToSlot((this.shooter.getHeldItem(EnumHand.MAIN_HAND) == is) ? EntityEquipmentSlot.MAINHAND : EntityEquipmentSlot.OFFHAND, is);
+      }
+    }
+    EntityHelper.playSoundAtEntity((Entity)this.shooter, this.portalInfo.isTypeA ? SoundIndex.p_portal_open_blue : SoundIndex.p_portal_open_red, this.shooter.getSoundCategory(), 0.2F, 1.0F + (this.shooter.getRNG().nextFloat() - this.shooter.getRNG().nextFloat()) * 0.1F);
+    setDead();
+    return true;
   }
 
 

@@ -35,6 +35,8 @@ portalgun.config.prop.canFireThroughGlass.name=Portals Can Go Through Glass
 portalgun.config.prop.canFireThroughLiquid.name=Portals Can Go Through Liquid
 portalgun.config.prop.canPortalsResizeWhenCreated.name=Portals Can Be Resized When Created
 portalgun.config.prop.canPortalProjectilesChunkload.name=Portal Projectiles Can Chunk Load
+portalgun.config.prop.moonPortals.name=Moon Portals
+portalgun.config.prop.moonPortalRange.name=Moon Portal Vacuum Range
 
 portalgun.config.prop.portalgunIndicatorSize.comment=The size of the indicator around the crosshairs when you hold the Portal Gun.\nValue is in percentage\n0 to disable.
 portalgun.config.prop.seeThroughPortals.comment=Enable rendering to see through portals?\n\nIf your PC does not support this, you will not be able to see through portals even if this was enabled.
@@ -52,6 +54,8 @@ portalgun.config.prop.canFireThroughGlass.comment=Can the projectile fired by th
 portalgun.config.prop.canFireThroughLiquid.comment=Can the projectile fired by the Portal Gun go through liquid?
 portalgun.config.prop.canPortalsResizeWhenCreated.comment=Can the portal that spawns from the projectile be resized downwards if the full size won't fit?
 portalgun.config.prop.canPortalProjectilesChunkload.comment=Can the portal projectile (that you fire from the portal gun) chunk load?\nDisabling this might cause issues.
+portalgun.config.prop.moonPortals.comment=Can portal projectiles create a moon endpoint when fired upward into open night sky?
+portalgun.config.prop.moonPortalRange.comment=Range of the moon portal vacuum effect in blocks.\nSet to 0 to disable suction while still allowing moon endpoints.
 
 entity.EntityPortalProjectile.name=Portal Projectile
 

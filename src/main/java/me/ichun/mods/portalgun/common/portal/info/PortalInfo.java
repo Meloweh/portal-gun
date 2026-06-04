@@ -12,6 +12,8 @@ import net.minecraft.world.World;
 
 public class PortalInfo
 {
+  public static final BlockPos MOON_POS = new BlockPos(0, -2, 0);
+
   public String uuid;
   public String channelName;
   public boolean isTypeA;
@@ -48,6 +50,17 @@ public class PortalInfo
 
   public BlockPos getPos() {
     return this.pos;
+  }
+
+
+  public PortalInfo setMoonPortal() {
+    this.pos = MOON_POS;
+    return this;
+  }
+
+
+  public boolean isMoonPortal() {
+    return this.pos.equals(MOON_POS);
   }
 
 

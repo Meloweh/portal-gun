@@ -2,24 +2,33 @@ package me.ichun.mods.portalgun.common.core;
 import com.mojang.util.UUIDTypeAdapter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import me.ichun.mods.ichunutil.common.core.network.AbstractPacket;
 import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
+import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.item.ItemGeneric;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.block.BlockPortal;
+import me.ichun.mods.portalgun.common.entity.EntityPortalProjectile;
 import me.ichun.mods.portalgun.common.item.ItemPortalGun;
 import me.ichun.mods.portalgun.common.packet.PacketPortalChannelIndicator;
 import me.ichun.mods.portalgun.common.portal.PortalGunHelper;
 import me.ichun.mods.portalgun.common.portal.info.ChannelIndicator;
 import me.ichun.mods.portalgun.common.portal.info.ChannelInfo;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
+import me.ichun.mods.portalgun.common.portal.world.PortalPlacement;
 import me.ichun.mods.portalgun.common.portal.world.PortalsInWorldSavedData;
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -29,6 +38,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundEvent;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
@@ -53,6 +67,8 @@ public class EventHandlerServer {
   public HashMap<String, ArrayList<ChannelIndicator>> portalChannelListeners = new HashMap<>();
 
   public HashMap<Integer, PortalsInWorldSavedData> portalInfoByDimension = new HashMap<>();
+
+  private int moonPortalTick;
 
 
   @SubscribeEvent
@@ -104,7 +120,146 @@ public class EventHandlerServer {
 
       this.portalChannelsToUpdate.forEach(this::updatePortalChannelListeners);
       this.portalChannelsToUpdate.clear();
+      this.moonPortalTick++;
+      tickMoonPortals();
     } 
+  }
+
+
+  private void tickMoonPortals() {
+    if (PortalGun.config.moonPortals != 1 || PortalGun.config.moonPortalRange <= 0)
+    {
+      return;
+    }
+    for (int dimension : DimensionManager.getIDs()) {
+
+      WorldServer world = DimensionManager.getWorld(dimension);
+      if (world == null)
+      {
+        continue;
+      }
+      PortalsInWorldSavedData data = getWorldSaveData(dimension);
+      for (PortalInfo info : new ArrayList<>(data.portalList)) {
+
+        if (info.isMoonPortal() && info.getPair() != null && !info.getPair().isMoonPortal()) {
+
+          PortalPlacement placement = info.getPair().getPortalPlacement(world);
+          if (placement != null)
+          {
+            applyMoonPortalVacuum(world, placement);
+          }
+        }
+      }
+    }
+  }
+
+
+  private void applyMoonPortalVacuum(WorldServer world, PortalPlacement placement) {
+    double range = PortalGun.config.moonPortalRange;
+    Vec3d center = placement.getPosition();
+    Vec3d visibilityOrigin = center.add(new Vec3d(placement.getFaceOn().getDirectionVec()).scale(0.75D));
+    AxisAlignedBB pullArea = new AxisAlignedBB(center.x - range, center.y - range, center.z - range, center.x + range, center.y + range, center.z + range);
+    List<Entity> entities = world.getEntitiesWithinAABB(Entity.class, pullArea);
+    for (Entity entity : entities) {
+
+      if (entity.isDead || entity instanceof EntityPortalProjectile)
+      {
+        continue;
+      }
+      Vec3d entityCenter = new Vec3d(entity.posX, (entity.getEntityBoundingBox().minY + entity.getEntityBoundingBox().maxY) / 2.0D, entity.posZ);
+      if (!canMoonPortalSee(world, visibilityOrigin, entityCenter, null))
+      {
+        continue;
+      }
+      if (entity.getEntityBoundingBox().intersects(placement.getFlatPlane().grow(0.4D))) {
+
+        consumeEntityThroughMoonPortal(entity);
+        continue;
+      }
+      double distance = Math.max(0.001D, entityCenter.distanceTo(center));
+      Vec3d pull = center.subtract(entityCenter).normalize();
+      double strength = 0.08D + (1.0D - Math.min(1.0D, distance / range)) * 0.22D;
+      entity.motionX += pull.x * strength;
+      entity.motionY += pull.y * strength;
+      entity.motionZ += pull.z * strength;
+      entity.fallDistance = 0.0F;
+      entity.velocityChanged = true;
+    }
+    if (this.moonPortalTick % 5 == 0)
+    {
+      pullBlocksIntoMoonPortal(world, placement, center, visibilityOrigin, Math.min(PortalGun.config.moonPortalRange, 10));
+    }
+  }
+
+
+  private void pullBlocksIntoMoonPortal(WorldServer world, PortalPlacement placement, Vec3d center, Vec3d visibilityOrigin, int range) {
+    if (range <= 0 || world.playerEntities.isEmpty())
+    {
+      return;
+    }
+    EntityPlayer player = world.getClosestPlayer(center.x, center.y, center.z, range + 8.0D, false);
+    if (player == null)
+    {
+      return;
+    }
+    BlockPos origin = new BlockPos(center);
+    int moved = 0;
+    int attempts = Math.min(160, (range * 2 + 1) * (range * 2 + 1) * (range * 2 + 1));
+    for (int attempt = 0; attempt < attempts && moved < 3; attempt++) {
+
+      BlockPos pos = origin.add(world.rand.nextInt(range * 2 + 1) - range, world.rand.nextInt(range * 2 + 1) - range, world.rand.nextInt(range * 2 + 1) - range);
+      IBlockState state = world.getBlockState(pos);
+      if (state.getMaterial() == Material.AIR || state.getMaterial() instanceof net.minecraft.block.material.MaterialLiquid || state.getBlock() == PortalGun.blockPortal || state.getBlockHardness(world, pos) < 0.0F)
+      {
+        continue;
+      }
+      Vec3d blockCenter = new Vec3d(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+      if (blockCenter.distanceTo(center) > range || !canMoonPortalSee(world, visibilityOrigin, blockCenter, pos))
+      {
+        continue;
+      }
+
+      HashSet<BlockPos> poses = new HashSet<>();
+      poses.add(pos);
+      EntityBlock entityBlock = EntityBlock.createEntityBlock(world, (EntityLivingBase)player, poses);
+      if (entityBlock == null)
+      {
+        continue;
+      }
+      world.spawnEntity((Entity)entityBlock);
+      Vec3d pull = center.subtract(new Vec3d(entityBlock.posX, entityBlock.posY + entityBlock.height / 2.0D, entityBlock.posZ)).normalize();
+      entityBlock.motionX = pull.x * 0.25D;
+      entityBlock.motionY = pull.y * 0.25D;
+      entityBlock.motionZ = pull.z * 0.25D;
+      entityBlock.velocityChanged = true;
+      moved++;
+    }
+  }
+
+
+  private boolean canMoonPortalSee(WorldServer world, Vec3d start, Vec3d end, BlockPos allowedHit) {
+    RayTraceResult result = world.rayTraceBlocks(start, end, false, true, false);
+    return result == null || (allowedHit != null && result.getBlockPos().equals(allowedHit));
+  }
+
+
+  private void consumeEntityThroughMoonPortal(Entity entity) {
+    if (entity instanceof EntityPlayer)
+    {
+      entity.attackEntityFrom(DamageSource.OUT_OF_WORLD, Float.MAX_VALUE);
+    }
+    else if (entity instanceof EntityLivingBase)
+    {
+      entity.attackEntityFrom(DamageSource.OUT_OF_WORLD, Float.MAX_VALUE);
+    }
+    else if (entity instanceof EntityItem || entity instanceof EntityBlock)
+    {
+      entity.setDead();
+    }
+    else
+    {
+      entity.setDead();
+    }
   }
 
 

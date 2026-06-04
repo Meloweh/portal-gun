@@ -35,6 +35,14 @@ public class Config
   @IntBool
   public int canPortalProjectilesChunkload = 1;
 
+  @ConfigProp(category = "portalgun", comment = "Can portal projectiles create a moon endpoint when fired upward into open night sky?")
+  @IntBool
+  public int moonPortals = 1;
+
+  @ConfigProp(category = "portalgun", comment = "Range of moon portal vacuum effect in blocks. 0 disables suction while still allowing moon endpoints.")
+  @IntMinMax(min = 0, max = 64)
+  public int moonPortalRange = 8;
+
   @ConfigProp(category = "clientOnly", side = Side.CLIENT)
   @IntBool
   public int equipItemSound = 1;

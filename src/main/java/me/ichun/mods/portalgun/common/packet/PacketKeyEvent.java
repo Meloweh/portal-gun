@@ -80,6 +80,10 @@ public class PacketKeyEvent
               {
                 placement.remove(BlockPos.ORIGIN);
               }
+              else if (info.isMoonPortal())
+              {
+                PortalGun.eventHandlerServer.updatePortalInfo(player.world, info, true);
+              }
             } 
             EntityHelper.playSoundAtEntity((Entity)player, SoundIndex.pg_wpn_portal_fizzler_shimmy, player.getSoundCategory(), 0.2F, 1.0F);
           } 

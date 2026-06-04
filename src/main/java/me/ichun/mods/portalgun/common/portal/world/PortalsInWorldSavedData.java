@@ -41,6 +41,18 @@ public class PortalsInWorldSavedData
     for (ite = this.portalList.iterator(); ite.hasNext(); ) {
 
       PortalInfo info = ite.next();
+      if (info.isMoonPortal()) {
+
+        String type = info.uuid + "_" + info.channelName + "_" + (info.isTypeA ? "A" : "B");
+        if (channelPortalMap.containsKey(type)) {
+
+          ite.remove();
+          continue;
+        }
+
+        channelPortalMap.put(type, info);
+        continue;
+      }
       TilePortalMaster pm = info.getTileEntity(world);
       if (pm == null) {
 
@@ -89,6 +101,19 @@ public class PortalsInWorldSavedData
         continue;
       } 
       if (pair != null) {
+
+        if (portal.isMoonPortal() || pair.isMoonPortal()) {
+
+          portal.setPair(pair);
+          pair.setPair(portal);
+          PortalInfo placedPortal = portal.isMoonPortal() ? pair : portal;
+          PortalPlacement placement = placedPortal.getPortalPlacement(world);
+          if (placement != null)
+          {
+            placement.setPortalPair(placedPortal.getPair());
+          }
+          continue;
+        }
 
         PortalPlacement p1 = portal.getPortalPlacement(world);
         PortalPlacement p2 = pair.getPortalPlacement(world);
@@ -152,8 +177,11 @@ public class PortalsInWorldSavedData
         {
           pp.setPortalPair((PortalInfo)null);
         }
-        IBlockState state = world.getBlockState(pos);
-        world.notifyBlockUpdate(pos, state, state, 3);
+        if (pos.getY() >= 0) {
+
+          IBlockState state = world.getBlockState(pos);
+          world.notifyBlockUpdate(pos, state, state, 3);
+        }
       } 
       this.portalList.remove(info);
 
@@ -180,36 +208,59 @@ public class PortalsInWorldSavedData
       if (identicalType != null) {
 
 
-        PortalPlacement portal = identicalType.getPortalPlacement(world);
-        if (portal != null)
-        {
-          portal.remove(BlockPos.ORIGIN);
+        if (identicalType.isMoonPortal()) {
+
+          this.portalList.remove(identicalType);
+        }
+        else {
+
+          PortalPlacement portal = identicalType.getPortalPlacement(world);
+          if (portal != null)
+          {
+            portal.remove(BlockPos.ORIGIN);
+          }
         }
       } 
       if (pair != null) {
 
-        PortalPlacement p1 = info.getPortalPlacement(world);
-        PortalPlacement p2 = pair.getPortalPlacement(world);
-        boolean doPair = false;
-        if (p1 != null && p2 != null) {
+        if (info.isMoonPortal() || pair.isMoonPortal()) {
 
-          doPair = true;
-          if (p1.getWidth() != p2.getWidth() || p1.getHeight() != p2.getHeight()) {
+          info.setPair(pair);
+          pair.setPair(info);
+          PortalInfo placedPortal = info.isMoonPortal() ? pair : info;
+          PortalPlacement placement = placedPortal.getPortalPlacement(world);
+          if (placement != null)
+          {
+            placement.setPortalPair(placedPortal.getPair());
+            IBlockState state = world.getBlockState(placedPortal.getPos());
+            world.notifyBlockUpdate(placedPortal.getPos(), state, state, 3);
+          }
+        }
+        else {
 
-            p2.remove(BlockPos.ORIGIN);
-            doPair = PortalGunHelper.spawnPortal(world, pair.getPos().offset(p2.getFaceOn(), -1), p2.getFaceOn(), p2.getUpDir(), pair, (int)p1.getWidth(), (int)p1.getHeight(), false);
+          PortalPlacement p1 = info.getPortalPlacement(world);
+          PortalPlacement p2 = pair.getPortalPlacement(world);
+          boolean doPair = false;
+          if (p1 != null && p2 != null) {
+
+            doPair = true;
+            if (p1.getWidth() != p2.getWidth() || p1.getHeight() != p2.getHeight()) {
+
+              p2.remove(BlockPos.ORIGIN);
+              doPair = PortalGunHelper.spawnPortal(world, pair.getPos().offset(p2.getFaceOn(), -1), p2.getFaceOn(), p2.getUpDir(), pair, (int)p1.getWidth(), (int)p1.getHeight(), false);
+            } 
           } 
-        } 
-        if (doPair) {
+          if (doPair) {
 
-          p1.setPortalPair(pair);
-          p2.setPortalPair(info);
-          if (pair.getPos().getY() >= 0) {
+            p1.setPortalPair(pair);
+            p2.setPortalPair(info);
+            if (pair.getPos().getY() >= 0) {
 
-            IBlockState state = world.getBlockState(pair.getPos());
-            world.notifyBlockUpdate(pair.getPos(), state, state, 3);
-          } 
-        } 
+              IBlockState state = world.getBlockState(pair.getPos());
+              world.notifyBlockUpdate(pair.getPos(), state, state, 3);
+            } 
+          }
+        }
       } 
       if (!this.portalList.contains(info))
       {
