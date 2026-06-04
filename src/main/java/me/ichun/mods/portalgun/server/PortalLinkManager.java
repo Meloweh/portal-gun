@@ -1,17 +1,21 @@
 package me.ichun.mods.portalgun.server;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
+import me.ichun.mods.portalgun.network.PortalAvailabilityPacket;
+import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
 public final class PortalLinkManager {
@@ -22,8 +26,19 @@ public final class PortalLinkManager {
   private PortalLinkManager() {}
 
   public static void registerPlaceholderPortal(Level level, String portalKey, boolean typeA, int colour, Direction facing, Direction extension, List<BlockPos> positions) {
+    if (level.isClientSide()) {
+      return;
+    }
+
     PortalEndpoint endpoint = new PortalEndpoint(level.dimension(), portalKey, typeA, colour, facing, extension, List.copyOf(positions), averageCenter(positions));
-    ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
+    PortalEndpoint previous = ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
+    if (!endpoint.equals(previous)) {
+      PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, true));
+    }
+  }
+
+  public static void registerFromBlockEntity(Level level, PortalBlockEntity portal) {
+    registerPlaceholderPortal(level, portal.getPortalKey(), portal.isTypeA(), portal.getColour(), portal.getFacing(), portal.getExtension(), getPortalPositions(portal));
   }
 
   public static boolean removePlaceholderPortal(Level level, String portalKey) {
@@ -51,10 +66,23 @@ public final class PortalLinkManager {
     PortalEndpoint endpoint = byKey.get(portalKey);
     if (endpoint != null && endpoint.positions().contains(pos)) {
       byKey.remove(portalKey);
+      PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
       if (byKey.isEmpty()) {
         ENDPOINTS.remove(level.dimension());
       }
     }
+  }
+
+  public static void syncAvailabilityTo(ServerPlayer player) {
+    for (Map<String, PortalEndpoint> endpointsByKey : ENDPOINTS.values()) {
+      for (String portalKey : endpointsByKey.keySet()) {
+        PortalGunNetwork.sendToPlayer(player, new PortalAvailabilityPacket(portalKey, true));
+      }
+    }
+  }
+
+  public static void clear() {
+    ENDPOINTS.clear();
   }
 
   public static void handleEntityInside(Level level, BlockPos portalPos, Entity entity, String portalKey) {
@@ -113,6 +141,9 @@ public final class PortalLinkManager {
     if (byKey.isEmpty()) {
       ENDPOINTS.remove(level.dimension());
     }
+    if (removed != null) {
+      PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
+    }
     return removed;
   }
 
@@ -124,6 +155,15 @@ public final class PortalLinkManager {
       return portalKey.substring(0, portalKey.length() - 2) + ":a";
     }
     return portalKey;
+  }
+
+  private static List<BlockPos> getPortalPositions(PortalBlockEntity portal) {
+    List<BlockPos> positions = new ArrayList<>();
+    BlockPos base = portal.getBlockPos().relative(portal.getExtension().getOpposite(), portal.getPieceIndex());
+    for (int i = 0; i < Math.max(1, portal.getPortalHeight()); i++) {
+      positions.add(base.relative(portal.getExtension(), i));
+    }
+    return positions;
   }
 
   private static Vec3 averageCenter(List<BlockPos> positions) {

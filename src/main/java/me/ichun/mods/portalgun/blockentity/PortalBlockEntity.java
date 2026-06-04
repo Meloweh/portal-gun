@@ -2,6 +2,7 @@ package me.ichun.mods.portalgun.blockentity;
 
 import me.ichun.mods.portalgun.block.PortalBlock;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -100,6 +101,14 @@ public class PortalBlockEntity extends BlockEntity {
   @Override
   public CompoundTag getUpdateTag() {
     return saveWithoutMetadata();
+  }
+
+  @Override
+  public void onLoad() {
+    super.onLoad();
+    if (level != null && !level.isClientSide()) {
+      PortalLinkManager.registerFromBlockEntity(level, this);
+    }
   }
 
   @Override

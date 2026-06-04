@@ -12,27 +12,28 @@ public final class PortalGunClientState {
 
   private PortalGunClientState() {}
 
+  public static void setPortalAvailable(String portalKey, boolean available) {
+    if (available) {
+      AVAILABLE_PORTALS.add(portalKey);
+    }
+    else {
+      AVAILABLE_PORTALS.remove(portalKey);
+    }
+  }
+
+  public static void clearPortalAvailability() {
+    AVAILABLE_PORTALS.clear();
+  }
+
   public static void applyLocalAction(ItemStack stack, PortalGunActionPacket.Action action) {
     if (!PortalGunItem.isPortalGun(stack)) {
       return;
     }
 
     switch (action) {
-      case SHOOT_BLUE -> {
-        PortalGunItem.setLastFired(stack, true);
-        AVAILABLE_PORTALS.add(PortalGunItem.getPortalKey(stack, true));
-      }
-      case SHOOT_ORANGE -> {
-        PortalGunItem.setLastFired(stack, false);
-        AVAILABLE_PORTALS.add(PortalGunItem.getPortalKey(stack, false));
-      }
-      case RESET_BOTH -> {
-        AVAILABLE_PORTALS.remove(PortalGunItem.getPortalKey(stack, true));
-        AVAILABLE_PORTALS.remove(PortalGunItem.getPortalKey(stack, false));
-      }
-      case RESET_BLUE -> AVAILABLE_PORTALS.remove(PortalGunItem.getPortalKey(stack, true));
-      case RESET_ORANGE -> AVAILABLE_PORTALS.remove(PortalGunItem.getPortalKey(stack, false));
-      case GRAB, UNKNOWN -> {
+      case SHOOT_BLUE -> PortalGunItem.setLastFired(stack, true);
+      case SHOOT_ORANGE -> PortalGunItem.setLastFired(stack, false);
+      case RESET_BOTH, RESET_BLUE, RESET_ORANGE, GRAB, UNKNOWN -> {
       }
     }
   }
