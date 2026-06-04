@@ -186,9 +186,7 @@ public abstract class WorldPortal
       }
       else if (!this.teleportCooldown.containsKey(ent) && (!(ent instanceof net.minecraft.entity.player.EntityPlayerMP) || (ent.getEntityWorld()).isRemote)) {
 
-
-        double[] motions = EntityHelper.simulateMoveEntity(ent, ent.motionX, ent.motionY, ent.motionZ);
-        Vec3d newEntPos = new Vec3d(ent.posX + motions[0], ent.posY + ent.getEyeHeight() + motions[1], ent.posZ + motions[2]);
+        Vec3d newEntPos = getPortalCrossingPosition(ent);
         boolean teleport = false;
         AxisAlignedBB teleportPlane = this.flatPlane;
         float offset = 0.0F;
@@ -221,7 +219,7 @@ public abstract class WorldPortal
           if (this.pair != null) {
 
             float[] appliedOffset = getQuaternionFormula().applyPositionalRotation(new float[] { (float)(newEntPos.x - centerX), (float)(newEntPos.y - centerY), (float)(newEntPos.z - centerZ) });
-            float[] appliedMotion = getQuaternionFormula().applyPositionalRotation(new float[] { (float)motions[0], (float)motions[1], (float)motions[2] });
+            float[] appliedMotion = getQuaternionFormula().applyPositionalRotation(new float[] { (float)ent.motionX, (float)ent.motionY, (float)ent.motionZ });
             float[] appliedRotation = getQuaternionFormula().applyRotationalRotation(new float[] { ent.rotationYaw, ent.rotationPitch, (ent.getEntityWorld()).isRemote ? getRoll(ent) : 0.0F });
 
             AxisAlignedBB pairTeleportPlane = this.pair.getTeleportPlane(offset);
@@ -241,21 +239,11 @@ public abstract class WorldPortal
             ent.motionX = appliedMotion[0];
             ent.motionY = appliedMotion[1];
             ent.motionZ = appliedMotion[2];
+            ent.onGround = false;
+            ent.isAirBorne = true;
+            ent.velocityChanged = true;
 
-
-            if (Math.abs(ent.motionX) > 0.99D)
-            {
-              ent.motionX /= Math.abs(ent.motionX) + 0.001D;
-            }
-            if (Math.abs(ent.motionY) > 0.99D)
-            {
-              ent.motionY /= Math.abs(ent.motionY) + 0.001D;
-            }
-            if (Math.abs(ent.motionZ) > 0.99D)
-            {
-              ent.motionZ /= Math.abs(ent.motionZ) + 0.001D;
-            }
-            ent.fallDistance = 0.1F * (float)ent.motionY / -0.1F * (float)ent.motionY / -0.1F;
+            ent.fallDistance = ent.motionY < 0.0D ? (float)(ent.motionY * ent.motionY * 10.0D) : 0.0F;
             ent.setPosition(ent.posX, ent.posY, ent.posZ);
 
 
@@ -316,6 +304,10 @@ public abstract class WorldPortal
 
   public boolean canEntityTeleport(Entity ent) {
     return true;
+  }
+
+  private Vec3d getPortalCrossingPosition(Entity ent) {
+    return new Vec3d(ent.posX + ent.motionX, ent.posY + ent.getEyeHeight() + ent.motionY, ent.posZ + ent.motionZ);
   }
 
 
