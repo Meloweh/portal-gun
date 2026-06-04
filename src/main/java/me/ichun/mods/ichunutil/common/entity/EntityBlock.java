@@ -375,7 +375,7 @@ public class EntityBlock extends Entity {
             double minBounceFactor = Math.sqrt(1.3333333333333333D);
             float blockHardness = getAverageBlockHardness();
             double bounceFactor = (blockHardness < minBounceFactor) ? minBounceFactor : blockHardness;
-            this.motionY = this.prevMotionY * -(1.0D / 2.0D * bounceFactor);
+            this.motionY = this.prevMotionY * -Math.min(0.75D, 1.0D / 2.0D * bounceFactor);
 
             setRotFacYaw(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);
             setRotFacPitch(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);
@@ -404,7 +404,11 @@ public class EntityBlock extends Entity {
         double minBounceFactor = Math.sqrt(1.3333333333333333D);
         float blockHardness = getAverageBlockHardness();
         double bounceFactor = 2.0D * ((blockHardness < minBounceFactor) ? minBounceFactor : blockHardness);
-        this.motionX = this.prevMotionX * -(1.0D / bounceFactor * bounceFactor);
+        this.motionX = this.prevMotionX * -(1.0D / bounceFactor);
+        if (Math.abs(this.motionX) < 0.03D)
+        {
+          this.motionX = 0.0D;
+        }
 
         setRotFacYaw(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);
         setRotFacPitch(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);
@@ -414,7 +418,11 @@ public class EntityBlock extends Entity {
         double minBounceFactor = Math.sqrt(1.3333333333333333D);
         float blockHardness = getAverageBlockHardness();
         double bounceFactor = 2.0D * ((blockHardness < minBounceFactor) ? minBounceFactor : blockHardness);
-        this.motionZ = this.prevMotionZ * -(1.0D / bounceFactor * bounceFactor);
+        this.motionZ = this.prevMotionZ * -(1.0D / bounceFactor);
+        if (Math.abs(this.motionZ) < 0.03D)
+        {
+          this.motionZ = 0.0D;
+        }
 
         setRotFacYaw(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);
         setRotFacPitch(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac);

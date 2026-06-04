@@ -105,6 +105,15 @@ public class PortalGunGrabHandler extends GrabHandler {
     }
 
     Vec3d currentMotion = getMotionToGrabPosition(getGrabPosition());
+    if (this.grabbed instanceof EntityBlock)
+    {
+      Vec3d blockReleaseMotion = this.lastGrabFocusMotion.lengthVector() > 0.075D ? currentMotion : new Vec3d(0.0D, 0.0D, 0.0D);
+      EntityHelper.setVelocity(this.grabbed, blockReleaseMotion.x, blockReleaseMotion.y, blockReleaseMotion.z);
+      this.grabbed.velocityChanged = true;
+      this.grabbed.onGround = false;
+      this.grabbed.isAirBorne = blockReleaseMotion.lengthVector() > 0.01D;
+      return;
+    }
     Vec3d releaseMotion = currentMotion.lengthVector() > this.lastGrabMotion.lengthVector() ? currentMotion : this.lastGrabMotion;
     if (releaseMotion.lengthVector() < 0.01D)
     {

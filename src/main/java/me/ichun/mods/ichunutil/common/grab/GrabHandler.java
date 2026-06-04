@@ -32,6 +32,8 @@ public class GrabHandler
   public boolean terminated;
   public int time;
   protected Vec3d lastGrabMotion = new Vec3d(0.0D, 0.0D, 0.0D);
+  protected Vec3d lastGrabFocus;
+  protected Vec3d lastGrabFocusMotion = new Vec3d(0.0D, 0.0D, 0.0D);
 
   public GrabHandler(EntityLivingBase grabber, Entity grabbed, float distance) {
     this.identifier = RandomStringUtils.randomAscii(20);
@@ -55,6 +57,8 @@ public class GrabHandler
     this.time++;
 
     Vec3d grabPos = getGrabPosition();
+    this.lastGrabFocusMotion = this.lastGrabFocus == null ? new Vec3d(0.0D, 0.0D, 0.0D) : grabPos.subtract(this.lastGrabFocus);
+    this.lastGrabFocus = grabPos;
 
     float distTolerance = grabToleranceTillTeleport();
     if (distTolerance > 0.0F && this.grabbed.getDistance(grabPos.x, grabPos.y, grabPos.z) > distTolerance) {
