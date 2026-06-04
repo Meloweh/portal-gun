@@ -34,6 +34,8 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 
 public abstract class WorldPortal
 {
+  private static final float PLAYER_WALL_TELEPORT_OFFSET = 1.0F / 256.0F;
+
   private EnumFacing faceOn;
   private EnumFacing upDir;
   private QuaternionFormula quaternionFormula;
@@ -192,7 +194,7 @@ public abstract class WorldPortal
         float offset = 0.0F;
         if (isAgainstWall() && ent instanceof net.minecraft.entity.player.EntityPlayer) {
 
-          offset = Math.min(0.05F, (float)Math.abs((this.flatPlane.minX - ent.posX) * faceOn.getFrontOffsetX() + (this.flatPlane.minY - ent.posY) * faceOn.getFrontOffsetY() + (this.flatPlane.minZ - ent.posZ) * faceOn.getFrontOffsetZ()));
+          offset = getPlayerWallTeleportOffset(ent, faceOn);
           if (!this.scanRange.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).contains(newEntPos) && this.portalInsides
             .offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).contains(newEntPos) && ((faceOn
             .getAxis().isHorizontal() && (ent.getEntityBoundingBox()).minY >= this.flatPlane.minY && (ent.getEntityBoundingBox()).maxY <= this.flatPlane.maxY) || (faceOn.getAxis().isVertical() && (ent.getEntityBoundingBox()).minX >= this.flatPlane.minX && (ent.getEntityBoundingBox()).maxX <= this.flatPlane.maxX && (ent.getEntityBoundingBox()).minZ >= this.flatPlane.minZ && (ent.getEntityBoundingBox()).maxZ <= this.flatPlane.maxZ)))
@@ -471,10 +473,15 @@ public abstract class WorldPortal
     if (isAgainstWall() && ent instanceof net.minecraft.entity.player.EntityPlayer) {
 
       EnumFacing faceOn = getFaceOn();
-      float offset = Math.min(0.05F, (float)Math.abs((this.flatPlane.minX - ent.posX) * faceOn.getFrontOffsetX() + (this.flatPlane.minY - ent.posY) * faceOn.getFrontOffsetY() + (this.flatPlane.minZ - ent.posZ) * faceOn.getFrontOffsetZ()));
+      float offset = getPlayerWallTeleportOffset(ent, faceOn);
       return this.portalInsides.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset));
     } 
     return this.portalInsides;
+  }
+
+
+  private float getPlayerWallTeleportOffset(Entity ent, EnumFacing faceOn) {
+    return Math.min(PLAYER_WALL_TELEPORT_OFFSET, (float)Math.abs((this.flatPlane.minX - ent.posX) * faceOn.getFrontOffsetX() + (this.flatPlane.minY - ent.posY) * faceOn.getFrontOffsetY() + (this.flatPlane.minZ - ent.posZ) * faceOn.getFrontOffsetZ()));
   }
 
 
