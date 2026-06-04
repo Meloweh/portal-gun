@@ -5,6 +5,7 @@ import me.ichun.mods.ichunutil.common.core.Logger;
 import me.ichun.mods.ichunutil.common.core.config.ConfigBase;
 import me.ichun.mods.ichunutil.common.core.config.ConfigHandler;
 import me.ichun.mods.ichunutil.common.core.network.PacketChannel;
+import me.ichun.mods.ichunutil.common.iChunUtil;
 import me.ichun.mods.ichunutil.common.module.update.UpdateChecker;
 import me.ichun.mods.portalgun.client.core.EventHandlerClient;
 import me.ichun.mods.portalgun.common.core.Config;
@@ -17,12 +18,13 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventHandler;
 import net.minecraftforge.fml.common.Mod.Instance;
 import net.minecraftforge.fml.common.SidedProxy;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
 
 
-@Mod(modid = "portalgun", name = "PortalGun", version = "7.1.0", certificateFingerprint = "4db5c2bd1b556f252a5b8b54b256d381b2a0a6b8", dependencies = "required-after:ichunutil@[7.2.0,8.0.0)", acceptableRemoteVersions = "[7.1.0,7.2.0)", acceptedMinecraftVersions = "[1.12,1.13)")
+@Mod(modid = "portalgun", name = "PortalGun", version = "7.1.0", certificateFingerprint = "4db5c2bd1b556f252a5b8b54b256d381b2a0a6b8", acceptableRemoteVersions = "[7.1.0,7.2.0)", acceptedMinecraftVersions = "[1.12,1.13)")
 public class PortalGun
 {
   public static final String VERSION = "7.1.0";
@@ -56,6 +58,12 @@ public class PortalGun
 
   @EventHandler
   public void onPreInit(FMLPreInitializationEvent event) {
+    if (instance == null)
+    {
+      instance = this;
+    }
+    iChunUtil.bootstrap(event);
+
     config = (Config)ConfigHandler.registerConfig((ConfigBase)new Config(event.getSuggestedConfigurationFile()));
 
     proxy.preInit();
@@ -65,13 +73,21 @@ public class PortalGun
 
 
   @EventHandler
+  public void onInit(FMLInitializationEvent event) {
+    iChunUtil.init();
+  }
+
+
+  @EventHandler
   public void onPostInit(FMLPostInitializationEvent event) {
+    iChunUtil.postInit();
     proxy.postInit();
   }
 
 
   @EventHandler
   public void onServerStopping(FMLServerStoppingEvent event) {
+    iChunUtil.onServerStopping();
     eventHandlerServer.onServerStopping();
   }
 }

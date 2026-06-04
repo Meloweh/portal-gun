@@ -13,6 +13,7 @@ import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.iChunUtil;
 import me.ichun.mods.ichunutil.common.packet.mod.PacketBlockEntityData;
 import me.ichun.mods.ichunutil.common.packet.mod.PacketRequestBlockEntityData;
+import me.ichun.mods.portalgun.common.PortalGun;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -27,7 +28,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 
 public class ProxyCommon {
   public void preInit() {
-    EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, iChunUtil.instance, 160, 3, true);
+    EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, PortalGun.instance, 160, 3, true);
     iChunUtil.channel = new PacketChannel("ichunutil", PacketBlockEntityData.class, PacketRequestBlockEntityData.class);
     MinecraftForge.EVENT_BUS.register(new EventHandlerServer());
   }

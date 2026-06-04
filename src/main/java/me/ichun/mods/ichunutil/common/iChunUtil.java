@@ -12,28 +12,24 @@ import me.ichun.mods.ichunutil.common.core.config.annotations.IntMinMax;
 import me.ichun.mods.ichunutil.common.core.network.PacketChannel;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.WorldPortals;
 import net.minecraftforge.common.config.Configuration;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.SidedProxy;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = "ichunutil", name = "iChunUtil PortalGun Compatibility", version = "7.2.2", dependencies = "required-after:forge@[14.23.5.2781,99999.24.0.0)", acceptableRemoteVersions = "[7.2.0,7.3.0)", acceptedMinecraftVersions = "[1.12,1.13)")
 public class iChunUtil {
   public static final String MOD_ID = "ichunutil";
   public static final Logger LOGGER = Logger.createLogger("iChunUtil");
 
-  @Mod.Instance("ichunutil")
   public static iChunUtil instance;
 
-  @SidedProxy(clientSide = "me.ichun.mods.ichunutil.client.core.ProxyClient", serverSide = "me.ichun.mods.ichunutil.common.core.ProxyCommon")
   public static ProxyCommon proxy;
 
   public static Config config;
   public static PacketChannel channel;
   public static EventHandlerClient eventHandlerClient;
+  private static boolean bootstrapped;
+  private static boolean initialized;
+  private static boolean postInitialized;
 
   public static class Config extends ConfigBase {
     @ConfigProp(category = "clientOnly", side = Side.CLIENT, changeable = false)
@@ -69,26 +65,55 @@ public class iChunUtil {
     }
   }
 
-  @Mod.EventHandler
-  public void onPreInit(FMLPreInitializationEvent event) {
+  public static void bootstrap(FMLPreInitializationEvent event) {
+    if (bootstrapped)
+    {
+      return;
+    }
+    bootstrapped = true;
+    instance = new iChunUtil();
+    proxy = createProxy();
     ConfigHandler.configKeybind = new Configuration(new File(event.getModConfigurationDirectory(), "ichunutil_keybinds.cfg"));
     ConfigHandler.configKeybind.load();
-    config = ConfigHandler.registerConfig(new Config(event.getSuggestedConfigurationFile()));
+    config = ConfigHandler.registerConfig(new Config(new File(event.getModConfigurationDirectory(), "ichunutil.cfg")));
     proxy.preInit();
   }
 
-  @Mod.EventHandler
-  public void onInit(FMLInitializationEvent event) {
+
+  public static void init() {
+    if (initialized)
+    {
+      return;
+    }
+    initialized = true;
     proxy.init();
   }
 
-  @Mod.EventHandler
-  public void onPostInit(FMLPostInitializationEvent event) {
+
+  public static void postInit() {
+    if (postInitialized)
+    {
+      return;
+    }
+    postInitialized = true;
     proxy.postInit();
   }
 
-  @Mod.EventHandler
-  public void onServerStopping(FMLServerStoppingEvent event) {
+
+  public static void onServerStopping() {
     WorldPortals.onServerStopping();
+  }
+
+
+  private static ProxyCommon createProxy() {
+    String className = FMLCommonHandler.instance().getSide().isClient() ? "me.ichun.mods.ichunutil.client.core.ProxyClient" : "me.ichun.mods.ichunutil.common.core.ProxyCommon";
+    try
+    {
+      return (ProxyCommon)Class.forName(className).newInstance();
+    }
+    catch (ReflectiveOperationException e)
+    {
+      throw new RuntimeException("Failed to create iChunUtil proxy " + className, e);
+    }
   }
 }
