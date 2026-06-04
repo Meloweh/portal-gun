@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nullable;
+import me.ichun.mods.ichunutil.common.module.worldportals.client.render.WorldPortalRenderer;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.chunk.IRenderChunkWorldPortal;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.factory.ListChunkFactory;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.factory.VboChunkFactory;
@@ -529,6 +530,10 @@ public class RenderGlobalProxy extends RenderGlobal {
         return false;
       }
 
+      if (isNestedThirdPersonPortalPlayer(entity2)) {
+        return true;
+      }
+
       if (pass != 0) {
         return true;
       }
@@ -598,11 +603,7 @@ public class RenderGlobalProxy extends RenderGlobal {
     if (flag && (entity2.posY < 0.0D || entity2.posY >= 256.0D || this.world.isBlockLoaded(new BlockPos(entity2)))) {
 
       this.countEntitiesRendered++;
-      boolean disableStencil = false;
-      if (pair != null && pair.lastScanEntities.contains(entity2) && pair.getPortalInsides(entity2).intersects(entity2.getEntityBoundingBox()))
-      {
-        disableStencil = true;
-      }
+      boolean disableStencil = shouldDisableStencilForPairCutEntity(entity2, pair);
       if (disableStencil)
       {
         GL11.glDisable(2960);
@@ -632,6 +633,14 @@ public class RenderGlobalProxy extends RenderGlobal {
 
     private boolean isFirstPersonPortalPlayer(Entity entity, @Nullable WorldPortal pair) {
       return pair != null && entity == this.mc.player && this.mc.gameSettings.thirdPersonView == 0;
+    }
+
+    private boolean isNestedThirdPersonPortalPlayer(Entity entity) {
+      return entity == this.mc.player && this.mc.gameSettings.thirdPersonView != 0 && WorldPortalRenderer.renderLevel > 1;
+    }
+
+    private boolean shouldDisableStencilForPairCutEntity(Entity entity, @Nullable WorldPortal pair) {
+      return pair != null && !isNestedThirdPersonPortalPlayer(entity) && pair.lastScanEntities.contains(entity) && pair.getPortalInsides(entity).intersects(entity.getEntityBoundingBox());
     }
 
 
