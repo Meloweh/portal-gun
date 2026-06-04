@@ -1,7 +1,7 @@
 {
-    "parent": "builtin/generated",
+    "parent": "item/generated",
     "textures": {
-        "layer0": "portalgun:items/item_miniature_black_hole"
+        "layer0": "portalgun:item/item_miniature_black_hole"
     },
     "display": {
         "thirdperson": {
