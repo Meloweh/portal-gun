@@ -11,13 +11,9 @@ import me.ichun.mods.portalgun.common.packet.PacketGrabEvent;
 import me.ichun.mods.portalgun.common.packet.PacketKeyEvent;
 import me.ichun.mods.portalgun.common.packet.PacketPortalChannelIndicator;
 import me.ichun.mods.portalgun.common.packet.PacketRequestPortalChannelIndicator;
-import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
-import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.registry.EntityRegistry;
-import net.minecraftforge.fml.common.registry.GameRegistry;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.oredict.OreDictionary;
 
 public class ProxyCommon
@@ -27,13 +23,9 @@ public class ProxyCommon
 
     ItemHandler.registerDualHandedItem(ItemPortalGun.class);
 
-    GameRegistry.registerTileEntity(TilePortalMaster.class, "PortalGun_TileEntityPortalMaster");
-    GameRegistry.registerTileEntity(TilePortalBase.class, "PortalGun_TileEntityPortalBase");
-
-    EntityRegistry.registerModEntity(new ResourceLocation("portalgun", "entity_portal"), EntityPortalProjectile.class, "EntityPortalProjectile", 800, PortalGun.instance, 160, 5, true);
-
     PortalGun.eventHandlerServer = new EventHandlerServer();
     MinecraftForge.EVENT_BUS.register(PortalGun.eventHandlerServer);
+    FMLJavaModLoadingContext.get().getModEventBus().register(PortalGun.eventHandlerServer);
 
     if (PortalGun.config.canPortalProjectilesChunkload == 1)
     {

@@ -11,18 +11,19 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
-import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.init.Particles;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
@@ -51,7 +52,7 @@ public class EntityPortalProjectile extends Entity {
 
 
   public EntityPortalProjectile(World worldIn) {
-    super(worldIn);
+    super(PortalGun.entityPortalProjectileType != null ? PortalGun.entityPortalProjectileType : EntityType.SNOWBALL, worldIn);
 
     setSize(0.3F, 0.3F);
 
@@ -87,7 +88,7 @@ public class EntityPortalProjectile extends Entity {
   }
 
 
-  public void entityInit() {
+  protected void registerData() {
     getDataManager().register(COLOUR, Integer.valueOf(16777215));
     getDataManager().register(SHOOTER, Integer.valueOf(-1));
     getDataManager().register(DISTANCE, Integer.valueOf(10000));
@@ -108,7 +109,7 @@ public class EntityPortalProjectile extends Entity {
 
   @SideOnly(Side.CLIENT)
   public boolean isInRangeToRenderDist(double distance) {
-    double d0 = getEntityBoundingBox().getAverageEdgeLength() * 20.0D;
+    double d0 = getBoundingBox().getAverageEdgeLength() * 20.0D;
 
     if (Double.isNaN(d0))
     {
@@ -120,11 +121,11 @@ public class EntityPortalProjectile extends Entity {
   }
 
 
-  public void onUpdate() {
-    super.onUpdate();
+  public void tick() {
+    super.tick();
     if (this.age > PortalGun.config.maxShootDistance / 5.0D + 10.0D || getDistance(((BlockPos)getDataManager().get(SPAWN_POS)).getX(), ((BlockPos)getDataManager().get(SPAWN_POS)).getY(), ((BlockPos)getDataManager().get(SPAWN_POS)).getZ()) > (PortalGun.config.maxShootDistance + 5)) {
 
-      setDead();
+      remove();
       return;
     } 
     if (this.world.isRemote) {
@@ -154,7 +155,7 @@ public class EntityPortalProjectile extends Entity {
     Vec3d vec3 = new Vec3d(this.posX + this.motionX, this.posY + this.motionY, this.posZ + this.motionZ);
     RayTraceResult mop = EntityHelper.rayTraceBlocks(this.world, 5.0D, vec31, vec3, (PortalGun.config.canFireThroughLiquid == 0), false, true, false);
 
-    if (mop != null && mop.typeOfHit == RayTraceResult.Type.BLOCK) {
+    if (mop != null && mop.type == RayTraceResult.Type.BLOCK) {
 
       BlockPos pos = mop.getBlockPos();
       IBlockState iblockstate1 = this.world.getBlockState(pos);
@@ -162,7 +163,7 @@ public class EntityPortalProjectile extends Entity {
 
       if (iblockstate1.getMaterial() != Material.AIR)
       {
-        block.onEntityCollidedWithBlock(this.world, pos, iblockstate1, this);
+        iblockstate1.onEntityCollision(this.world, pos, this);
       }
       if (iblockstate1.getMaterial() == Material.GLASS && PortalGun.config.canFireThroughGlass == 1) {
 
@@ -180,9 +181,9 @@ public class EntityPortalProjectile extends Entity {
             if (this.shooter != null)
             {
               ItemStack is = ItemHandler.getUsableDualHandedItem(this.shooter);
-              if (is.getTagCompound() != null) {
+              if (is.getTag() != null) {
 
-                NBTTagCompound tag = is.getTagCompound();
+                NBTTagCompound tag = is.getTag();
                 tag.setBoolean("lastFired", this.portalInfo.isTypeA);
                 if (this.shooter instanceof EntityPlayer) {
 
@@ -206,7 +207,7 @@ public class EntityPortalProjectile extends Entity {
           } 
         }
 
-        setDead();
+        remove();
 
         return;
       } 
@@ -223,7 +224,7 @@ public class EntityPortalProjectile extends Entity {
       for (int i1 = 0; i1 < 4; i1++) {
 
         float f8 = 0.25F;
-        this.world.spawnParticle(EnumParticleTypes.WATER_BUBBLE, this.posX - this.motionX * f8, this.posY - this.motionY * f8, this.posZ - this.motionZ * f8, this.motionX, this.motionY, this.motionZ, new int[0]);
+        this.world.spawnParticle(Particles.BUBBLE, this.posX - this.motionX * f8, this.posY - this.motionY * f8, this.posZ - this.motionZ * f8, this.motionX, this.motionY, this.motionZ);
       } 
     }
 
@@ -234,8 +235,8 @@ public class EntityPortalProjectile extends Entity {
   }
 
 
-  public void setDead() {
-    super.setDead();
+  public void remove() {
+    super.remove();
     if (!this.world.isRemote)
     {
       ChunkLoadHandler.removeTicket(this);
@@ -248,7 +249,7 @@ public class EntityPortalProjectile extends Entity {
     {
       return false;
     }
-    if (this.motionY <= 0.0D || !this.world.provider.isSurfaceWorld() || this.world.isDaytime())
+    if (this.motionY <= 0.0D || !this.world.dimension.isSurfaceWorld() || this.world.isDaytime())
     {
       return false;
     }
@@ -268,9 +269,9 @@ public class EntityPortalProjectile extends Entity {
     this.portalInfo.setMoonPortal();
     PortalGun.eventHandlerServer.updatePortalInfo(this.world, this.portalInfo, false);
     ItemStack is = ItemHandler.getUsableDualHandedItem(this.shooter);
-    if (is.getTagCompound() != null) {
+    if (is.getTag() != null) {
 
-      NBTTagCompound tag = is.getTagCompound();
+      NBTTagCompound tag = is.getTag();
       tag.setBoolean("lastFired", this.portalInfo.isTypeA);
       if (this.shooter instanceof EntityPlayer) {
 
@@ -282,26 +283,26 @@ public class EntityPortalProjectile extends Entity {
       }
     }
     EntityHelper.playSoundAtEntity((Entity)this.shooter, this.portalInfo.isTypeA ? SoundIndex.p_portal_open_blue : SoundIndex.p_portal_open_red, this.shooter.getSoundCategory(), 0.2F, 1.0F + (this.shooter.getRNG().nextFloat() - this.shooter.getRNG().nextFloat()) * 0.1F);
-    setDead();
+    remove();
     return true;
   }
 
 
-  public void readEntityFromNBT(NBTTagCompound tag) {
-    setColour(tag.getInteger("colour"));
+  protected void readAdditional(NBTTagCompound tag) {
+    setColour(tag.getInt("colour"));
 
-    this.portalWidth = tag.getInteger("portalWidth");
-    this.portalHeight = tag.getInteger("portalHeight");
-    this.portalInfo = (new PortalInfo()).readFromNBT(tag.getCompoundTag("portalInfo"));
+    this.portalWidth = tag.getInt("portalWidth");
+    this.portalHeight = tag.getInt("portalHeight");
+    this.portalInfo = (new PortalInfo()).readFromNBT(tag.getCompound("portalInfo"));
   }
 
 
-  public void writeEntityToNBT(NBTTagCompound tag) {
-    tag.setInteger("colour", getColour());
+  protected void writeAdditional(NBTTagCompound tag) {
+    tag.setInt("colour", getColour());
 
-    tag.setInteger("portalWidth", this.portalWidth);
-    tag.setInteger("portalHeight", this.portalHeight);
-    tag.setTag("portalInfo", (NBTBase)this.portalInfo.writeToNBT(new NBTTagCompound()));
+    tag.setInt("portalWidth", this.portalWidth);
+    tag.setInt("portalHeight", this.portalHeight);
+    tag.setTag("portalInfo", (INBTBase)this.portalInfo.writeToNBT(new NBTTagCompound()));
   }
 
 

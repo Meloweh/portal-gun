@@ -27,7 +27,7 @@ public class RenderPortalProjectile extends Render<EntityPortalProjectile> {
 
   public void doRender(EntityPortalProjectile entity, double x, double y, double z, float entityYaw, float partialTicks) {
     GlStateManager.pushMatrix();
-    GlStateManager.translate(x, y, z);
+    GlStateManager.translated(x, y, z);
 
     if (entity.shooter != null) {
 
@@ -54,7 +54,7 @@ public class RenderPortalProjectile extends Render<EntityPortalProjectile> {
           break;
       } 
 
-      GlStateManager.translate(offX, offY, offZ);
+      GlStateManager.translated(offX, offY, offZ);
     } 
 
     GlStateManager.disableTexture2D();
@@ -64,7 +64,7 @@ public class RenderPortalProjectile extends Render<EntityPortalProjectile> {
 
     RendererHelper.setColorFromInt(entity.getColour(), 0.2F);
 
-    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+    OpenGlHelper.glMultiTexCoord2f(OpenGlHelper.GL_TEXTURE1, 240.0F, 240.0F);
 
     this.modelPortalProjectile.render(entity, partialTicks, 0.0625F);
 
@@ -73,7 +73,7 @@ public class RenderPortalProjectile extends Render<EntityPortalProjectile> {
     GlStateManager.disableBlend();
 
     int i = entity.getBrightnessForRender();
-    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (i % 65536) / 1.0F, (i / 65536) / 1.0F);
+    OpenGlHelper.glMultiTexCoord2f(OpenGlHelper.GL_TEXTURE1, (i % 65536) / 1.0F, (i / 65536) / 1.0F);
 
     GlStateManager.popMatrix();
   }

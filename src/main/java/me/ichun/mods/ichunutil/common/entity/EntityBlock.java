@@ -12,13 +12,14 @@ import me.ichun.mods.ichunutil.common.packet.mod.PacketRequestBlockEntityData;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
@@ -28,10 +29,12 @@ import net.minecraft.tileentity.TileEntityMobSpawner;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.shapes.VoxelShape;
+import net.minecraft.util.registry.IRegistry;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.items.IItemHandler;
@@ -74,7 +77,7 @@ public class EntityBlock extends Entity {
 
 
   public EntityBlock(World world) {
-    super(world);
+    super(iChunUtil.entityBlockType != null ? iChunUtil.entityBlockType : EntityType.FALLING_BLOCK, world);
     setSize(0.95F, 0.95F);
 
     this.preventEntitySpawning = true;
@@ -149,19 +152,19 @@ public class EntityBlock extends Entity {
         this.blocks[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()] = state;
 
         TileEntity te = world.getTileEntity(pos);
-        if (te != null && state.getBlock().hasTileEntity(state)) {
+        if (te != null && state.hasTileEntity()) {
 
-          world.setTileEntity(pos, state.getBlock().createTileEntity(world, state));
+          world.setTileEntity(pos, state.createTileEntity(world));
 
           this.tileEntityNBTs[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()] = new NBTTagCompound();
-          te.writeToNBT(this.tileEntityNBTs[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()]);
+          te.write(this.tileEntityNBTs[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()]);
 
-          te.invalidate();
+          te.remove();
 
-          TileEntity te1 = state.getBlock().createTileEntity(world, state);
+          TileEntity te1 = state.createTileEntity(world);
           if (te instanceof TileEntityMobSpawner && te1 instanceof TileEntityMobSpawner) {
 
-            te1.readFromNBT(this.tileEntityNBTs[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()]);
+            te1.read(this.tileEntityNBTs[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()]);
             this.mobSpawners[highX - pos.getX()][highY - pos.getY()][highZ - pos.getZ()] = (TileEntityMobSpawner)te1;
           } 
         } 
@@ -173,7 +176,7 @@ public class EntityBlock extends Entity {
 
     for (BlockPos pos : poses)
     {
-      world.setBlockToAir(pos);
+      world.removeBlock(pos);
     }
 
     setSize();
@@ -194,11 +197,11 @@ public class EntityBlock extends Entity {
     this.height = height;
     if (this.blocks == null) {
 
-      setEntityBoundingBox(new AxisAlignedBB((getEntityBoundingBox()).minX, (getEntityBoundingBox()).minY, (getEntityBoundingBox()).minZ, (getEntityBoundingBox()).minX + this.width, (getEntityBoundingBox()).minY + this.height, (getEntityBoundingBox()).minZ + this.width));
+      setBoundingBox(new AxisAlignedBB((getBoundingBox()).minX, (getBoundingBox()).minY, (getBoundingBox()).minZ, (getBoundingBox()).minX + this.width, (getBoundingBox()).minY + this.height, (getBoundingBox()).minZ + this.width));
     }
     else {
 
-      setEntityBoundingBox(new AxisAlignedBB((getEntityBoundingBox()).minX, (getEntityBoundingBox()).minY, (getEntityBoundingBox()).minZ, (getEntityBoundingBox()).minX + (this.blocks.length - 0.05F), (getEntityBoundingBox()).minY + ((this.blocks[0]).length - 0.05F), (getEntityBoundingBox()).minZ + ((this.blocks[0][0]).length - 0.05F)));
+      setBoundingBox(new AxisAlignedBB((getBoundingBox()).minX, (getBoundingBox()).minY, (getBoundingBox()).minZ, (getBoundingBox()).minX + (this.blocks.length - 0.05F), (getBoundingBox()).minY + ((this.blocks[0]).length - 0.05F), (getBoundingBox()).minZ + ((this.blocks[0][0]).length - 0.05F)));
     } 
 
     if (this.width > f2 && !this.firstUpdate && !this.world.isRemote)
@@ -210,7 +213,7 @@ public class EntityBlock extends Entity {
 
   @SideOnly(Side.CLIENT)
   public boolean isInRangeToRenderDist(double distance) {
-    double d0 = getEntityBoundingBox().getAverageEdgeLength() * 20.0D;
+    double d0 = getBoundingBox().getAverageEdgeLength() * 20.0D;
 
     if (Double.isNaN(d0))
     {
@@ -230,14 +233,14 @@ public class EntityBlock extends Entity {
 
       float f = this.width / 2.0F;
       float f1 = this.height;
-      setEntityBoundingBox(new AxisAlignedBB(x - f, y, z - f, x + f, y + f1, z + f));
+      setBoundingBox(new AxisAlignedBB(x - f, y, z - f, x + f, y + f1, z + f));
     }
     else {
 
       float fx = (this.blocks.length - 0.05F) / 2.0F;
       float f1 = (this.blocks[0]).length - 0.05F;
       float fz = ((this.blocks[0][0]).length - 0.05F) / 2.0F;
-      setEntityBoundingBox(new AxisAlignedBB(x - fx, y, z - fz, x + fx, y + f1, z + fz));
+      setBoundingBox(new AxisAlignedBB(x - fx, y, z - fz, x + fx, y + f1, z + fz));
     } 
   }
 
@@ -262,7 +265,7 @@ public class EntityBlock extends Entity {
   }
 
 
-  protected void entityInit() {
+  protected void registerData() {
     getDataManager().register(ROT_YAW, Float.valueOf(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac));
     getDataManager().register(ROT_PITCH, Float.valueOf(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac));
     getDataManager().register(CAN_ROTATE, Boolean.valueOf(true));
@@ -316,7 +319,7 @@ public class EntityBlock extends Entity {
   }
 
 
-  public void onUpdate() {
+  public void tick() {
     if (this.world.isRemote && !this.setup) {
 
       if (!this.requestedSetupPacket) {
@@ -331,7 +334,7 @@ public class EntityBlock extends Entity {
 
     if (!this.world.isRemote && this.posY < -500.0D) {
 
-      setDead();
+      remove();
 
       return;
     } 
@@ -443,8 +446,8 @@ public class EntityBlock extends Entity {
               spawner.setWorld(this.world);
               spawner.setPos(pos);
 
-              spawner.update();
-              spawner.update();
+              spawner.tick();
+              spawner.tick();
             } 
           } 
         } 
@@ -453,7 +456,7 @@ public class EntityBlock extends Entity {
 
     if (!this.world.isRemote && (setBlock || this.timeExisting > 6000)) {
 
-      setDead();
+      remove();
       int i;
       for (i = 0; i < this.blocks.length; i++) {
 
@@ -466,37 +469,37 @@ public class EntityBlock extends Entity {
               BlockPos pos = getRestoredBlockPos(i, j, k);
               if (MinecraftForge.EVENT_BUS.post((Event)new BlockEntityEvent.Place(this.world, this, this.creator, this.blocks[i][j][k], pos)) || (!this.world.setBlockState(pos, this.blocks[i][j][k], 2) && this.canDropItems)) {
 
-                this.blocks[i][j][k].getBlock().dropBlockAsItem(this.world, pos, this.blocks[i][j][k], 0);
+                this.blocks[i][j][k].dropBlockAsItem(this.world, pos, 0);
 
-                if (this.tileEntityNBTs[i][j][k] != null && this.blocks[i][j][k].getBlock().hasTileEntity(this.blocks[i][j][k])) {
+                if (this.tileEntityNBTs[i][j][k] != null && this.blocks[i][j][k].hasTileEntity()) {
 
-                  TileEntity te = this.blocks[i][j][k].getBlock().createTileEntity(this.world, this.blocks[i][j][k]);
+                  TileEntity te = this.blocks[i][j][k].createTileEntity(this.world);
                   if (te instanceof IInventory)
                   {
-                    te.readFromNBT(this.tileEntityNBTs[i][j][k]);
+                    te.read(this.tileEntityNBTs[i][j][k]);
                     handleIInventoryBreak((IInventory)te);
                   }
                   else if (te instanceof IItemHandler)
                   {
-                    te.readFromNBT(this.tileEntityNBTs[i][j][k]);
+                    te.read(this.tileEntityNBTs[i][j][k]);
                     handleIItemHandlerBreak((IItemHandler)te);
                   }
 
                 } 
-              } else if (this.tileEntityNBTs[i][j][k] != null && this.blocks[i][j][k].getBlock().hasTileEntity(this.blocks[i][j][k])) {
+              } else if (this.tileEntityNBTs[i][j][k] != null && this.blocks[i][j][k].hasTileEntity()) {
 
                 TileEntity te = this.world.getTileEntity(pos);
 
                 if (te != null) {
 
                   NBTTagCompound nbttagcompound = new NBTTagCompound();
-                  te.writeToNBT(nbttagcompound);
-                  Iterator<String> iterator = this.tileEntityNBTs[i][j][k].getKeySet().iterator();
+                  te.write(nbttagcompound);
+                  Iterator<String> iterator = this.tileEntityNBTs[i][j][k].keySet().iterator();
 
                   while (iterator.hasNext()) {
 
                     String s = iterator.next();
-                    NBTBase nbtbase = this.tileEntityNBTs[i][j][k].getTag(s);
+                    INBTBase nbtbase = this.tileEntityNBTs[i][j][k].getTag(s);
 
                     if (!s.equals("x") && !s.equals("y") && !s.equals("z"))
                     {
@@ -504,7 +507,7 @@ public class EntityBlock extends Entity {
                     }
                   } 
 
-                  te.readFromNBT(nbttagcompound);
+                  te.read(nbttagcompound);
                   te.markDirty();
                 } 
               } 
@@ -522,7 +525,7 @@ public class EntityBlock extends Entity {
             if (this.blocks[i][j][k] != null) {
 
               BlockPos pos = getRestoredBlockPos(i, j, k);
-              this.world.notifyNeighborsRespectDebug(pos, Blocks.AIR, false);
+              this.world.notifyNeighbors(pos, Blocks.AIR);
             } 
           } 
         } 
@@ -539,7 +542,7 @@ public class EntityBlock extends Entity {
 
 
   private BlockPos getRestoredBlockPos(int i, int j, int k) {
-    return new BlockPos(this.posX - ((getEntityBoundingBox()).maxX - (getEntityBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getEntityBoundingBox()).maxZ - (getEntityBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
+    return new BlockPos(this.posX - ((getBoundingBox()).maxX - (getBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getBoundingBox()).maxZ - (getBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
   }
 
 
@@ -554,16 +557,16 @@ public class EntityBlock extends Entity {
 
             BlockPos pos = getRestoredBlockPos(i, j, k);
             IBlockState state = this.world.getBlockState(pos);
-            AxisAlignedBB collisionBox = state.getCollisionBoundingBox(this.world, pos);
-            if (collisionBox != null && collisionBox != Block.NULL_AABB) {
+            VoxelShape collisionShape = state.getCollisionShape(this.world, pos);
+            if (!collisionShape.isEmpty()) {
 
-              AxisAlignedBB blockBox = collisionBox.offset(pos);
+              AxisAlignedBB blockBox = collisionShape.getBoundingBox().offset(pos);
               List<Entity> entities = this.world.getEntitiesWithinAABBExcludingEntity(this, blockBox.grow(0.0D, 0.001D, 0.0D));
               for (Entity entity : entities) {
 
-                if (entity instanceof EntityLivingBase && !entity.isDead && !entity.noClip) {
+                if (entity instanceof EntityLivingBase && !entity.removed && !entity.noClip) {
 
-                  AxisAlignedBB entityBox = entity.getEntityBoundingBox();
+                  AxisAlignedBB entityBox = entity.getBoundingBox();
                   if (entityBox.maxY > blockBox.minY && entityBox.minY < blockBox.maxY) {
 
                     double pushY = blockBox.maxY - entityBox.minY + 0.001D;
@@ -629,9 +632,9 @@ public class EntityBlock extends Entity {
           var14.motionY = ((float)this.rand.nextGaussian() * var15 + 0.2F);
           var14.motionZ = ((float)this.rand.nextGaussian() * var15);
 
-          if (var9.hasTagCompound())
+          if (var9.hasTag())
           {
-            var14.getItem().setTagCompound(var9.getTagCompound().copy());
+            var14.getItem().setTag(var9.getTag().copy());
           }
 
           this.world.spawnEntity((Entity)var14);
@@ -665,10 +668,11 @@ public class EntityBlock extends Entity {
             }
 
             var9.shrink(var13);
-            ItemStack dropStack = new ItemStack(var9.getItem(), var13, var9.getItemDamage());
-            if (var9.hasTagCompound())
+            ItemStack dropStack = new ItemStack(var9.getItem(), var13);
+            dropStack.setDamage(var9.getDamage());
+            if (var9.hasTag())
             {
-              dropStack.setTagCompound(var9.getTagCompound().copy());
+              dropStack.setTag(var9.getTag().copy());
             }
             EntityItem var14 = new EntityItem(this.world, ((float)this.posX + var10), ((float)this.posY + var11), ((float)this.posZ + var12), dropStack);
             float var15 = 0.05F;
@@ -684,9 +688,9 @@ public class EntityBlock extends Entity {
 
 
   public void shatter() {
-    if ((this.blocks.length != 1 || (this.blocks[0]).length != 1 || (this.blocks[0][0]).length != 1) && !this.isDead) {
+    if ((this.blocks.length != 1 || (this.blocks[0]).length != 1 || (this.blocks[0][0]).length != 1) && !this.removed) {
 
-      setDead();
+      remove();
 
       for (int i = 0; i < this.blocks.length; i++) {
 
@@ -720,12 +724,12 @@ public class EntityBlock extends Entity {
 
 
   public boolean canBeCollidedWith() {
-    return (this.timeExisting > this.timeout && !this.isDead);
+    return (this.timeExisting > this.timeout && !this.removed);
   }
 
 
   public boolean canBePushed() {
-    return (this.timeExisting > this.timeout && !this.isDead);
+    return (this.timeExisting > this.timeout && !this.removed);
   }
 
 
@@ -733,30 +737,30 @@ public class EntityBlock extends Entity {
 
 
   public AxisAlignedBB getCollisionBox(Entity entity) {
-    return entity.getEntityBoundingBox();
+    return entity.getBoundingBox();
   }
 
 
   public AxisAlignedBB getCollisionBoundingBox() {
-    return getEntityBoundingBox();
+    return getBoundingBox();
   }
 
 
-  public void readEntityFromNBT(NBTTagCompound tag) {
-    this.timeExisting = tag.getInteger("timeExisting");
+  protected void readAdditional(NBTTagCompound tag) {
+    this.timeExisting = tag.getInt("timeExisting");
 
     setCanRotate(tag.getBoolean("canRotate"));
-    setBehaviour(tag.getInteger("behaviour"));
+    setBehaviour(tag.getInt("behaviour"));
 
-    if (tag.getInteger("lengthX") <= 0 || tag.getInteger("lengthY") <= 0 || tag.getInteger("lengthZ") <= 0) {
+    if (tag.getInt("lengthX") <= 0 || tag.getInt("lengthY") <= 0 || tag.getInt("lengthZ") <= 0) {
 
       this.blocks = new IBlockState[][][] { { { Blocks.AIR.getDefaultState() } } };
       this.tileEntityNBTs = new NBTTagCompound[1][1][1];
     }
     else {
 
-      this.blocks = new IBlockState[tag.getInteger("lengthX")][tag.getInteger("lengthY")][tag.getInteger("lengthZ")];
-      this.tileEntityNBTs = new NBTTagCompound[tag.getInteger("lengthX")][tag.getInteger("lengthY")][tag.getInteger("lengthZ")];
+      this.blocks = new IBlockState[tag.getInt("lengthX")][tag.getInt("lengthY")][tag.getInt("lengthZ")];
+      this.tileEntityNBTs = new NBTTagCompound[tag.getInt("lengthX")][tag.getInt("lengthY")][tag.getInt("lengthZ")];
     } 
 
     for (int i = 0; i < this.blocks.length; i++) {
@@ -767,11 +771,20 @@ public class EntityBlock extends Entity {
 
           if (tag.hasKey("state_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k))) {
 
-            this.blocks[i][j][k] = Block.getBlockFromName(tag.getString("state_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k))).getStateFromMeta(tag.getByte("meta_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k)) & 0xFF);
+            String suffix = Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k);
+            if (tag.hasKey("stateId_" + suffix)) {
+
+              this.blocks[i][j][k] = Block.getStateById(tag.getInt("stateId_" + suffix));
+            }
+            else {
+
+              Block block = IRegistry.field_212618_g.get(new ResourceLocation(tag.getString("state_" + suffix)));
+              this.blocks[i][j][k] = block.getDefaultState();
+            }
 
             if (this.blocks[i][j][k] != null && tag.hasKey("tileEnt_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k)))
             {
-              this.tileEntityNBTs[i][j][k] = tag.getCompoundTag("tileEnt_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k));
+              this.tileEntityNBTs[i][j][k] = tag.getCompound("tileEnt_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k));
             }
           } 
         } 
@@ -782,15 +795,15 @@ public class EntityBlock extends Entity {
   }
 
 
-  public void writeEntityToNBT(NBTTagCompound tag) {
-    tag.setInteger("timeExisting", this.timeExisting);
+  protected void writeAdditional(NBTTagCompound tag) {
+    tag.setInt("timeExisting", this.timeExisting);
 
     tag.setBoolean("canRotate", getCanRotate());
-    tag.setInteger("behaviour", getBehaviour());
+    tag.setInt("behaviour", getBehaviour());
 
-    tag.setInteger("lengthX", this.blocks.length);
-    tag.setInteger("lengthY", (this.blocks[0]).length);
-    tag.setInteger("lengthZ", (this.blocks[0][0]).length);
+    tag.setInt("lengthX", this.blocks.length);
+    tag.setInt("lengthY", (this.blocks[0]).length);
+    tag.setInt("lengthZ", (this.blocks[0][0]).length);
 
     for (int i = 0; i < this.blocks.length; i++) {
 
@@ -801,13 +814,13 @@ public class EntityBlock extends Entity {
           if (this.blocks[i][j][k] != null) {
 
             Block block = this.blocks[i][j][k].getBlock();
-            ResourceLocation resourcelocation = (ResourceLocation)Block.REGISTRY.getNameForObject(block);
+            ResourceLocation resourcelocation = IRegistry.field_212618_g.getKey(block);
             tag.setString("state_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k), resourcelocation.toString());
-            tag.setByte("meta_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k), (byte)block.getMetaFromState(this.blocks[i][j][k]));
+            tag.setInt("stateId_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k), Block.getStateId(this.blocks[i][j][k]));
 
             if (this.tileEntityNBTs[i][j][k] != null)
             {
-              tag.setTag("tileEnt_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k), (NBTBase)this.tileEntityNBTs[i][j][k]);
+              tag.setTag("tileEnt_" + Integer.toString(i) + "_" + Integer.toString(j) + "_" + Integer.toString(k), (INBTBase)this.tileEntityNBTs[i][j][k]);
             }
           } 
         } 

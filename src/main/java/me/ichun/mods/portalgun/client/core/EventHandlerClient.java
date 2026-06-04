@@ -2,6 +2,7 @@ package me.ichun.mods.portalgun.client.core;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import me.ichun.mods.ichunutil.client.keybind.KeyBind;
 import me.ichun.mods.ichunutil.client.keybind.KeyEvent;
 import me.ichun.mods.ichunutil.client.model.item.IModelBase;
 import me.ichun.mods.ichunutil.client.model.item.ModelBaseWrapper;
@@ -12,6 +13,7 @@ import me.ichun.mods.ichunutil.common.grab.GrabHandler;
 import me.ichun.mods.ichunutil.common.iChunUtil;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
 import me.ichun.mods.portalgun.client.render.ItemRenderPortalGun;
+import me.ichun.mods.portalgun.client.render.PortalGunItemStackRenderer;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.packet.PacketKeyEvent;
 import me.ichun.mods.portalgun.common.packet.PacketRequestPortalChannelIndicator;
@@ -20,21 +22,24 @@ import me.ichun.mods.portalgun.common.portal.info.ChannelInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.block.model.ModelResourceLocation;
+import net.minecraft.client.renderer.model.ModelResourceLocation;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.client.util.InputMappings;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ModelBakeEvent;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
-import net.minecraftforge.client.model.ModelLoader;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import net.minecraftforge.fml.relauncher.Side;
+import org.lwjgl.glfw.GLFW;
 
 public class EventHandlerClient
 {
@@ -64,33 +69,66 @@ public class EventHandlerClient
 
   public int firingTime;
 
+  private int lastHandledInputTick = -1;
+  private int lastHandledInputKey = Integer.MIN_VALUE;
+  private boolean lastHandledInputPressed;
+
 
   @SubscribeEvent
   public void onModelRegistry(ModelRegistryEvent event) {
-    ModelLoader.setCustomModelResourceLocation(PortalGun.itemEnderPearlDust, 0, new ModelResourceLocation("portalgun:item_dust_ender_pearl", "inventory"));
-    ModelLoader.setCustomModelResourceLocation(PortalGun.itemMiniatureBlackHole, 0, new ModelResourceLocation("portalgun:item_miniature_black_hole", "inventory"));
-    ModelLoader.setCustomModelResourceLocation(PortalGun.itemPortalGun, 0, new ModelResourceLocation("portalgun:item_portalgun", "inventory"));
   }
 
 
   @SubscribeEvent
   public void onModelBake(ModelBakeEvent event) {
-    event.getModelRegistry().putObject(new ModelResourceLocation("portalgun:item_portalgun", "inventory"), (new ModelBaseWrapper((IModelBase)new ItemRenderPortalGun())).setItemDualHanded());
-    event.getModelRegistry().putObject(new ModelResourceLocation("portalgun:block_portal", "master=true"), ModelEmpty.INSTANCE);
-    event.getModelRegistry().putObject(new ModelResourceLocation("portalgun:block_portal", "master=false"), ModelEmpty.INSTANCE);
+    event.getModelRegistry().put(new ModelResourceLocation("portalgun:item_portalgun", "inventory"), PortalGunItemStackRenderer.createModel());
+    event.getModelRegistry().put(new ModelResourceLocation("portalgun:block_portal", "master=true"), ModelEmpty.INSTANCE);
+    event.getModelRegistry().put(new ModelResourceLocation("portalgun:block_portal", "master=false"), ModelEmpty.INSTANCE);
   }
 
 
   @SubscribeEvent
   public void onKeyEvent(KeyEvent event) {
-    Minecraft mc = Minecraft.getMinecraft();
+    handlePortalGunInput(event.keyBind, event.keyBind.isPressed());
+  }
+
+
+  @SubscribeEvent
+  public void onMouseInput(InputEvent.MouseInputEvent event) {
+    if (event.getAction() == GLFW.GLFW_PRESS || event.getAction() == GLFW.GLFW_RELEASE)
+    {
+      handlePortalGunInput(new KeyBind(event.getButton() - 100, false, false, false, true).setIsMinecraftBind(), event.getAction() == GLFW.GLFW_PRESS);
+    }
+  }
+
+
+  @SubscribeEvent
+  public void onKeyboardInput(InputEvent.KeyInputEvent event) {
+    if (event.getAction() == GLFW.GLFW_PRESS || event.getAction() == GLFW.GLFW_RELEASE)
+    {
+      handlePortalGunInput(new KeyBind(KeyBind.glfwToLegacyKey(event.getKey()), false, false, false, true).setIsMinecraftBind(), event.getAction() == GLFW.GLFW_PRESS);
+    }
+  }
+
+
+  private void handlePortalGunInput(KeyBind keyBind, boolean pressed) {
+    int tick = iChunUtil.eventHandlerClient != null ? iChunUtil.eventHandlerClient.ticks : -1;
+    if (this.lastHandledInputTick == tick && this.lastHandledInputKey == keyBind.keyIndex && this.lastHandledInputPressed == pressed)
+    {
+      return;
+    }
+    this.lastHandledInputTick = tick;
+    this.lastHandledInputKey = keyBind.keyIndex;
+    this.lastHandledInputPressed = pressed;
+
+    Minecraft mc = Minecraft.getInstance();
     if (mc.player != null && mc.currentScreen == null && !iChunUtil.eventHandlerClient.hasScreen) {
 
       ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)mc.player);
       boolean isHoldingPortalGun = (is.getItem() == PortalGun.itemPortalGun);
-      if (event.keyBind.isPressed()) {
+      if (pressed) {
 
-        if (event.keyBind.equals(PortalGun.config.keyZoom)) {
+        if (keyMatches(keyBind, PortalGun.config.keyZoom)) {
 
           if (!isHoldingPortalGun && this.lastCurrentItem >= 0 && this.lastCurrentItem < 9 && this.lastPortalGun != null && this.lastPortalGun.getItem() == PortalGun.itemPortalGun && (ItemStack.areItemStacksEqual((ItemStack)mc.player.inventory.mainInventory.get(this.lastCurrentItem), this.lastPortalGun) || ItemStack.areItemStacksEqual((ItemStack)mc.player.inventory.offHandInventory.get(0), this.lastPortalGun))) {
 
@@ -102,16 +140,16 @@ public class EventHandlerClient
             this.zoom = !this.zoom;
             if (this.zoom && this.zoomOriFov == -1.0F)
             {
-              this.zoomOriFov = mc.gameSettings.fovSetting;
-              this.zoomOriMouse = mc.gameSettings.mouseSensitivity;
+              this.zoomOriFov = (float)mc.gameSettings.fovSetting;
+              this.zoomOriMouse = (float)mc.gameSettings.mouseSensitivity;
             }
 
           } 
-        } else if (event.keyBind.equals(PortalGun.config.keyReset)) {
+        } else if (keyMatches(keyBind, PortalGun.config.keyReset)) {
 
           this.holdingResetKey = isHoldingPortalGun;
         }
-        else if (event.keyBind.equals(PortalGun.config.keyGrab)) {
+        else if (keyMatches(keyBind, PortalGun.config.keyGrab)) {
 
           if (isHoldingPortalGun)
           {
@@ -121,7 +159,9 @@ public class EventHandlerClient
         }
         else if (isHoldingPortalGun) {
 
-          if (event.keyBind.keyIndex == mc.gameSettings.keyBindAttack.getKeyCode()) {
+          KeyBind attackBind = iChunUtil.eventHandlerClient.mcKeyBindList.get(mc.gameSettings.keyBindAttack);
+          KeyBind useBind = iChunUtil.eventHandlerClient.mcKeyBindList.get(mc.gameSettings.keyBindUseItem);
+          if (keyMatches(keyBind, attackBind)) {
 
             if (this.holdingResetKey)
             {
@@ -136,7 +176,7 @@ public class EventHandlerClient
               iChunUtil.proxy.nudgeHand(50.0F);
             }
 
-          } else if (event.keyBind.keyIndex == mc.gameSettings.keyBindUseItem.getKeyCode()) {
+          } else if (keyMatches(keyBind, useBind)) {
 
             if (this.holdingResetKey)
             {
@@ -153,7 +193,7 @@ public class EventHandlerClient
 
           } 
         } 
-      } else if (event.keyBind.equals(PortalGun.config.keyReset) && isHoldingPortalGun) {
+      } else if (keyMatches(keyBind, PortalGun.config.keyReset) && isHoldingPortalGun) {
 
         if (this.holdingResetKey && !this.hasResetPortal) {
 
@@ -167,9 +207,14 @@ public class EventHandlerClient
   }
 
 
+  private boolean keyMatches(KeyBind actual, KeyBind expected) {
+    return expected != null && actual.keyIndex == expected.keyIndex && actual.holdShift == expected.holdShift && actual.holdCtrl == expected.holdCtrl && actual.holdAlt == expected.holdAlt;
+  }
+
+
   @SubscribeEvent
   public void onRenderTick(TickEvent.RenderTickEvent event) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     if (event.phase == TickEvent.Phase.START) {
 
       if (this.zoomCounter > -1)
@@ -201,10 +246,10 @@ public class EventHandlerClient
 
       ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)mc.player);
       boolean isHoldingPortalGun = (is.getItem() == PortalGun.itemPortalGun);
-      if (isHoldingPortalGun && is.getTagCompound() != null && !GrabHandler.hasHandlerType((EntityLivingBase)mc.player, Side.CLIENT, null)) {
+      if (isHoldingPortalGun && is.getTag() != null && !GrabHandler.hasHandlerType((EntityLivingBase)mc.player, Side.CLIENT, null)) {
 
-        NBTTagCompound tag = is.getTagCompound();
-        ChannelIndicator indicator = getPortalChannelIndicator(tag.getString("uuid"), tag.getString("channelName"), (mc.player.getEntityWorld()).provider.getDimension());
+        NBTTagCompound tag = is.getTag();
+        ChannelIndicator indicator = getPortalChannelIndicator(tag.getString("uuid"), tag.getString("channelName"), (mc.player.getEntityWorld()).dimension.getType().getId());
         if (indicator.info.colourA != -1) {
 
           GlStateManager.enableBlend();
@@ -233,7 +278,7 @@ public class EventHandlerClient
   public void onClientTick(TickEvent.ClientTickEvent event) {
     if (event.phase == TickEvent.Phase.END) {
 
-      Minecraft mc = Minecraft.getMinecraft();
+      Minecraft mc = Minecraft.getInstance();
       if (mc.player != null) {
 
         ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)mc.player);
@@ -272,7 +317,7 @@ public class EventHandlerClient
 
   @SubscribeEvent
   public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
-    Minecraft.getMinecraft().addScheduledTask(this::disconnectFromServer);
+    Minecraft.getInstance().addScheduledTask(this::disconnectFromServer);
   }
 
 
@@ -285,8 +330,8 @@ public class EventHandlerClient
     this.zoomCounter = -1;
     if (this.zoomOriFov > 0.0F) {
 
-      (Minecraft.getMinecraft()).gameSettings.fovSetting = this.zoomOriFov;
-      (Minecraft.getMinecraft()).gameSettings.mouseSensitivity = this.zoomOriMouse;
+      (Minecraft.getInstance()).gameSettings.fovSetting = this.zoomOriFov;
+      (Minecraft.getInstance()).gameSettings.mouseSensitivity = this.zoomOriMouse;
     } 
     this.zoomOriFov = -1.0F;
     this.zoomOriMouse = -1.0F;
@@ -297,7 +342,7 @@ public class EventHandlerClient
 
   @SubscribeEvent
   public void onHandRender(RenderHandEvent event) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)mc.player);
     boolean isHoldingPortalGun = (is.getItem() == PortalGun.itemPortalGun);
     if (isHoldingPortalGun && this.zoomCounter >= 0)
@@ -312,7 +357,7 @@ public class EventHandlerClient
     if (this.handHack && event.getFOV() == 70.0F) {
 
       this.handHack = false;
-      event.setFOV((Minecraft.getMinecraft()).gameSettings.fovSetting);
+      event.setFOV((Minecraft.getInstance()).gameSettings.fovSetting);
     } 
   }
 

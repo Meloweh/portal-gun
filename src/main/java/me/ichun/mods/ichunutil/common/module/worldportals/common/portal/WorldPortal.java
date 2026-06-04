@@ -20,7 +20,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityFallingBlock;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityFireball;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -195,9 +195,9 @@ public abstract class WorldPortal
         if (isAgainstWall() && ent instanceof net.minecraft.entity.player.EntityPlayer) {
 
           offset = getPlayerWallTeleportOffset(ent, faceOn);
-          if (!this.scanRange.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).contains(newEntPos) && this.portalInsides
-            .offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).contains(newEntPos) && ((faceOn
-            .getAxis().isHorizontal() && (ent.getEntityBoundingBox()).minY >= this.flatPlane.minY && (ent.getEntityBoundingBox()).maxY <= this.flatPlane.maxY) || (faceOn.getAxis().isVertical() && (ent.getEntityBoundingBox()).minX >= this.flatPlane.minX && (ent.getEntityBoundingBox()).maxX <= this.flatPlane.maxX && (ent.getEntityBoundingBox()).minZ >= this.flatPlane.minZ && (ent.getEntityBoundingBox()).maxZ <= this.flatPlane.maxZ)))
+          if (!this.scanRange.offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset)).contains(newEntPos) && this.portalInsides
+            .offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset)).contains(newEntPos) && ((faceOn
+            .getAxis().isHorizontal() && (ent.getBoundingBox()).minY >= this.flatPlane.minY && (ent.getBoundingBox()).maxY <= this.flatPlane.maxY) || (faceOn.getAxis().isVertical() && (ent.getBoundingBox()).minX >= this.flatPlane.minX && (ent.getBoundingBox()).maxX <= this.flatPlane.maxX && (ent.getBoundingBox()).minZ >= this.flatPlane.minZ && (ent.getBoundingBox()).maxZ <= this.flatPlane.maxZ)))
           {
 
             teleportPlane = getTeleportPlane(offset);
@@ -236,7 +236,7 @@ public abstract class WorldPortal
 
             ent.setPosition(ent.posX, ent.posY, ent.posZ);
             double maxWidthHeight = Math.max(ent.width, ent.height);
-            EntityHelper.putEntityWithinAABB(ent, this.pair.scanRange.expand(this.pair.getFaceOn().getFrontOffsetX() * -maxWidthHeight, this.pair.getFaceOn().getFrontOffsetY() * -maxWidthHeight, this.pair.getFaceOn().getFrontOffsetZ() * -maxWidthHeight));
+            EntityHelper.putEntityWithinAABB(ent, this.pair.scanRange.expand(this.pair.getFaceOn().getXOffset() * -maxWidthHeight, this.pair.getFaceOn().getYOffset() * -maxWidthHeight, this.pair.getFaceOn().getZOffset() * -maxWidthHeight));
 
             ent.motionX = appliedMotion[0];
             ent.motionY = appliedMotion[1];
@@ -267,7 +267,7 @@ public abstract class WorldPortal
             }
             else {
 
-              WorldPortals.channel.sendToAllAround((AbstractPacket)new PacketEntityLocation(ent), new NetworkRegistry.TargetPoint(ent.dimension, ent.posX, ent.posY, ent.posZ, 256.0D));
+              WorldPortals.channel.sendToAllAround((AbstractPacket)new PacketEntityLocation(ent), new NetworkRegistry.TargetPoint(ent.dimension.getId(), ent.posX, ent.posY, ent.posZ, 256.0D));
             } 
           } 
         } 
@@ -296,7 +296,7 @@ public abstract class WorldPortal
 
   @SideOnly(Side.CLIENT)
   public float getRoll(Entity ent) {
-    if (ent == Minecraft.getMinecraft().getRenderViewEntity())
+    if (ent == Minecraft.getInstance().getRenderViewEntity())
     {
       return WorldPortals.eventHandlerClient.cameraRoll;
     }
@@ -339,7 +339,7 @@ public abstract class WorldPortal
 
   @SideOnly(Side.CLIENT)
   public void handleClient() {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
 
 
     EnumFacing faceOn = getFaceOn();
@@ -347,14 +347,14 @@ public abstract class WorldPortal
 
       for (int j = 0; j < 2; j++) {
 
-        for (Particle particle : mc.effectRenderer.fxLayers[i][j]) {
+        for (Particle particle : mc.particles.fxLayers[i][j]) {
 
           Vec3d particlePos = new Vec3d(particle.prevPosX, particle.prevPosY, particle.prevPosZ);
           Vec3d newParticlePos = new Vec3d(particle.posX, particle.posY, particle.posZ);
 
-          float offset = (float)Math.abs((particle.prevPosX - particle.posX) * faceOn.getFrontOffsetX() * 1.5D + (particle.prevPosY - particle.posY) * faceOn.getFrontOffsetY() * 1.5D + (particle.prevPosZ - particle.posZ) * faceOn.getFrontOffsetZ() * 1.5D);
+          float offset = (float)Math.abs((particle.prevPosX - particle.posX) * faceOn.getXOffset() * 1.5D + (particle.prevPosY - particle.posY) * faceOn.getYOffset() * 1.5D + (particle.prevPosZ - particle.posZ) * faceOn.getZOffset() * 1.5D);
           boolean isRain = (particle instanceof net.minecraft.client.particle.ParticleRain && faceOn == EnumFacing.UP && this.scanRange.contains(particlePos));
-          if (isRain || (!this.portalInsides.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).intersects(particle.getBoundingBox()) && this.portalInsides.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset)).intersects(particle.getBoundingBox().offset(particle.motionX, particle.motionY, particle.motionZ)))) {
+          if (isRain || (!this.portalInsides.offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset)).intersects(particle.getBoundingBox()) && this.portalInsides.offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset)).intersects(particle.getBoundingBox().offset(particle.motionX, particle.motionY, particle.motionZ)))) {
 
             AxisAlignedBB teleportPlane = getTeleportPlane(offset);
 
@@ -405,10 +405,10 @@ public abstract class WorldPortal
     {
       for (Entity ent : this.lastScanEntities) {
 
-        if (ent.getEntityBoundingBox().intersects(this.portalInsides)) {
+        if (ent.getBoundingBox().intersects(this.portalInsides)) {
 
           EnumFacing faceOn = getFaceOn();
-          EntityHelper.putEntityWithinAABB(ent, this.flatPlane.offset(faceOn.getFrontOffsetX() * 0.5D, faceOn.getFrontOffsetY() * 0.5D, faceOn.getFrontOffsetZ() * 0.5D));
+          EntityHelper.putEntityWithinAABB(ent, this.flatPlane.offset(faceOn.getXOffset() * 0.5D, faceOn.getYOffset() * 0.5D, faceOn.getZOffset() * 0.5D));
           ent.setPosition(ent.posX, ent.posY, ent.posZ);
         } 
         WorldPortals.eventHandler.removeMonitoredEntity(ent, this);
@@ -457,7 +457,7 @@ public abstract class WorldPortal
     {
       plane = EntityHelper.rotateAABB(EnumFacing.Axis.X, plane, (faceOn == EnumFacing.UP) ? -90.0D : 90.0D, pos.x, pos.y, pos.z);
     }
-    plane = EntityHelper.rotateAABB(EnumFacing.Axis.Y, plane, (faceOn.getAxis() == EnumFacing.Axis.X) ? 90.0D : ((faceOn.getAxis() == EnumFacing.Axis.Y && getUpDir().getAxis() == EnumFacing.Axis.X) ? 90.0D : 0.0D), pos.x, pos.y, pos.z).offset((faceOn.getFrontOffsetX() * getPlaneOffset()), (faceOn.getFrontOffsetY() * getPlaneOffset()), (faceOn.getFrontOffsetZ() * getPlaneOffset()));
+    plane = EntityHelper.rotateAABB(EnumFacing.Axis.Y, plane, (faceOn.getAxis() == EnumFacing.Axis.X) ? 90.0D : ((faceOn.getAxis() == EnumFacing.Axis.Y && getUpDir().getAxis() == EnumFacing.Axis.X) ? 90.0D : 0.0D), pos.x, pos.y, pos.z).offset((faceOn.getXOffset() * getPlaneOffset()), (faceOn.getYOffset() * getPlaneOffset()), (faceOn.getZOffset() * getPlaneOffset()));
     return plane;
   }
 
@@ -465,7 +465,7 @@ public abstract class WorldPortal
   public AxisAlignedBB getCollisionRemovalAabbForEntity(Entity ent) {
     double max = Math.max(Math.max(ent.width, ent.height) + Math.sqrt(ent.motionX * ent.motionX + ent.motionY * ent.motionY + ent.motionZ * ent.motionZ), 1.0D);
     EnumFacing faceOn = getFaceOn();
-    return this.flatPlane.expand(faceOn.getFrontOffsetX() * -max, faceOn.getFrontOffsetY() * -max, faceOn.getFrontOffsetZ() * -max);
+    return this.flatPlane.expand(faceOn.getXOffset() * -max, faceOn.getYOffset() * -max, faceOn.getZOffset() * -max);
   }
 
 
@@ -474,14 +474,14 @@ public abstract class WorldPortal
 
       EnumFacing faceOn = getFaceOn();
       float offset = getPlayerWallTeleportOffset(ent, faceOn);
-      return this.portalInsides.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset));
+      return this.portalInsides.offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset));
     } 
     return this.portalInsides;
   }
 
 
   private float getPlayerWallTeleportOffset(Entity ent, EnumFacing faceOn) {
-    return Math.min(PLAYER_WALL_TELEPORT_OFFSET, (float)Math.abs((this.flatPlane.minX - ent.posX) * faceOn.getFrontOffsetX() + (this.flatPlane.minY - ent.posY) * faceOn.getFrontOffsetY() + (this.flatPlane.minZ - ent.posZ) * faceOn.getFrontOffsetZ()));
+    return Math.min(PLAYER_WALL_TELEPORT_OFFSET, (float)Math.abs((this.flatPlane.minX - ent.posX) * faceOn.getXOffset() + (this.flatPlane.minY - ent.posY) * faceOn.getYOffset() + (this.flatPlane.minZ - ent.posZ) * faceOn.getZOffset()));
   }
 
 
@@ -494,8 +494,8 @@ public abstract class WorldPortal
     EnumFacing faceOn = getFaceOn();
     this.plane = createPlaneAround(0.0125D);
     this.flatPlane = createPlaneAround(0.0D);
-    this.scanRange = this.flatPlane.expand((faceOn.getFrontOffsetX() * getScanDistance()), (faceOn.getFrontOffsetY() * getScanDistance()), (faceOn.getFrontOffsetZ() * getScanDistance()));
-    this.portalInsides = this.flatPlane.expand(faceOn.getFrontOffsetX() * -100.0D, faceOn.getFrontOffsetY() * -100.0D, faceOn.getFrontOffsetZ() * -100.0D);
+    this.scanRange = this.flatPlane.expand((faceOn.getXOffset() * getScanDistance()), (faceOn.getYOffset() * getScanDistance()), (faceOn.getZOffset() * getScanDistance()));
+    this.portalInsides = this.flatPlane.expand(faceOn.getXOffset() * -100.0D, faceOn.getYOffset() * -100.0D, faceOn.getZOffset() * -100.0D);
   }
 
 
@@ -508,7 +508,7 @@ public abstract class WorldPortal
     if (offset != 0.0F) {
 
       EnumFacing faceOn = getFaceOn();
-      return this.flatPlane.offset((faceOn.getFrontOffsetX() * offset), (faceOn.getFrontOffsetY() * offset), (faceOn.getFrontOffsetZ() * offset));
+      return this.flatPlane.offset((faceOn.getXOffset() * offset), (faceOn.getYOffset() * offset), (faceOn.getZOffset() * offset));
     } 
     return this.flatPlane;
   }
@@ -616,14 +616,14 @@ public abstract class WorldPortal
     tag.setFloat("width", this.width);
     tag.setFloat("height", this.height);
 
-    tag.setInteger("faceOn", this.faceOn.getIndex());
-    tag.setInteger("up", this.upDir.getIndex());
+    tag.setInt("faceOn", this.faceOn.getIndex());
+    tag.setInt("up", this.upDir.getIndex());
 
     tag.setDouble("posX", this.position.x);
     tag.setDouble("posY", this.position.y);
     tag.setDouble("posZ", this.position.z);
 
-    tag.setInteger("time", this.time);
+    tag.setInt("time", this.time);
 
     return tag;
   }
@@ -632,7 +632,7 @@ public abstract class WorldPortal
   public NBTTagCompound writePair(NBTTagCompound tag) {
     if (hasPair())
     {
-      tag.setTag("pair", (NBTBase)this.pair.writeSelf(new NBTTagCompound()));
+      tag.setTag("pair", (INBTBase)this.pair.writeSelf(new NBTTagCompound()));
     }
     return tag;
   }
@@ -646,10 +646,10 @@ public abstract class WorldPortal
 
   public void readSelf(NBTTagCompound tag) {
     setSize(tag.getFloat("width"), tag.getFloat("height"));
-    setFace(EnumFacing.getFront(tag.getInteger("faceOn")), EnumFacing.getFront(tag.getInteger("up")));
+    setFace(EnumFacing.byIndex(tag.getInt("faceOn")), EnumFacing.byIndex(tag.getInt("up")));
     setPosition(new Vec3d(tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("posZ")));
 
-    this.time = tag.getInteger("time");
+    this.time = tag.getInt("time");
 
     this.firstUpdate = true;
   }
@@ -658,7 +658,7 @@ public abstract class WorldPortal
   public void readPair(NBTTagCompound tag) {
     if (tag.hasKey("pair"))
     {
-      setPair(createFakeInstance(tag.getCompoundTag("pair")));
+      setPair(createFakeInstance(tag.getCompound("pair")));
     }
   }
 
@@ -667,7 +667,7 @@ public abstract class WorldPortal
 
   @SideOnly(Side.CLIENT)
   public void handleClientEntityTeleport(Entity ent, float[] rotations) {
-    if (ent == (Minecraft.getMinecraft()).player) {
+    if (ent == (Minecraft.getInstance()).player) {
 
       WorldPortals.eventHandlerClient.prevCameraRoll = WorldPortals.eventHandlerClient.cameraRoll = rotations[2];
       WorldPortals.channel.sendToServer((AbstractPacket)new PacketEntityLocation(ent));
@@ -678,14 +678,14 @@ public abstract class WorldPortal
   @SideOnly(Side.CLIENT)
   public boolean shouldRenderFront(Entity viewer, float partialTicks) {
     Vec3d position = RendererHelper.getCameraPosition(viewer, partialTicks, WorldPortalRenderer.getActiveThirdPersonDistance(viewer, partialTicks));
-    return (!getCullRender() || (this.faceOn.getFrontOffsetX() < 0 && position.x < this.flatPlane.minX) || (this.faceOn.getFrontOffsetX() > 0 && position.x > this.flatPlane.minX) || (this.faceOn
-      .getFrontOffsetY() < 0 && position.y < this.flatPlane.minY) || (this.faceOn.getFrontOffsetY() > 0 && position.y > this.flatPlane.minY) || (this.faceOn
-      .getFrontOffsetZ() < 0 && position.z < this.flatPlane.minZ) || (this.faceOn.getFrontOffsetZ() > 0 && position.z > this.flatPlane.minZ));
+    return (!getCullRender() || (this.faceOn.getXOffset() < 0 && position.x < this.flatPlane.minX) || (this.faceOn.getXOffset() > 0 && position.x > this.flatPlane.minX) || (this.faceOn
+      .getYOffset() < 0 && position.y < this.flatPlane.minY) || (this.faceOn.getYOffset() > 0 && position.y > this.flatPlane.minY) || (this.faceOn
+      .getZOffset() < 0 && position.z < this.flatPlane.minZ) || (this.faceOn.getZOffset() > 0 && position.z > this.flatPlane.minZ));
   }
 
 
   @SideOnly(Side.CLIENT)
   public int getRenderDistanceChunks() {
-    return (iChunUtil.config.renderDistanceChunks == 0) ? (Minecraft.getMinecraft()).gameSettings.renderDistanceChunks : iChunUtil.config.renderDistanceChunks;
+    return (iChunUtil.config.renderDistanceChunks == 0) ? (Minecraft.getInstance()).gameSettings.renderDistanceChunks : iChunUtil.config.renderDistanceChunks;
   }
 }

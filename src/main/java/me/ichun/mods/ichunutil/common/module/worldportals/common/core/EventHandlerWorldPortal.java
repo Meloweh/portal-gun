@@ -12,7 +12,7 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.world.GetCollisionBoxesEvent;
 import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 
 public class EventHandlerWorldPortal {
@@ -41,7 +41,7 @@ public class EventHandlerWorldPortal {
 
   @SubscribeEvent
   public void onWorldUnload(WorldEvent.Unload event) {
-    Iterator<Map.Entry<Entity, HashSet<WorldPortal>>> monitored = ((HashMap<Entity, HashSet<WorldPortal>>)this.monitoredEntities.get((event.getWorld()).isRemote ? Side.CLIENT : Side.SERVER)).entrySet().iterator();
+    Iterator<Map.Entry<Entity, HashSet<WorldPortal>>> monitored = ((HashMap<Entity, HashSet<WorldPortal>>)this.monitoredEntities.get((event.getWorld()).getWorld().isRemote ? Side.CLIENT : Side.SERVER)).entrySet().iterator();
     while (monitored.hasNext()) {
 
       Map.Entry<Entity, HashSet<WorldPortal>> e = monitored.next();
@@ -74,7 +74,7 @@ public class EventHandlerWorldPortal {
         AxisAlignedBB check = portal.getCollisionRemovalAabbForEntity(event.getEntity());
         if (check.intersects(event.getAabb())) {
 
-          if (event.getAabb().equals(event.getEntity().getEntityBoundingBox())) {
+          if (event.getAabb().equals(event.getEntity().getBoundingBox())) {
 
             event.getCollisionBoxesList().clear();
 
@@ -139,7 +139,7 @@ public class EventHandlerWorldPortal {
         }
 
         AxisAlignedBB check = portal.getCollisionRemovalAabbForEntity(ent);
-        if (check.intersects(ent.getEntityBoundingBox()))
+        if (check.intersects(ent.getBoundingBox()))
         {
           return true;
         }

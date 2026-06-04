@@ -13,7 +13,7 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.PlayerSPPushOutOfBlocksEvent;
 import net.minecraftforge.client.event.RenderBlockOverlayEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import net.minecraftforge.fml.relauncher.Side;
@@ -57,7 +57,7 @@ public class EventHandlerWorldPortalClient
 
   @SubscribeEvent
   public void onRenderTick(TickEvent.RenderTickEvent event) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     if (event.phase == TickEvent.Phase.START) {
 
       if (this.instance != mc.world) {
@@ -94,7 +94,7 @@ public class EventHandlerWorldPortalClient
 
   @SubscribeEvent
   public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
-    Minecraft.getMinecraft().addScheduledTask(this::disconnectFromServer);
+    Minecraft.getInstance().addScheduledTask(this::disconnectFromServer);
   }
 
 

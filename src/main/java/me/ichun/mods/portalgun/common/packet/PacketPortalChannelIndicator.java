@@ -5,7 +5,7 @@ import me.ichun.mods.ichunutil.common.core.network.AbstractPacket;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.portal.info.ChannelIndicator;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraftforge.fml.common.network.ByteBufUtils;
+import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fml.relauncher.Side;
 
 public class PacketPortalChannelIndicator
@@ -33,8 +33,9 @@ public class PacketPortalChannelIndicator
 
 
   public void writeTo(ByteBuf buf) {
-    ByteBufUtils.writeUTF8String(buf, this.uuid);
-    ByteBufUtils.writeUTF8String(buf, this.channelName);
+    PacketBuffer packetBuffer = new PacketBuffer(buf);
+    packetBuffer.writeString(this.uuid);
+    packetBuffer.writeString(this.channelName);
     buf.writeInt(this.dimension);
     buf.writeInt(this.portalAColour);
     buf.writeBoolean(this.portalAAvailable);
@@ -44,8 +45,9 @@ public class PacketPortalChannelIndicator
 
 
   public void readFrom(ByteBuf buf) {
-    this.uuid = ByteBufUtils.readUTF8String(buf);
-    this.channelName = ByteBufUtils.readUTF8String(buf);
+    PacketBuffer packetBuffer = new PacketBuffer(buf);
+    this.uuid = packetBuffer.readString(32767);
+    this.channelName = packetBuffer.readString(32767);
     this.dimension = buf.readInt();
     this.portalAColour = buf.readInt();
     this.portalAAvailable = buf.readBoolean();

@@ -56,15 +56,15 @@ public class PacketKeyEvent
       case 2:
         if (isHoldingPortalGun) {
 
-          NBTTagCompound tag = is.getTagCompound();
+          NBTTagCompound tag = is.getTag();
           if (tag == null) {
 
             ItemPortalGun.setRandomNBTTags(is, player);
-            tag = is.getTagCompound();
+            tag = is.getTag();
           } 
           if (tag != null) {
 
-            HashSet<PortalInfo> infos = (PortalGun.eventHandlerServer.getWorldSaveData(player.world.provider.getDimension())).portalList;
+            HashSet<PortalInfo> infos = (PortalGun.eventHandlerServer.getWorldSaveData(player.world.dimension.getType().getId())).portalList;
             ArrayList<PortalInfo> infoToRemove = new ArrayList<>();
             for (PortalInfo info : infos) {
 

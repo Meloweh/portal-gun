@@ -6,7 +6,7 @@ import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.fml.common.network.ByteBufUtils;
+import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fml.relauncher.Side;
 
 public class PacketBlockEntityData
@@ -25,13 +25,13 @@ public class PacketBlockEntityData
 
   public void writeTo(ByteBuf buffer) {
     buffer.writeInt(this.id);
-    ByteBufUtils.writeTag(buffer, this.tag);
+    (new PacketBuffer(buffer)).writeCompoundTag(this.tag);
   }
 
 
   public void readFrom(ByteBuf buffer) {
     this.id = buffer.readInt();
-    this.tag = ByteBufUtils.readTag(buffer);
+    this.tag = (new PacketBuffer(buffer)).readCompoundTag();
   }
 
 
@@ -40,7 +40,7 @@ public class PacketBlockEntityData
     if (ent instanceof EntityBlock) {
 
       EntityBlock block = (EntityBlock)ent;
-      block.readFromNBT(this.tag);
+      block.read(this.tag);
       block.setup = true;
     } 
   }

@@ -23,9 +23,9 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.culling.ICamera;
@@ -43,11 +43,11 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import net.minecraftforge.eventbus.api.Event;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.Project;
 
@@ -90,7 +90,7 @@ public class WorldPortalRenderer {
       GL11.glEnable(2960);
       GlStateManager.colorMask(false, false, false, false);
       GlStateManager.depthMask(true);
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
       GL11.glStencilFunc(519, iChunUtil.config.stencilValue + renderLevel, 255);
       if (renderLevel == 1) { GL11.glStencilOp(7680, 7680, 7681); }
@@ -212,7 +212,7 @@ public class WorldPortalRenderer {
 
     GlStateManager.pushMatrix();
     GlStateManager.loadIdentity();
-    GlStateManager.color(1.0F, 1.0F, 1.0F);
+    GlStateManager.color3f(1.0F, 1.0F, 1.0F);
     boolean hideGui = mc.gameSettings.hideGUI;
     mc.gameSettings.hideGUI = true;
 
@@ -222,9 +222,8 @@ public class WorldPortalRenderer {
     int renderDist = mc.gameSettings.renderDistanceChunks;
     mc.gameSettings.renderDistanceChunks = worldPortal.getRenderDistanceChunks();
 
-    RenderGlobal global = mc.renderGlobal;
-    mc.renderGlobal = (RenderGlobal)WorldPortals.eventHandlerClient.renderGlobalProxy;
-    WorldPortals.eventHandlerClient.renderGlobalProxy.cloudTickCounter = global.cloudTickCounter;
+    WorldRenderer global = mc.renderGlobal;
+    mc.renderGlobal = (WorldRenderer)WorldPortals.eventHandlerClient.renderGlobalProxy;
     WorldPortals.eventHandlerClient.renderGlobalProxy.bindViewFrustum(pair);
     WorldPortals.eventHandlerClient.renderGlobalProxy.displayListEntitiesDirty = true;
     if (renderLevel == 1)
@@ -300,7 +299,7 @@ public class WorldPortalRenderer {
     TileEntityRendererDispatcher.staticPlayerX = d0;
     TileEntityRendererDispatcher.staticPlayerY = d1;
     TileEntityRendererDispatcher.staticPlayerZ = d2;
-    ActiveRenderInfo.updateRenderInfo((EntityPlayer)mc.player, false);
+    ActiveRenderInfo.updateRenderInfo((EntityPlayer)mc.player, false, mc.entityRenderer.farPlaneDistance);
     ClippingHelperPortal.getInstance();
     Particle.interpPosX = d0;
     Particle.interpPosY = d1;
@@ -314,17 +313,17 @@ public class WorldPortalRenderer {
 
 
   private static void drawWorld(RenderGlobalProxy renderglobal, Entity entity, WorldPortal portal, WorldPortal pair, double thirdPersonDistance, float partialTick) {
-    Minecraft mc = Minecraft.getMinecraft();
-    ParticleManager particlemanager = mc.effectRenderer;
+    Minecraft mc = Minecraft.getInstance();
+    ParticleManager particlemanager = mc.particles;
     GlStateManager.enableCull();
-    GlStateManager.viewport(0, 0, mc.displayWidth, mc.displayHeight);
+    GlStateManager.viewport(0, 0, mc.mainWindow.getFramebufferWidth(), mc.mainWindow.getFramebufferHeight());
     GlStateManager.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
 
     GlStateManager.enableTexture2D();
     GlStateManager.colorMask(true, true, true, true);
     GlStateManager.enableLighting();
     GlStateManager.disableFog();
-    GlStateManager.enableAlpha();
+    GlStateManager.enableAlphaTest();
     GlStateManager.alphaFunc(516, 0.1F);
 
     double d0 = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTick;
@@ -333,7 +332,7 @@ public class WorldPortalRenderer {
 
     setupCameraTransform(mc, mc.entityRenderer, entity, thirdPersonDistance, partialTick, 2);
 
-    ActiveRenderInfo.updateRenderInfo((EntityPlayer)mc.player, false);
+    ActiveRenderInfo.updateRenderInfo((EntityPlayer)mc.player, false, mc.entityRenderer.farPlaneDistance);
     ClippingHelperPortal.getInstance();
 
     Frustum frustum = new Frustum();
@@ -343,27 +342,27 @@ public class WorldPortalRenderer {
 
     if (mc.gameSettings.renderDistanceChunks >= 4) {
 
-      mc.entityRenderer.setupFog(-1, partialTick);
+      mc.entityRenderer.fogRenderer.setupFog(-1, partialTick);
       GlStateManager.matrixMode(5889);
       GlStateManager.loadIdentity();
-      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * 2.0F);
+      Project.gluPerspective((float)mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.mainWindow.getFramebufferWidth() / (float)mc.mainWindow.getFramebufferHeight(), 0.05F, mc.entityRenderer.farPlaneDistance * 2.0F);
       GlStateManager.matrixMode(5888);
-      renderglobal.renderSky(partialTick, 2);
+      renderglobal.renderSky(partialTick);
       GlStateManager.matrixMode(5889);
       GlStateManager.loadIdentity();
-      Project.gluPerspective(mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, mc.entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
+      Project.gluPerspective((float)mc.entityRenderer.getFOVModifier(partialTick, true), (float)mc.mainWindow.getFramebufferWidth() / (float)mc.mainWindow.getFramebufferHeight(), 0.05F, mc.entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
       GlStateManager.matrixMode(5888);
     } 
 
-    mc.entityRenderer.setupFog(0, partialTick);
+    mc.entityRenderer.fogRenderer.setupFog(0, partialTick);
     GlStateManager.shadeModel(7425);
 
     if (entity.posY + entity.getEyeHeight() < 128.0D)
     {
-      mc.entityRenderer.renderCloudsCheck((RenderGlobal)renderglobal, partialTick, 2, d0, d1, d2);
+      renderglobal.renderClouds(partialTick, d0, d1, d2);
     }
 
-    mc.entityRenderer.setupFog(0, partialTick);
+    mc.entityRenderer.fogRenderer.setupFog(0, partialTick);
     mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
     RenderHelper.disableStandardItemLighting();
     renderglobal.setupTerrain(entity, partialTick, (ICamera)frustum, frameCount++, mc.player.isSpectator());
@@ -375,12 +374,12 @@ public class WorldPortalRenderer {
 
     GlStateManager.matrixMode(5888);
     GlStateManager.pushMatrix();
-    GlStateManager.disableAlpha();
-    renderglobal.renderBlockLayer(BlockRenderLayer.SOLID, partialTick, 2, entity);
-    GlStateManager.enableAlpha();
-    renderglobal.renderBlockLayer(BlockRenderLayer.CUTOUT_MIPPED, partialTick, 2, entity);
+    GlStateManager.disableAlphaTest();
+    renderglobal.renderBlockLayer(BlockRenderLayer.SOLID, partialTick, entity);
+    GlStateManager.enableAlphaTest();
+    renderglobal.renderBlockLayer(BlockRenderLayer.CUTOUT_MIPPED, partialTick, entity);
     mc.getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).setBlurMipmap(false, false);
-    renderglobal.renderBlockLayer(BlockRenderLayer.CUTOUT, partialTick, 2, entity);
+    renderglobal.renderBlockLayer(BlockRenderLayer.CUTOUT, partialTick, entity);
     mc.getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).restoreLastBlurMipmap();
     GlStateManager.shadeModel(7424);
     GlStateManager.alphaFunc(516, 0.1F);
@@ -402,7 +401,7 @@ public class WorldPortalRenderer {
     GlStateManager.popMatrix();
 
     GlStateManager.enableBlend();
-    GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+    GlStateManager.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
     mc.getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).setBlurMipmap(false, false);
     renderglobal.drawBlockDamageTexture(Tessellator.getInstance(), Tessellator.getInstance().getBuffer(), entity, partialTick);
     mc.getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).restoreLastBlurMipmap();
@@ -439,7 +438,7 @@ public class WorldPortalRenderer {
       } 
     } 
     RenderHelper.disableStandardItemLighting();
-    mc.entityRenderer.setupFog(0, partialTick);
+    mc.entityRenderer.fogRenderer.setupFog(0, partialTick);
 
     float ff = ActiveRenderInfo.getRotationX();
     float ff1 = ActiveRenderInfo.getRotationZ();
@@ -477,7 +476,7 @@ public class WorldPortalRenderer {
               mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
               break;
           } 
-          GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+          GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
           Tessellator tessellator = Tessellator.getInstance();
           BufferBuilder bufferbuilder = tessellator.getBuffer();
           bufferbuilder.begin(7, DefaultVertexFormats.PARTICLE_POSITION_TEX_COLOR_LMAP);
@@ -508,14 +507,14 @@ public class WorldPortalRenderer {
     renderglobal.renderWorldBorder(entity, partialTick);
     GlStateManager.disableBlend();
     GlStateManager.enableCull();
-    GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+    GlStateManager.blendFuncSeparate(770, 771, 1, 0);
     GlStateManager.alphaFunc(516, 0.1F);
-    mc.entityRenderer.setupFog(0, partialTick);
+    mc.entityRenderer.fogRenderer.setupFog(0, partialTick);
     GlStateManager.enableBlend();
     GlStateManager.depthMask(false);
     mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
     GlStateManager.shadeModel(7425);
-    renderglobal.renderBlockLayer(BlockRenderLayer.TRANSLUCENT, partialTick, 2, entity);
+    renderglobal.renderBlockLayer(BlockRenderLayer.TRANSLUCENT, partialTick, entity);
     RenderHelper.enableStandardItemLighting();
     ForgeHooksClient.setRenderPass(1);
     renderglobal.renderEntities(entity, (ICamera)frustum, partialTick, portal, pair);
@@ -529,40 +528,28 @@ public class WorldPortalRenderer {
 
     if (entity.posY + entity.getEyeHeight() >= 128.0D)
     {
-      mc.entityRenderer.renderCloudsCheck((RenderGlobal)renderglobal, partialTick, 2, d0, d1, d2);
+      renderglobal.renderClouds(partialTick, d0, d1, d2);
     }
 
-    ForgeHooksClient.dispatchRenderLast((RenderGlobal)renderglobal, partialTick);
+    ForgeHooksClient.dispatchRenderLast((WorldRenderer)renderglobal, partialTick);
 
     RenderHelper.enableStandardItemLighting();
   }
 
 
-  private static void setupCameraTransform(Minecraft mc, EntityRenderer entityRenderer, Entity entity, double thirdPersonDistance, float partialTicks, int pass) {
+  private static void setupCameraTransform(Minecraft mc, GameRenderer entityRenderer, Entity entity, double thirdPersonDistance, float partialTicks, int pass) {
     entityRenderer.farPlaneDistance = (mc.gameSettings.renderDistanceChunks * 16);
     GlStateManager.matrixMode(5889);
     GlStateManager.loadIdentity();
-    float f = 0.07F;
-
-    if (mc.gameSettings.anaglyph)
-    {
-      GlStateManager.translate(-(pass * 2 - 1) * f, 0.0F, 0.0F);
-    }
-
     if (entityRenderer.cameraZoom != 1.0D) {
 
-      GlStateManager.translate((float)entityRenderer.cameraYaw, (float)-entityRenderer.cameraPitch, 0.0F);
-      GlStateManager.scale(entityRenderer.cameraZoom, entityRenderer.cameraZoom, 1.0D);
+      GlStateManager.translated((float)entityRenderer.cameraYaw, (float)-entityRenderer.cameraPitch, 0.0F);
+      GlStateManager.scaled(entityRenderer.cameraZoom, entityRenderer.cameraZoom, 1.0D);
     } 
 
-    Project.gluPerspective(entityRenderer.getFOVModifier(partialTicks, true), (float)mc.displayWidth / (float)mc.displayHeight, 0.05F, entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
+    Project.gluPerspective((float)entityRenderer.getFOVModifier(partialTicks, true), (float)mc.mainWindow.getFramebufferWidth() / (float)mc.mainWindow.getFramebufferHeight(), 0.05F, entityRenderer.farPlaneDistance * MathHelper.SQRT_2);
     GlStateManager.matrixMode(5888);
     GlStateManager.loadIdentity();
-
-    if (mc.gameSettings.anaglyph)
-    {
-      GlStateManager.translate((pass * 2 - 1) * 0.1F, 0.0F, 0.0F);
-    }
 
     entityRenderer.hurtCameraEffect(partialTicks);
 
@@ -576,17 +563,15 @@ public class WorldPortalRenderer {
     if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPlayerSleeping()) {
 
       eyeHeight = (float)(eyeHeight + 1.0D);
-      GlStateManager.translate(0.0F, 0.3F, 0.0F);
+      GlStateManager.translated(0.0F, 0.3F, 0.0F);
 
       if (!mc.gameSettings.debugCamEnable)
       {
         BlockPos blockpos = new BlockPos(entity);
         IBlockState iblockstate = mc.world.getBlockState(blockpos);
-        ForgeHooksClient.orientBedCamera((IBlockAccess)mc.world, blockpos, iblockstate, entity);
 
-
-        GlStateManager.rotate(entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * partialTicks + 180.0F, 0.0F, -1.0F, 0.0F);
-        GlStateManager.rotate(entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * partialTicks, -1.0F, 0.0F, 0.0F);
+        GlStateManager.rotatef(entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * partialTicks + 180.0F, 0.0F, -1.0F, 0.0F);
+        GlStateManager.rotatef(entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * partialTicks, -1.0F, 0.0F, 0.0F);
       }
 
     } else if (mc.gameSettings.thirdPersonView > 0) {
@@ -595,7 +580,7 @@ public class WorldPortalRenderer {
 
       if (mc.gameSettings.debugCamEnable)
       {
-        GlStateManager.translate(0.0F, 0.0F, (float)-d3);
+        GlStateManager.translated(0.0F, 0.0F, (float)-d3);
       }
       else
       {
@@ -609,19 +594,19 @@ public class WorldPortalRenderer {
 
         if (entityRenderer.mc.gameSettings.thirdPersonView == 2)
         {
-          GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
+          GlStateManager.rotatef(180.0F, 0.0F, 1.0F, 0.0F);
         }
 
-        GlStateManager.rotate(entity.rotationPitch - f2, 1.0F, 0.0F, 0.0F);
-        GlStateManager.rotate(entity.rotationYaw - f1, 0.0F, 1.0F, 0.0F);
-        GlStateManager.translate(0.0F, 0.0F, (float)-d3);
-        GlStateManager.rotate(f1 - entity.rotationYaw, 0.0F, 1.0F, 0.0F);
-        GlStateManager.rotate(f2 - entity.rotationPitch, 1.0F, 0.0F, 0.0F);
+        GlStateManager.rotatef(entity.rotationPitch - f2, 1.0F, 0.0F, 0.0F);
+        GlStateManager.rotatef(entity.rotationYaw - f1, 0.0F, 1.0F, 0.0F);
+        GlStateManager.translated(0.0F, 0.0F, (float)-d3);
+        GlStateManager.rotatef(f1 - entity.rotationYaw, 0.0F, 1.0F, 0.0F);
+        GlStateManager.rotatef(f2 - entity.rotationPitch, 1.0F, 0.0F, 0.0F);
       }
 
     } else {
 
-      GlStateManager.translate(0.0F, 0.0F, 0.05F);
+      GlStateManager.translated(0.0F, 0.0F, 0.05F);
     } 
 
     if (!mc.gameSettings.debugCamEnable) {
@@ -635,43 +620,19 @@ public class WorldPortalRenderer {
         yaw = entityanimal.prevRotationYawHead + (entityanimal.rotationYawHead - entityanimal.prevRotationYawHead) * partialTicks + 180.0F;
       } 
       IBlockState state = ActiveRenderInfo.getBlockStateAtEntityViewpoint((World)entityRenderer.mc.world, entity, partialTicks);
-      EntityViewRenderEvent.CameraSetup event = new EntityViewRenderEvent.CameraSetup(entityRenderer, entity, state, partialTicks, yaw, pitch, roll);
+      EntityViewRenderEvent.CameraSetup event = new EntityViewRenderEvent.CameraSetup(entityRenderer, entity, state, entityRenderer.mc.world.getFluidState(new BlockPos(entity)), partialTicks, yaw, pitch, roll);
       MinecraftForge.EVENT_BUS.post((Event)event);
-      GlStateManager.rotate(event.getRoll(), 0.0F, 0.0F, 1.0F);
-      GlStateManager.rotate(event.getPitch(), 1.0F, 0.0F, 0.0F);
-      GlStateManager.rotate(event.getYaw(), 0.0F, 1.0F, 0.0F);
+      GlStateManager.rotatef(event.getRoll(), 0.0F, 0.0F, 1.0F);
+      GlStateManager.rotatef(event.getPitch(), 1.0F, 0.0F, 0.0F);
+      GlStateManager.rotatef(event.getYaw(), 0.0F, 1.0F, 0.0F);
     } 
 
-    GlStateManager.translate(0.0F, -eyeHeight, 0.0F);
+    GlStateManager.translated(0.0F, -eyeHeight, 0.0F);
     double d0 = entity.prevPosX + (entity.posX - entity.prevPosX) * partialTicks;
     double d1 = entity.prevPosY + (entity.posY - entity.prevPosY) * partialTicks + eyeHeight;
-    double d2 = entity.prevPosZ + (entity.posZ - entity.prevPosZ) * partialTicks;
-    entityRenderer.cloudFog = mc.renderGlobal.hasCloudFog(d0, d1, d2, partialTicks);
-
-    if (entityRenderer.debugView)
-    {
-      switch (entityRenderer.debugViewDirection) {
-
-        case 0:
-          GlStateManager.rotate(90.0F, 0.0F, 1.0F, 0.0F);
-          break;
-        case 1:
-          GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
-          break;
-        case 2:
-          GlStateManager.rotate(-90.0F, 0.0F, 1.0F, 0.0F);
-          break;
-        case 3:
-          GlStateManager.rotate(90.0F, 1.0F, 0.0F, 0.0F);
-          break;
-        case 4:
-          GlStateManager.rotate(-90.0F, 1.0F, 0.0F, 0.0F);
-          break;
-      } 
-    }
-  }
+    double d2 = entity.prevPosZ + (entity.posZ - entity.prevPosZ) * partialTicks;}
 
   private static boolean canDrawParticle(Particle ent, EnumFacing face, BlockPos pos) {
-    return ((face.getFrontOffsetX() >= 0 || ent.posX <= (pos.getX() + 2)) && (face.getFrontOffsetX() <= 0 || ent.posX >= (pos.getX() - 1)) && (face.getFrontOffsetY() >= 0 || ((ent.getBoundingBox()).maxY + (ent.getBoundingBox()).minY) / 2.0D <= (pos.getY() + 2)) && (face.getFrontOffsetY() <= 0 || ((ent.getBoundingBox()).maxY + (ent.getBoundingBox()).minY) / 2.0D >= (pos.getY() - 1)) && (face.getFrontOffsetZ() >= 0 || ent.posZ <= (pos.getZ() + 2)) && (face.getFrontOffsetZ() <= 0 || ent.posZ >= (pos.getZ() - 1)));
+    return ((face.getXOffset() >= 0 || ent.posX <= (pos.getX() + 2)) && (face.getXOffset() <= 0 || ent.posX >= (pos.getX() - 1)) && (face.getYOffset() >= 0 || ((ent.getBoundingBox()).maxY + (ent.getBoundingBox()).minY) / 2.0D <= (pos.getY() + 2)) && (face.getYOffset() <= 0 || ((ent.getBoundingBox()).maxY + (ent.getBoundingBox()).minY) / 2.0D >= (pos.getY() - 1)) && (face.getZOffset() >= 0 || ent.posZ <= (pos.getZ() + 2)) && (face.getZOffset() <= 0 || ent.posZ >= (pos.getZ() - 1)));
   }
 }

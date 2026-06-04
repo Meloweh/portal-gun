@@ -11,7 +11,7 @@ import me.ichun.mods.portalgun.common.portal.info.ChannelInfo;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -330,17 +330,17 @@ public class PortalsInWorldSavedData
   }
 
 
-  public void readFromNBT(NBTTagCompound tag) {
-    int size = tag.getInteger("portalCount");
+  public void read(NBTTagCompound tag) {
+    int size = tag.getInt("portalCount");
     for (int i = 0; i < size; i++)
     {
-      this.portalList.add((new PortalInfo()).readFromNBT(tag.getCompoundTag("info_" + i)));
+      this.portalList.add((new PortalInfo()).readFromNBT(tag.getCompound("info_" + i)));
     }
-    int channelCount = tag.getInteger("channelCount");
+    int channelCount = tag.getInt("channelCount");
     for (int j = 0; j < channelCount; j++) {
 
       ChannelInfo info = new ChannelInfo("Unknown", "Unknown");
-      info.readFromNBT(tag.getCompoundTag("channel_" + j));
+      info.readFromNBT(tag.getCompound("channel_" + j));
       if (!info.uuid.equals("Unknown"))
       {
         addChannel(info.uuid, info);
@@ -349,12 +349,12 @@ public class PortalsInWorldSavedData
   }
 
 
-  public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-    tag.setInteger("portalCount", this.portalList.size());
+  public NBTTagCompound write(NBTTagCompound tag) {
+    tag.setInt("portalCount", this.portalList.size());
     int i = 0;
     for (PortalInfo info : this.portalList) {
 
-      tag.setTag("info_" + i, (NBTBase)info.writeToNBT(new NBTTagCompound()));
+      tag.setTag("info_" + i, (INBTBase)info.writeToNBT(new NBTTagCompound()));
       i++;
     } 
 
@@ -364,11 +364,11 @@ public class PortalsInWorldSavedData
       ArrayList<ChannelInfo> channels = e.getValue();
       for (ChannelInfo channel : channels) {
 
-        tag.setTag("channel_" + channelCount, (NBTBase)channel.writeToNBT(new NBTTagCompound()));
+        tag.setTag("channel_" + channelCount, (INBTBase)channel.writeToNBT(new NBTTagCompound()));
         channelCount++;
       } 
     } 
-    tag.setInteger("channelCount", channelCount);
+    tag.setInt("channelCount", channelCount);
 
     return tag;
   }

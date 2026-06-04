@@ -18,18 +18,18 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.PlayerProfileCache;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.registry.EntityRegistry;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 public class ProxyCommon {
   public void preInit() {
-    EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, iChunUtil.instance, 160, 3, true);
     iChunUtil.channel = new PacketChannel("ichunutil", PacketBlockEntityData.class, PacketRequestBlockEntityData.class);
-    MinecraftForge.EVENT_BUS.register(new EventHandlerServer());
+    EventHandlerServer eventHandlerServer = new EventHandlerServer();
+    MinecraftForge.EVENT_BUS.register(eventHandlerServer);
+    FMLJavaModLoadingContext.get().getModEventBus().register(eventHandlerServer);
   }
 
   public void init() {

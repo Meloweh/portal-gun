@@ -37,8 +37,8 @@ public class ClippingHelperPortal
     this.projectionMatrixBuffer.clear();
     this.modelviewMatrixBuffer.clear();
     this.floatBuffer16.clear();
-    GlStateManager.getFloat(2983, this.projectionMatrixBuffer);
-    GlStateManager.getFloat(2982, this.modelviewMatrixBuffer);
+    GlStateManager.getFloatv(2983, this.projectionMatrixBuffer);
+    GlStateManager.getFloatv(2982, this.modelviewMatrixBuffer);
     float[] afloat = this.projectionMatrix;
     float[] afloat1 = this.modelviewMatrix;
     this.projectionMatrixBuffer.flip().limit(16);

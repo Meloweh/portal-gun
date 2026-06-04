@@ -122,7 +122,7 @@ public class PacketEntityLocation
           ply.motionY = this.mY;
           ply.motionZ = this.mZ;
         } 
-        WorldPortals.channel.sendToAllAround(new PacketEntityLocation(ent), new NetworkRegistry.TargetPoint(ent.dimension, ent.posX, ent.posY, ent.posZ, 256.0D));
+        WorldPortals.channel.sendToAllAround(new PacketEntityLocation(ent), new NetworkRegistry.TargetPoint(ent.dimension.getId(), ent.posX, ent.posY, ent.posZ, 256.0D));
       }
       else {
 

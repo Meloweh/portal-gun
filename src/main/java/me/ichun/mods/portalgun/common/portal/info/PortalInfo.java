@@ -109,8 +109,8 @@ public class PortalInfo
     this.uuid = tag.getString("uuid");
     this.channelName = tag.getString("channelName");
     this.isTypeA = tag.getBoolean("isTypeA");
-    this.colour = tag.getInteger("colour");
-    setPos(tag.getInteger("x"), tag.getInteger("y"), tag.getInteger("z"));
+    this.colour = tag.getInt("colour");
+    setPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z"));
 
     return this;
   }
@@ -120,11 +120,11 @@ public class PortalInfo
     tag.setString("uuid", this.uuid);
     tag.setString("channelName", this.channelName);
     tag.setBoolean("isTypeA", this.isTypeA);
-    tag.setInteger("colour", this.colour);
+    tag.setInt("colour", this.colour);
 
-    tag.setInteger("x", this.pos.getX());
-    tag.setInteger("y", this.pos.getY());
-    tag.setInteger("z", this.pos.getZ());
+    tag.setInt("x", this.pos.getX());
+    tag.setInt("y", this.pos.getY());
+    tag.setInt("z", this.pos.getZ());
 
     return tag;
   }

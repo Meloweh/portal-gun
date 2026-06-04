@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import me.ichun.mods.ichunutil.common.iChunUtil;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
@@ -31,11 +32,11 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.init.Particles;
 import net.minecraft.util.EntitySelectors;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.SoundEvent;
@@ -44,7 +45,9 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.util.math.shapes.VoxelShape;
+import net.minecraft.util.math.shapes.VoxelShapes;
+import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -59,10 +62,18 @@ public class EntityHelper {
   public static MinecraftSessionService sessionService;
   private static GameProfile dummyProfile = new GameProfile(uuidExample, "ForgeDev");
 
+  private static boolean hasCollisionShape(IBlockState state, IBlockReader world, BlockPos pos) {
+    return !state.getCollisionShape(world, pos).isEmpty();
+  }
+
+  private static boolean canRayTraceBlock(IBlockState state, IBlockReader world, BlockPos pos, boolean stopOnLiquid) {
+    return (stopOnLiquid && state.getMaterial().isLiquid()) || !state.getRaytraceShape(world, pos).isEmpty();
+  }
+
 
   @SideOnly(Side.CLIENT)
   public static void injectMinecraftPlayerGameProfile() {
-    gameProfileCache.put(Minecraft.getMinecraft().getSession().getUsername(), Minecraft.getMinecraft().getSession().getProfile());
+    gameProfileCache.put(Minecraft.getInstance().getSession().getUsername(), Minecraft.getInstance().getSession().getProfile());
   }
 
 
@@ -138,7 +149,7 @@ public class EntityHelper {
   @SideOnly(Side.CLIENT)
   public static void storeBossStatus() {
     BOSS_INFO_STORE.clear();
-    Iterator<Map.Entry<UUID, BossInfoClient>> ite = ((Minecraft.getMinecraft()).ingameGUI.getBossOverlay()).mapBossInfos.entrySet().iterator();
+    Iterator<Map.Entry<UUID, BossInfoClient>> ite = ((Minecraft.getInstance()).ingameGUI.getBossOverlay()).mapBossInfos.entrySet().iterator();
     while (ite.hasNext()) {
 
       Map.Entry<UUID, BossInfoClient> e = ite.next();
@@ -150,7 +161,7 @@ public class EntityHelper {
 
   @SideOnly(Side.CLIENT)
   public static void restoreBossStatus() {
-    Map<UUID, BossInfoClient> bossMap = ((Minecraft.getMinecraft()).ingameGUI.getBossOverlay()).mapBossInfos;
+    Map<UUID, BossInfoClient> bossMap = ((Minecraft.getInstance()).ingameGUI.getBossOverlay()).mapBossInfos;
     Iterator<Map.Entry<UUID, BossInfoClient>> ite = BOSS_INFO_STORE.entrySet().iterator();
     while (ite.hasNext()) {
 
@@ -168,7 +179,7 @@ public class EntityHelper {
     for (int i = 0; i < inv.getSizeInventory(); i++) {
 
       ItemStack is = inv.getStackInSlot(i);
-      if (!is.isEmpty() && is.getItem() == item && (damage <= -1 || is.getMetadata() == damage))
+      if (!is.isEmpty() && is.getItem() == item && (damage <= -1 || is.getDamage() == damage))
       {
         totalCount += is.getCount();
       }
@@ -194,7 +205,7 @@ public class EntityHelper {
 
       ItemStack itemstack = inventory.getStackInSlot(j);
 
-      if (!itemstack.isEmpty() && (itemIn == null || itemstack.getItem() == itemIn) && (metadataIn <= -1 || itemstack.getMetadata() == metadataIn)) {
+      if (!itemstack.isEmpty() && (itemIn == null || itemstack.getItem() == itemIn) && (metadataIn <= -1 || itemstack.getDamage() == metadataIn)) {
 
         int k = (removeCount <= 0) ? itemstack.getCount() : Math.min(removeCount - i, itemstack.getCount());
         i += k;
@@ -305,7 +316,7 @@ public class EntityHelper {
 
 
   public static void faceEntity(Entity facer, Entity faced, float maxYaw, float maxPitch) {
-    faceLocation(facer, faced.posX, (faced instanceof EntityLivingBase) ? (faced.posY + faced.getEyeHeight()) : (((faced.getEntityBoundingBox()).minY + (faced.getEntityBoundingBox()).maxY) / 2.0D), faced.posZ, maxYaw, maxPitch);
+    faceLocation(facer, faced.posX, (faced instanceof EntityLivingBase) ? (faced.posY + faced.getEyeHeight()) : (((faced.getBoundingBox()).minY + (faced.getBoundingBox()).maxY) / 2.0D), faced.posZ, maxYaw, maxPitch);
   }
 
 
@@ -375,7 +386,7 @@ public class EntityHelper {
   public static RayTraceResult getEntityLook(Entity ent, double d, boolean ignoreEntities, boolean ignoreTransparentBlocks, boolean ignoreLiquid, float renderTick) {
     Vec3d vec3 = getEntityPositionEyes(ent, renderTick);
     Vec3d vec31 = ent.getLook(renderTick);
-    Vec3d vec32 = vec3.addVector(vec31.x * d, vec31.y * d, vec31.z * d);
+    Vec3d vec32 = vec3.add(vec31.x * d, vec31.y * d, vec31.z * d);
 
     RayTraceResult rayTrace = rayTraceBlocks(ent.getEntityWorld(), d, vec3, vec32, !ignoreLiquid, ignoreTransparentBlocks, false, true);
 
@@ -390,20 +401,14 @@ public class EntityHelper {
       Entity entityTrace = null;
       Vec3d vec33 = null;
       float f = 1.0F;
-      List<Entity> list = ent.getEntityWorld().getEntitiesInAABBexcluding(ent, ent.getEntityBoundingBox().expand(vec31.x * dist, vec31.y * dist, vec31.z * dist).grow(f), Predicates.and(EntitySelectors.NOT_SPECTATING, new Predicate<Entity>()
-            {
-              public boolean apply(Entity p_apply_1_)
-              {
-                return p_apply_1_.canBeCollidedWith();
-              }
-            }));
+      List<Entity> list = ent.getEntityWorld().getEntitiesInAABBexcluding(ent, ent.getBoundingBox().expand(vec31.x * dist, vec31.y * dist, vec31.z * dist).grow(f), entity -> EntitySelectors.NOT_SPECTATING.test(entity) && entity.canBeCollidedWith());
       double d2 = dist;
 
       for (int j = 0; j < list.size(); j++) {
 
         Entity entity1 = list.get(j);
         float f1 = entity1.getCollisionBorderSize();
-        AxisAlignedBB axisalignedbb = entity1.getEntityBoundingBox().grow(f1);
+        AxisAlignedBB axisalignedbb = entity1.getBoundingBox().grow(f1);
         RayTraceResult movingobjectposition = axisalignedbb.calculateIntercept(vec3, vec32);
 
         if (axisalignedbb.contains(vec3)) {
@@ -465,9 +470,9 @@ public class EntityHelper {
         IBlockState iblockstate = world.getBlockState(blockpos);
         Block block = iblockstate.getBlock();
 
-        if ((!ignoreBlockWithoutBoundingBox || iblockstate.getCollisionBoundingBox((IBlockAccess)world, blockpos) != Block.NULL_AABB) && block.canCollideCheck(iblockstate, stopOnLiquid) && (!ignoreTransparentBlocks || !isTransparent(block, iblockstate, world, blockpos))) {
+        if ((!ignoreBlockWithoutBoundingBox || hasCollisionShape(iblockstate, world, blockpos)) && canRayTraceBlock(iblockstate, world, blockpos, stopOnLiquid) && (!ignoreTransparentBlocks || !isTransparent(block, iblockstate, world, blockpos))) {
 
-          RayTraceResult mop = iblockstate.collisionRayTrace(world, blockpos, vec31, vec32);
+          RayTraceResult mop = Block.collisionRayTrace(iblockstate, world, blockpos, vec31, vec32);
 
           if (mop != null)
           {
@@ -597,11 +602,11 @@ public class EntityHelper {
           IBlockState iblockstate1 = world.getBlockState(blockpos);
           Block block1 = iblockstate1.getBlock();
 
-          if ((!ignoreBlockWithoutBoundingBox || iblockstate1.getMaterial() == Material.PORTAL || iblockstate1.getCollisionBoundingBox((IBlockAccess)world, blockpos) != Block.NULL_AABB) && (!ignoreTransparentBlocks || !isTransparent(block1, iblockstate1, world, blockpos))) {
+          if ((!ignoreBlockWithoutBoundingBox || iblockstate1.getMaterial() == Material.PORTAL || hasCollisionShape(iblockstate1, world, blockpos)) && (!ignoreTransparentBlocks || !isTransparent(block1, iblockstate1, world, blockpos))) {
 
-            if (block1.canCollideCheck(iblockstate1, stopOnLiquid)) {
+            if (canRayTraceBlock(iblockstate1, world, blockpos, stopOnLiquid)) {
 
-              RayTraceResult movingobjectposition1 = iblockstate1.collisionRayTrace(world, blockpos, vec31, vec32);
+              RayTraceResult movingobjectposition1 = Block.collisionRayTrace(iblockstate1, world, blockpos, vec31, vec32);
 
               if (movingobjectposition1 != null)
               {
@@ -628,13 +633,13 @@ public class EntityHelper {
 
 
   public static void putEntityWithinAABB(Entity ent, AxisAlignedBB aabb) {
-    if ((ent.getEntityBoundingBox()).maxX > aabb.maxX)
+    if ((ent.getBoundingBox()).maxX > aabb.maxX)
     {
-      ent.posX += aabb.maxX - (ent.getEntityBoundingBox()).maxX;
+      ent.posX += aabb.maxX - (ent.getBoundingBox()).maxX;
     }
-    if ((ent.getEntityBoundingBox()).minX < aabb.minX)
+    if ((ent.getBoundingBox()).minX < aabb.minX)
     {
-      ent.posX += aabb.minX - (ent.getEntityBoundingBox()).minX;
+      ent.posX += aabb.minX - (ent.getBoundingBox()).minX;
     }
     if (ent.posY + ent.getEyeHeight() > aabb.maxY)
     {
@@ -644,13 +649,13 @@ public class EntityHelper {
     {
       ent.posY += aabb.minY - ent.posY + 0.001D;
     }
-    if ((ent.getEntityBoundingBox()).maxZ > aabb.maxZ)
+    if ((ent.getBoundingBox()).maxZ > aabb.maxZ)
     {
-      ent.posZ += aabb.maxZ - (ent.getEntityBoundingBox()).maxZ;
+      ent.posZ += aabb.maxZ - (ent.getBoundingBox()).maxZ;
     }
-    if ((ent.getEntityBoundingBox()).minZ < aabb.minZ)
+    if ((ent.getBoundingBox()).minZ < aabb.minZ)
     {
-      ent.posZ += aabb.minZ - (ent.getEntityBoundingBox()).minZ;
+      ent.posZ += aabb.minZ - (ent.getBoundingBox()).minZ;
     }
   }
 
@@ -669,7 +674,7 @@ public class EntityHelper {
 
     if (flag) {
 
-      for (double d6 = 0.05D; x != 0.0D && ent.getEntityWorld().getCollisionBoxes(ent, ent.getEntityBoundingBox().offset(x, -1.0D, 0.0D)).isEmpty(); d3 = x) {
+      for (double d6 = 0.05D; x != 0.0D && ent.getEntityWorld().isCollisionBoxesEmpty(ent, ent.getBoundingBox().offset(x, -1.0D, 0.0D)); d3 = x) {
 
         if (x < 0.05D && x >= -0.05D) {
 
@@ -685,7 +690,7 @@ public class EntityHelper {
         } 
       } 
 
-      for (; z != 0.0D && ent.getEntityWorld().getCollisionBoxes(ent, ent.getEntityBoundingBox().offset(0.0D, -1.0D, z)).isEmpty(); d5 = z) {
+      for (; z != 0.0D && ent.getEntityWorld().isCollisionBoxesEmpty(ent, ent.getBoundingBox().offset(0.0D, -1.0D, z)); d5 = z) {
 
         if (z < 0.05D && z >= -0.05D) {
 
@@ -701,7 +706,7 @@ public class EntityHelper {
         } 
       } 
 
-      for (; x != 0.0D && z != 0.0D && ent.getEntityWorld().getCollisionBoxes(ent, ent.getEntityBoundingBox().offset(x, -1.0D, z)).isEmpty(); d5 = z) {
+      for (; x != 0.0D && z != 0.0D && ent.getEntityWorld().isCollisionBoxesEmpty(ent, ent.getBoundingBox().offset(x, -1.0D, z)); d5 = z) {
 
         if (x < 0.05D && x >= -0.05D) {
 
@@ -733,32 +738,17 @@ public class EntityHelper {
       } 
     } 
 
-    List<AxisAlignedBB> list1 = ent.getEntityWorld().getCollisionBoxes(ent, ent.getEntityBoundingBox().expand(x, y, z));
-    AxisAlignedBB axisalignedbb = ent.getEntityBoundingBox();
-    int i = 0;
+    List<VoxelShape> list1 = ent.getEntityWorld().getCollisionBoxes(ent, ent.getBoundingBox(), x, y, z).collect(Collectors.toList());
+    AxisAlignedBB axisalignedbb = ent.getBoundingBox();
+    y = VoxelShapes.func_212437_a(EnumFacing.Axis.Y, ent.getBoundingBox(), list1.stream(), y);
 
-    for (int j = list1.size(); i < j; i++)
-    {
-      y = ((AxisAlignedBB)list1.get(i)).calculateYOffset(ent.getEntityBoundingBox(), y);
-    }
+    ent.setBoundingBox(ent.getBoundingBox().offset(0.0D, y, 0.0D));
+    x = VoxelShapes.func_212437_a(EnumFacing.Axis.X, ent.getBoundingBox(), list1.stream(), x);
 
-    ent.setEntityBoundingBox(ent.getEntityBoundingBox().offset(0.0D, y, 0.0D));
-    int j4 = 0;
+    ent.setBoundingBox(ent.getBoundingBox().offset(x, 0.0D, 0.0D));
+    z = VoxelShapes.func_212437_a(EnumFacing.Axis.Z, ent.getBoundingBox(), list1.stream(), z);
 
-    for (int k = list1.size(); j4 < k; j4++)
-    {
-      x = ((AxisAlignedBB)list1.get(j4)).calculateXOffset(ent.getEntityBoundingBox(), x);
-    }
-
-    ent.setEntityBoundingBox(ent.getEntityBoundingBox().offset(x, 0.0D, 0.0D));
-    j4 = 0;
-
-    for (int k4 = list1.size(); j4 < k4; j4++)
-    {
-      z = ((AxisAlignedBB)list1.get(j4)).calculateZOffset(ent.getEntityBoundingBox(), z);
-    }
-
-    ent.setEntityBoundingBox(axisalignedbb);
+    ent.setBoundingBox(axisalignedbb);
 
     return new double[] { x, y, z };
   }
@@ -875,17 +865,17 @@ public class EntityHelper {
           IBlockState iblockstate = ent.getEntityWorld().getBlockState(blockpos);
           Block block = ent.getEntityWorld().getBlockState(blockpos).getBlock();
 
-          if (!block.isAir(iblockstate, (IBlockAccess)ent.getEntityWorld(), blockpos) && iblockstate.getMaterial() != Material.FIRE)
+          if (!block.isAir(iblockstate, (IBlockReader)ent.getEntityWorld(), blockpos) && iblockstate.getMaterial() != Material.FIRE)
           {
             if (!ent.getEntityWorld().getGameRules().getBoolean("mobGriefing")) {
 
               flag = true;
             }
-            else if (block.canEntityDestroy(iblockstate, (IBlockAccess)ent.getEntityWorld(), blockpos, ent)) {
+            else if (block.canEntityDestroy(iblockstate, (IBlockReader)ent.getEntityWorld(), blockpos, ent)) {
 
               if (block != Blocks.COMMAND_BLOCK && block != Blocks.REPEATING_COMMAND_BLOCK && block != Blocks.CHAIN_COMMAND_BLOCK && block != Blocks.IRON_BARS && block != Blocks.END_GATEWAY)
               {
-                flag1 = (ent.getEntityWorld().setBlockToAir(blockpos) || flag1);
+                flag1 = (ent.getEntityWorld().removeBlock(blockpos) || flag1);
               }
               else
               {
@@ -906,7 +896,7 @@ public class EntityHelper {
       double d0 = aabb.minX + (aabb.maxX - aabb.minX) * (ent.getEntityWorld()).rand.nextFloat();
       double d1 = aabb.minY + (aabb.maxY - aabb.minY) * (ent.getEntityWorld()).rand.nextFloat();
       double d2 = aabb.minZ + (aabb.maxZ - aabb.minZ) * (ent.getEntityWorld()).rand.nextFloat();
-      ent.getEntityWorld().spawnParticle(EnumParticleTypes.EXPLOSION_LARGE, d0, d1, d2, 0.0D, 0.0D, 0.0D, new int[0]);
+      ent.getEntityWorld().spawnParticle(Particles.EXPLOSION_EMITTER, d0, d1, d2, 0.0D, 0.0D, 0.0D);
     } 
 
     return flag;
@@ -914,20 +904,20 @@ public class EntityHelper {
 
 
   public static NBTTagCompound getPlayerPersistentData(EntityPlayer player) {
-    NBTTagCompound persistentTag = player.getEntityData().getCompoundTag("PlayerPersisted");
-    player.getEntityData().setTag("PlayerPersisted", (NBTBase)persistentTag);
+    NBTTagCompound persistentTag = player.getEntityData().getCompound("PlayerPersisted");
+    player.getEntityData().setTag("PlayerPersisted", (INBTBase)persistentTag);
     return persistentTag;
   }
 
 
   public static NBTTagCompound getPlayerPersistentData(EntityPlayer player, String name) {
-    NBTTagCompound persistentTag = getPlayerPersistentData(player).getCompoundTag(name);
-    getPlayerPersistentData(player).setTag(name, (NBTBase)persistentTag);
+    NBTTagCompound persistentTag = getPlayerPersistentData(player).getCompound(name);
+    getPlayerPersistentData(player).setTag(name, (INBTBase)persistentTag);
     return persistentTag;
   }
 
 
   public static boolean isTransparent(Block block, IBlockState state, World world, BlockPos pos) {
-    return (block.getLightOpacity(state, (IBlockAccess)world, pos) != 255);
+    return (state.getOpacity((IBlockReader)world, pos) != 255);
   }
 }

@@ -2,32 +2,13 @@
   {
     "modid": "portalgun",
     "name": "PortalGun",
-    "version": "1.12.2-7.1.0",
+    "version": "1.13.2-7.1.0",
     "url": "http://ichun.me/mods/portalgun/",
     "credits": "Valve, for Portal, Portal 2 and the sounds and concept used in the mod.",
     "authorList": [
       "iChun"
     ],
     "description": "Adds the Portal Gun and various other aspects from Portal/Portal 2 to Minecraft",
-    "logoFile": "",
-    "updateUrl": "",
-    "parent": "",
-    "screenshots": [],
-    "dependencies": [
-      "Forge",
-      "iChunUtil"
-    ]
-  },
-  {
-    "modid": "ichunutil",
-    "name": "iChunUtil PortalGun Compatibility",
-    "version": "1.12.2-7.2.2",
-    "url": "http://ichun.me/mods/ichunutil/",
-    "credits": "Trimmed embedded compatibility subset for standalone PortalGun workspace.",
-    "authorList": [
-      "iChun"
-    ],
-    "description": "Embedded subset of iChunUtil required by PortalGun.",
     "logoFile": "",
     "updateUrl": "",
     "parent": "",

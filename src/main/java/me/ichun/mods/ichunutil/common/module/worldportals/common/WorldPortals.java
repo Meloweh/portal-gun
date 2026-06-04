@@ -50,10 +50,7 @@ public class WorldPortals
     eventHandlerClient = new EventHandlerWorldPortalClient();
     MinecraftForge.EVENT_BUS.register(eventHandlerClient);
 
-    if (!RendererHelper.canUseStencils())
-    {
-      iChunUtil.LOGGER.error("[WorldPortals] Stencils aren't enabled. We won't be able to render a world portal!");
-    }
+    RendererHelper.init();
   }
 
 

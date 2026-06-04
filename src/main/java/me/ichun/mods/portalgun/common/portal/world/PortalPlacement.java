@@ -5,6 +5,7 @@ import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.WorldPortal;
 import me.ichun.mods.portalgun.client.sound.PortalAmbienceSound;
 import me.ichun.mods.portalgun.common.PortalGun;
+import me.ichun.mods.portalgun.common.block.BlockPortal;
 import me.ichun.mods.portalgun.common.core.SoundIndex;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
@@ -14,7 +15,7 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -22,10 +23,11 @@ import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
+import org.lwjgl.opengl.GL11;
 
 
 public class PortalPlacement
@@ -159,7 +161,7 @@ public class PortalPlacement
 
       } else {
 
-        setPortalPair(PortalGun.eventHandlerServer.getWorldSaveData(this.world.provider.getDimension()).findPair(this.portal));
+        setPortalPair(PortalGun.eventHandlerServer.getWorldSaveData(this.world.dimension.getType().getId()).findPair(this.portal));
       } 
     } 
     if (this.world.isRemote && !hasPair())
@@ -177,7 +179,8 @@ public class PortalPlacement
     }
     for (BlockPos pos : this.compensatedSpots) {
 
-      if (!this.world.isSideSolid(pos.offset(getFaceOn(), -1), getFaceOn()) || this.world.getBlockState(pos).getMaterial() instanceof net.minecraft.block.material.MaterialLiquid || this.world.getBlockState(pos).getCollisionBoundingBox((IBlockAccess)this.world, pos) != null)
+      BlockPos backingPos = pos.offset(getFaceOn(), -1);
+      if (this.world.getBlockState(backingPos).getCollisionShape(this.world, backingPos).isEmpty() || this.world.getBlockState(pos).getMaterial().isLiquid() || !this.world.getBlockState(pos).getCollisionShape(this.world, pos).isEmpty())
       {
         remove(BlockPos.ORIGIN);
       }
@@ -207,7 +210,7 @@ public class PortalPlacement
     if (!this.playedAmbience) {
 
       this.playedAmbience = true;
-      Minecraft.getMinecraft().getSoundHandler().playSound((ISound)new PortalAmbienceSound(SoundIndex.p_wpn_portal_ambient_lp, SoundCategory.BLOCKS, 0.003F, 1.0F, this));
+      Minecraft.getInstance().getSoundHandler().play((ISound)new PortalAmbienceSound(SoundIndex.p_wpn_portal_ambient_lp, SoundCategory.BLOCKS, 0.003F, 1.0F, this));
     } 
   }
 
@@ -215,9 +218,9 @@ public class PortalPlacement
   @SideOnly(Side.CLIENT)
   public void handleClient() {
     super.handleClient();
-    EntityPlayerSP entityPlayerSP = (Minecraft.getMinecraft()).player;
-    float offset = Math.min(0.325F, (float)Math.abs(((getFlatPlane()).minX - ((EntityPlayer)entityPlayerSP).posX) * getFaceOn().getFrontOffsetX() + ((getFlatPlane()).minY - ((EntityPlayer)entityPlayerSP).posY) * getFaceOn().getFrontOffsetY() + ((getFlatPlane()).minZ - ((EntityPlayer)entityPlayerSP).posZ) * getFaceOn().getFrontOffsetZ()));
-    boolean playerIn = this.portalInsides.offset((getFaceOn().getFrontOffsetX() * offset), (getFaceOn().getFrontOffsetY() * offset), (getFaceOn().getFrontOffsetZ() * offset)).intersects(entityPlayerSP.getEntityBoundingBox());
+    EntityPlayerSP entityPlayerSP = (Minecraft.getInstance()).player;
+    float offset = Math.min(0.325F, (float)Math.abs(((getFlatPlane()).minX - ((EntityPlayer)entityPlayerSP).posX) * getFaceOn().getXOffset() + ((getFlatPlane()).minY - ((EntityPlayer)entityPlayerSP).posY) * getFaceOn().getYOffset() + ((getFlatPlane()).minZ - ((EntityPlayer)entityPlayerSP).posZ) * getFaceOn().getZOffset()));
+    boolean playerIn = this.portalInsides.offset((getFaceOn().getXOffset() * offset), (getFaceOn().getYOffset() * offset), (getFaceOn().getZOffset() * offset)).intersects(entityPlayerSP.getBoundingBox());
     if (playerIn != this.playerIsIn) {
 
       this.playerIsIn = playerIn;
@@ -236,7 +239,7 @@ public class PortalPlacement
 
   @SideOnly(Side.CLIENT)
   public void handleClientEntityTeleport(Entity ent, float[] rotations) {
-    if (ent == (Minecraft.getMinecraft()).player) {
+    if (ent == (Minecraft.getInstance()).player) {
 
       PortalPlacement pp = this.portal.getPair().getPortalPlacement(this.world);
       if (pp != null)
@@ -270,9 +273,9 @@ public class PortalPlacement
 
       if (this.world.getBlockState(pos).getBlock() != PortalGun.blockPortal)
       {
-        if (this.world.mayPlace(PortalGun.blockPortal, pos, true, getFaceOn(), null)) {
+        if (this.world.getBlockState(pos).getMaterial().isReplaceable()) {
 
-          this.world.setBlockState(pos, PortalGun.blockPortal.getStateFromMeta(pos.equals(this.portalSpots[0]) ? 1 : 0), 2);
+          this.world.setBlockState(pos, ((BlockPortal)PortalGun.blockPortal).getStateFromMeta(pos.equals(this.portalSpots[0]) ? 1 : 0), 2);
         } else {
           if (pos.equals(this.portalSpots[0]))
           {
@@ -297,7 +300,7 @@ public class PortalPlacement
     } 
     for (BlockPos pos : this.portalSpots)
     {
-      this.world.notifyNeighborsRespectDebug(pos, PortalGun.blockPortal, false);
+      this.world.notifyNeighbors(pos, PortalGun.blockPortal);
     }
 
     PortalGun.eventHandlerServer.updatePortalInfo(this.world, this.portal, false);
@@ -307,7 +310,8 @@ public class PortalPlacement
 
 
   public void addCompensationIfRequired(BlockPos pos) {
-    if (!(this.world.getTileEntity(pos) instanceof TilePortalBase) && !this.compensatedSpots.contains(pos) && this.world.isSideSolid(pos.offset(getFaceOn(), -1), getFaceOn()) && !(this.world.getBlockState(pos).getMaterial() instanceof net.minecraft.block.material.MaterialLiquid) && this.world.getBlockState(pos).getCollisionBoundingBox((IBlockAccess)this.world, pos) == null)
+    BlockPos backingPos = pos.offset(getFaceOn(), -1);
+    if (!(this.world.getTileEntity(pos) instanceof TilePortalBase) && !this.compensatedSpots.contains(pos) && !this.world.getBlockState(backingPos).getCollisionShape(this.world, backingPos).isEmpty() && !this.world.getBlockState(pos).getMaterial().isLiquid() && this.world.getBlockState(pos).getCollisionShape(this.world, pos).isEmpty())
     {
       this.compensatedSpots.add(pos);
     }
@@ -352,7 +356,8 @@ public class PortalPlacement
       {
         for (BlockPos pos : this.portalSpots) {
 
-          if (!this.world.isSideSolid(pos.offset(getFaceOn(), -1), getFaceOn())) {
+          BlockPos backingPos = pos.offset(getFaceOn(), -1);
+          if (this.world.getBlockState(backingPos).getCollisionShape(this.world, backingPos).isEmpty()) {
 
             valid = false;
             break;
@@ -381,28 +386,28 @@ public class PortalPlacement
   public NBTTagCompound writeToNBT(NBTTagCompound tag) {
     write(tag);
 
-    tag.setTag("portal", (NBTBase)this.portal.writeToNBT(new NBTTagCompound()));
+    tag.setTag("portal", (INBTBase)this.portal.writeToNBT(new NBTTagCompound()));
     if (hasPair()) {
 
       tag.setBoolean("hasPair", true);
-      tag.setTag("infoPair", (NBTBase)this.portal.getPair().writeToNBT(new NBTTagCompound()));
+      tag.setTag("infoPair", (INBTBase)this.portal.getPair().writeToNBT(new NBTTagCompound()));
     } 
 
-    tag.setInteger("portalSpotsSize", this.portalSpots.length); int i;
+    tag.setInt("portalSpotsSize", this.portalSpots.length); int i;
     for (i = 0; i < this.portalSpots.length; i++) {
 
-      tag.setInteger("portalSpot_" + i + "_X", this.portalSpots[i].getX());
-      tag.setInteger("portalSpot_" + i + "_Y", this.portalSpots[i].getY());
-      tag.setInteger("portalSpot_" + i + "_Z", this.portalSpots[i].getZ());
+      tag.setInt("portalSpot_" + i + "_X", this.portalSpots[i].getX());
+      tag.setInt("portalSpot_" + i + "_Y", this.portalSpots[i].getY());
+      tag.setInt("portalSpot_" + i + "_Z", this.portalSpots[i].getZ());
     } 
 
-    tag.setInteger("compensatedSpotsSize", this.compensatedSpots.size());
+    tag.setInt("compensatedSpotsSize", this.compensatedSpots.size());
     i = 0;
     for (BlockPos com : this.compensatedSpots) {
 
-      tag.setInteger("compensatedSpot_" + i + "_X", com.getX());
-      tag.setInteger("compensatedSpot_" + i + "_Y", com.getY());
-      tag.setInteger("compensatedSpot_" + i + "_Z", com.getZ());
+      tag.setInt("compensatedSpot_" + i + "_X", com.getX());
+      tag.setInt("compensatedSpot_" + i + "_Y", com.getY());
+      tag.setInt("compensatedSpot_" + i + "_Z", com.getZ());
       i++;
     } 
 
@@ -426,27 +431,27 @@ public class PortalPlacement
       setPair(null);
     } 
 
-    this.portal = (new PortalInfo()).readFromNBT(tag.getCompoundTag("portal"));
+    this.portal = (new PortalInfo()).readFromNBT(tag.getCompound("portal"));
     if (tag.getBoolean("hasPair")) {
 
-      this.portal.setPair((new PortalInfo()).readFromNBT(tag.getCompoundTag("infoPair")));
+      this.portal.setPair((new PortalInfo()).readFromNBT(tag.getCompound("infoPair")));
     }
     else {
 
       this.portal.setPair(null);
     } 
 
-    this.portalSpots = new BlockPos[tag.getInteger("portalSpotsSize")];
+    this.portalSpots = new BlockPos[tag.getInt("portalSpotsSize")];
     for (int i = 0; i < this.portalSpots.length; i++)
     {
-      this.portalSpots[i] = new BlockPos(tag.getInteger("portalSpot_" + i + "_X"), tag.getInteger("portalSpot_" + i + "_Y"), tag.getInteger("portalSpot_" + i + "_Z"));
+      this.portalSpots[i] = new BlockPos(tag.getInt("portalSpot_" + i + "_X"), tag.getInt("portalSpot_" + i + "_Y"), tag.getInt("portalSpot_" + i + "_Z"));
     }
 
     this.compensatedSpots = new HashSet<>();
-    int compensatedLength = tag.getInteger("compensatedSpotsSize");
+    int compensatedLength = tag.getInt("compensatedSpotsSize");
     for (int j = 0; j < compensatedLength; j++)
     {
-      this.compensatedSpots.add(new BlockPos(tag.getInteger("compensatedSpot_" + j + "_X"), tag.getInteger("compensatedSpot_" + j + "_Y"), tag.getInteger("compensatedSpot_" + j + "_Z")));
+      this.compensatedSpots.add(new BlockPos(tag.getInt("compensatedSpot_" + j + "_X"), tag.getInt("compensatedSpot_" + j + "_Y"), tag.getInt("compensatedSpot_" + j + "_Z")));
     }
 
     this.setup = tag.getBoolean("setup");
@@ -476,23 +481,23 @@ public class PortalPlacement
     double pushback = -0.491D;
 
     int horiOrient = ((getFaceOn().getAxis() == EnumFacing.Axis.Y) ? getUpDir() : getFaceOn()).getOpposite().getHorizontalIndex();
-    GlStateManager.rotate(((getFaceOn().getIndex() > 0) ? 180.0F : 0.0F) + -horiOrient * 90.0F, 0.0F, 1.0F, 0.0F);
+    GlStateManager.rotatef(((getFaceOn().getIndex() > 0) ? 180.0F : 0.0F) + -horiOrient * 90.0F, 0.0F, 1.0F, 0.0F);
     if (getFaceOn().getAxis() == EnumFacing.Axis.Y)
     {
-      GlStateManager.rotate((getFaceOn() == EnumFacing.UP) ? -90.0F : 90.0F, 1.0F, 0.0F, 0.0F);
+      GlStateManager.rotatef((getFaceOn() == EnumFacing.UP) ? -90.0F : 90.0F, 1.0F, 0.0F, 0.0F);
     }
-    GlStateManager.translate(0.0D, 0.0D, pushback);
-    GlStateManager.scale(scaleX, scaleY, scaleZ);
+    GlStateManager.translated(0.0D, 0.0D, pushback);
+    GlStateManager.scaled(scaleX, scaleY, scaleZ);
 
-    GlStateManager.glBegin(6);
-    GlStateManager.glVertex3f(0.0F, 0.0F, 0.0F);
+    GL11.glBegin(6);
+    GL11.glVertex3f(0.0F, 0.0F, 0.0F);
     double divisions = 50.0D;
     for (int i = 0; i <= divisions; i++) {
 
       double angle = 6.283185307179586D * i / divisions;
-      GlStateManager.glVertex3f((float)Math.cos(angle), (float)Math.sin(angle), 0.0F);
+      GL11.glVertex3f((float)Math.cos(angle), (float)Math.sin(angle), 0.0F);
     } 
-    GlStateManager.glEnd();
+    GL11.glEnd();
     GlStateManager.popMatrix();
   }
 }

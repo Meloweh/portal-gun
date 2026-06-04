@@ -16,16 +16,35 @@ import org.lwjgl.opengl.GL11;
 
 public class RendererHelper {
   private static boolean canUseStencils;
+  private static boolean initialized;
+  private static boolean initScheduled;
   private static Random lightningRand = new Random();
 
   public static void init() {
-    canUseStencils = Minecraft.getMinecraft().getFramebuffer().isStencilEnabled();
-    if (iChunUtil.config.enableStencils == 1 && !canUseStencils) {
-      canUseStencils = Minecraft.getMinecraft().getFramebuffer().enableStencil();
+    if (initialized) {
+      return;
     }
+    Minecraft mc = Minecraft.getInstance();
+    if (!mc.isCallingFromMinecraftThread()) {
+      if (!initScheduled) {
+        initScheduled = true;
+        mc.addScheduledTask(RendererHelper::init);
+      }
+      return;
+    }
+    initScheduled = false;
+    if (mc.getFramebuffer() == null) {
+      return;
+    }
+    canUseStencils = mc.getFramebuffer().isStencilEnabled();
+    if (iChunUtil.config.enableStencils == 1 && !canUseStencils) {
+      canUseStencils = mc.getFramebuffer().enableStencil();
+    }
+    initialized = true;
   }
 
   public static boolean canUseStencils() {
+    init();
     return canUseStencils;
   }
 
@@ -34,7 +53,7 @@ public class RendererHelper {
   }
 
   public static Vec3d getCameraPosition(Entity viewer, float partialTicks, double thirdPersonDistance) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     Vec3d position = new Vec3d(viewer.prevPosX + (viewer.posX - viewer.prevPosX) * partialTicks, viewer.prevPosY + (viewer.posY - viewer.prevPosY) * partialTicks + viewer.getEyeHeight(), viewer.prevPosZ + (viewer.posZ - viewer.prevPosZ) * partialTicks);
     if (mc.gameSettings.thirdPersonView > 0) {
       float yaw = viewer.rotationYaw;
@@ -45,13 +64,13 @@ public class RendererHelper {
       double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * thirdPersonDistance;
       double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * thirdPersonDistance;
       double offY = -MathHelper.sin(pitch * 0.017453292F) * thirdPersonDistance;
-      position = position.addVector(-offX, -offY, -offZ);
+      position = position.add(-offX, -offY, -offZ);
     }
     return position;
   }
 
   public static double getThirdPersonCameraDistance(Entity viewer, float partialTicks) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     if (mc.gameSettings.thirdPersonView <= 0) {
       return 0.0D;
     }
@@ -148,11 +167,11 @@ public class RendererHelper {
   }
 
   public static void setColorFromInt(int color, float alpha) {
-    GlStateManager.color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, alpha);
+    GlStateManager.color4f((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, alpha);
   }
 
   public static void drawTextureOnScreen(ResourceLocation resource, double posX, double posY, double width, double height, double zLevel) {
-    Minecraft.getMinecraft().getTextureManager().bindTexture(resource);
+    Minecraft.getInstance().getTextureManager().bindTexture(resource);
     drawOnScreen(posX, posY, width, height, zLevel);
   }
 

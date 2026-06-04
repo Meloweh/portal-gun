@@ -32,11 +32,11 @@ public class PacketRequestBlockEntityData
 
 
   public void execute(Side side, EntityPlayer player) {
-    Entity ent = player.getEntityWorld().getEntityByID(this.id);
+      Entity ent = player.getEntityWorld().getEntityByID(this.id);
     if (ent instanceof EntityBlock) {
 
       NBTTagCompound tag = new NBTTagCompound();
-      ent.writeToNBT(tag);
+      ent.writeWithoutTypeId(tag);
       iChunUtil.channel.sendTo(new PacketBlockEntityData(this.id, tag), player);
     } 
   }

@@ -94,7 +94,7 @@ public class PortalGunGrabHandler extends GrabHandler {
 
 
   private void applyReleaseThrow() {
-    if (this.grabber == null || this.grabbed == null || this.grabber.world.isRemote || this.grabbed.isDead || !this.grabber.isEntityAlive())
+    if (this.grabber == null || this.grabbed == null || this.grabber.world.isRemote || this.grabbed.removed || !this.grabber.isAlive())
     {
       return;
     }
@@ -107,15 +107,15 @@ public class PortalGunGrabHandler extends GrabHandler {
     Vec3d currentMotion = getMotionToGrabPosition(getGrabPosition());
     if (this.grabbed instanceof EntityBlock)
     {
-      Vec3d blockReleaseMotion = this.lastGrabFocusMotion.lengthVector() > 0.075D ? currentMotion : new Vec3d(0.0D, 0.0D, 0.0D);
+      Vec3d blockReleaseMotion = this.lastGrabFocusMotion.length() > 0.075D ? currentMotion : new Vec3d(0.0D, 0.0D, 0.0D);
       EntityHelper.setVelocity(this.grabbed, blockReleaseMotion.x, blockReleaseMotion.y, blockReleaseMotion.z);
       this.grabbed.velocityChanged = true;
       this.grabbed.onGround = false;
-      this.grabbed.isAirBorne = blockReleaseMotion.lengthVector() > 0.01D;
+      this.grabbed.isAirBorne = blockReleaseMotion.length() > 0.01D;
       return;
     }
-    Vec3d releaseMotion = currentMotion.lengthVector() > this.lastGrabMotion.lengthVector() ? currentMotion : this.lastGrabMotion;
-    if (releaseMotion.lengthVector() < 0.01D)
+    Vec3d releaseMotion = currentMotion.length() > this.lastGrabMotion.length() ? currentMotion : this.lastGrabMotion;
+    if (releaseMotion.length() < 0.01D)
     {
       return;
     }
@@ -136,17 +136,17 @@ public class PortalGunGrabHandler extends GrabHandler {
 
   @SideOnly(Side.CLIENT)
   public void handleClient() {
-    if (this.grabber == (Minecraft.getMinecraft()).player) {
+    if (this.grabber == (Minecraft.getInstance()).player) {
 
       if (this.time == 0) {
 
         this.soundLoc = new PositionedSoundRecord(SoundIndex.pg_object_use_lp_start, this.grabber.getSoundCategory(), 0.2F, 1.0F, false, 0, ISound.AttenuationType.NONE, 0.0F, 0.0F, 0.0F);
-        Minecraft.getMinecraft().getSoundHandler().playSound((ISound)this.soundLoc);
+        Minecraft.getInstance().getSoundHandler().play((ISound)this.soundLoc);
         PortalGun.eventHandlerClient.firingTime = 0;
       }
       else if (this.time == 23) {
 
-        Minecraft.getMinecraft().getSoundHandler().playSound((ISound)new PortalGunGrabSound(SoundIndex.pg_object_use_lp_loop, this.grabber.getSoundCategory(), 0.2F, 1.0F, this));
+        Minecraft.getInstance().getSoundHandler().play((ISound)new PortalGunGrabSound(SoundIndex.pg_object_use_lp_loop, this.grabber.getSoundCategory(), 0.2F, 1.0F, this));
       } 
       if (PortalGun.eventHandlerClient.firingTime > 4)
       {
@@ -160,7 +160,7 @@ public class PortalGunGrabHandler extends GrabHandler {
   public void terminateClient() {
     if (this.soundLoc != null)
     {
-      Minecraft.getMinecraft().getSoundHandler().stopSound((ISound)this.soundLoc);
+      Minecraft.getInstance().getSoundHandler().stop((ISound)this.soundLoc);
     }
   }
 }

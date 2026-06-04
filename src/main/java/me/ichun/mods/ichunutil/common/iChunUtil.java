@@ -10,30 +10,31 @@ import me.ichun.mods.ichunutil.common.core.config.annotations.ConfigProp;
 import me.ichun.mods.ichunutil.common.core.config.annotations.IntBool;
 import me.ichun.mods.ichunutil.common.core.config.annotations.IntMinMax;
 import me.ichun.mods.ichunutil.common.core.network.PacketChannel;
+import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.WorldPortals;
+import net.minecraft.entity.EntityType;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.SidedProxy;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.event.server.FMLServerStoppingEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = "ichunutil", name = "iChunUtil PortalGun Compatibility", version = "7.2.2", dependencies = "required-after:forge@[14.23.5.2781,99999.24.0.0)", acceptableRemoteVersions = "[7.2.0,7.3.0)", acceptedMinecraftVersions = "[1.12,1.13)")
 public class iChunUtil {
   public static final String MOD_ID = "ichunutil";
   public static final Logger LOGGER = Logger.createLogger("iChunUtil");
 
-  @Mod.Instance("ichunutil")
   public static iChunUtil instance;
-
-  @SidedProxy(clientSide = "me.ichun.mods.ichunutil.client.core.ProxyClient", serverSide = "me.ichun.mods.ichunutil.common.core.ProxyCommon")
   public static ProxyCommon proxy;
-
   public static Config config;
   public static PacketChannel channel;
   public static EventHandlerClient eventHandlerClient;
+  public static EntityType<EntityBlock> entityBlockType;
+
+  private static boolean bootstrapped;
 
   public static class Config extends ConfigBase {
     @ConfigProp(category = "clientOnly", side = Side.CLIENT, changeable = false)
@@ -69,25 +70,33 @@ public class iChunUtil {
     }
   }
 
-  @Mod.EventHandler
-  public void onPreInit(FMLPreInitializationEvent event) {
-    ConfigHandler.configKeybind = new Configuration(new File(event.getModConfigurationDirectory(), "ichunutil_keybinds.cfg"));
+  public iChunUtil() {
+    if (bootstrapped) {
+      return;
+    }
+    bootstrapped = true;
+    instance = this;
+    proxy = DistExecutor.runForDist(() -> me.ichun.mods.ichunutil.client.core.ProxyClient::new, () -> ProxyCommon::new);
+    ConfigHandler.configKeybind = new Configuration(FMLPaths.CONFIGDIR.get().resolve("ichunutil_keybinds.cfg").toFile());
     ConfigHandler.configKeybind.load();
-    config = ConfigHandler.registerConfig(new Config(event.getSuggestedConfigurationFile()));
+    config = ConfigHandler.registerConfig(new Config(FMLPaths.CONFIGDIR.get().resolve("ichunutil.cfg").toFile()));
     proxy.preInit();
+    FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onCommonSetup);
+    MinecraftForge.EVENT_BUS.register(this);
   }
 
-  @Mod.EventHandler
-  public void onInit(FMLInitializationEvent event) {
+  public static void bootstrap() {
+    if (!bootstrapped) {
+      new iChunUtil();
+    }
+  }
+
+  private void onCommonSetup(FMLCommonSetupEvent event) {
     proxy.init();
-  }
-
-  @Mod.EventHandler
-  public void onPostInit(FMLPostInitializationEvent event) {
     proxy.postInit();
   }
 
-  @Mod.EventHandler
+  @SubscribeEvent
   public void onServerStopping(FMLServerStoppingEvent event) {
     WorldPortals.onServerStopping();
   }

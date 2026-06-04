@@ -47,7 +47,7 @@ public class ChunkLoadHandler
 
 
   public static void checkAndCreateTicket(EntityEvent.EnteringChunk event) {
-    if (!(event.getEntity().getEntityWorld()).isRemote && event.getEntity() instanceof EntityPortalProjectile && !(event.getEntity()).isDead) {
+    if (!(event.getEntity().getEntityWorld()).isRemote && event.getEntity() instanceof EntityPortalProjectile && !(event.getEntity()).removed) {
 
       EntityPortalProjectile epp = (EntityPortalProjectile)event.getEntity();
       ForgeChunkManager.Ticket ticket = entToTicketMap.get(epp);

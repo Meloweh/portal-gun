@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.fml.common.network.ByteBufUtils;
+import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -37,7 +37,7 @@ public class PacketGrabEvent
 
 
   public void writeTo(ByteBuf buffer) {
-    ByteBufUtils.writeUTF8String(buffer, this.ident);
+    (new PacketBuffer(buffer)).writeString(this.ident);
     buffer.writeInt(this.grabberId);
     buffer.writeInt(this.grabbedId);
     buffer.writeFloat(this.dist);
@@ -46,7 +46,7 @@ public class PacketGrabEvent
 
 
   public void readFrom(ByteBuf buffer) {
-    this.ident = ByteBufUtils.readUTF8String(buffer);
+    this.ident = (new PacketBuffer(buffer)).readString(32767);
     this.grabberId = buffer.readInt();
     this.grabbedId = buffer.readInt();
     this.dist = buffer.readFloat();
@@ -101,8 +101,8 @@ public class PacketGrabEvent
         PortalGunGrabHandler handler = new PortalGunGrabHandler(this.ident, this.grabberId, this.grabbedId, this.dist);
         grabbedEntities.add(handler);
         handler.getIDs();
-        ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)(Minecraft.getMinecraft()).player);
-        if (this.grabberId == (Minecraft.getMinecraft()).player.getEntityId() && is.getItem() == PortalGun.itemPortalGun)
+        ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)(Minecraft.getInstance()).player);
+        if (this.grabberId == (Minecraft.getInstance()).player.getEntityId() && is.getItem() == PortalGun.itemPortalGun)
         {
           iChunUtil.proxy.nudgeHand(15.0F);
         }
@@ -116,8 +116,8 @@ public class PacketGrabEvent
 
           grabbedEntities.remove(handler);
           handler.terminate();
-          ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)(Minecraft.getMinecraft()).player);
-          if (this.grabberId == (Minecraft.getMinecraft()).player.getEntityId() && is.getItem() == PortalGun.itemPortalGun)
+          ItemStack is = ItemHandler.getUsableDualHandedItem((EntityLivingBase)(Minecraft.getInstance()).player);
+          if (this.grabberId == (Minecraft.getInstance()).player.getEntityId() && is.getItem() == PortalGun.itemPortalGun)
           {
             iChunUtil.proxy.nudgeHand(15.0F);
           }

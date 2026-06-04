@@ -12,11 +12,10 @@ import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.IProperty;
-import net.minecraft.block.properties.PropertyBool;
-import net.minecraft.block.state.BlockStateContainer;
+import net.minecraft.state.BooleanProperty;
+import net.minecraft.state.StateContainer;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.ItemGroup;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
@@ -28,24 +27,35 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.Explosion;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
+import net.minecraft.world.IWorldReader;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 public class BlockPortal extends BlockContainer {
-  public static final PropertyBool MASTER = PropertyBool.create("master");
+  public static final BooleanProperty MASTER = BooleanProperty.create("master");
   public static final AxisAlignedBB AABB = new AxisAlignedBB(0.5D, 0.5D, 0.5D, 0.5D, 0.5D, 0.5D);
 
 
   public BlockPortal() {
-    super(Material.CIRCUITS);
-    setDefaultState(this.blockState.getBaseState().withProperty((IProperty)MASTER, Boolean.valueOf(false)));
+    super(Block.Properties.create(Material.CIRCUITS).doesNotBlockMovement().hardnessAndResistance(0.0F, 10000.0F).lightValue(11));
+    setDefaultState(this.stateContainer.getBaseState().with(MASTER, Boolean.valueOf(false)));
   }
 
 
-  public TileEntity createNewTileEntity(World world, int meta) {
-    if (meta == 1)
+  public TileEntity createNewTileEntity(IBlockReader world) {
+    return (TileEntity)new TilePortalBase();
+  }
+
+
+  public boolean hasTileEntity(IBlockState state) {
+    return true;
+  }
+
+
+  public TileEntity createTileEntity(IBlockState state, IBlockReader world) {
+    if (((Boolean)state.get(MASTER)).booleanValue())
     {
       return (TileEntity)new TilePortalMaster();
     }
@@ -53,18 +63,18 @@ public class BlockPortal extends BlockContainer {
   }
 
 
-  public BlockStateContainer createBlockState() {
-    return new BlockStateContainer((Block)this, new IProperty[] { (IProperty)MASTER });
+  protected void fillStateContainer(StateContainer.Builder<Block, IBlockState> builder) {
+    builder.add(MASTER);
   }
 
 
   public IBlockState getStateFromMeta(int meta) {
-    return getDefaultState().withProperty((IProperty)MASTER, Boolean.valueOf((meta == 1)));
+    return getDefaultState().with(MASTER, Boolean.valueOf((meta == 1)));
   }
 
 
   public int getMetaFromState(IBlockState state) {
-    return ((Boolean)state.getValue((IProperty)MASTER)).booleanValue() ? 1 : 0;
+    return ((Boolean)state.get(MASTER)).booleanValue() ? 1 : 0;
   }
 
 
@@ -73,7 +83,7 @@ public class BlockPortal extends BlockContainer {
   }
 
 
-  public boolean isNormalCube(IBlockState state, IBlockAccess world, BlockPos pos) {
+  public boolean isNormalCube(IBlockState state, IBlockReader world, BlockPos pos) {
     return false;
   }
 
@@ -124,8 +134,8 @@ public class BlockPortal extends BlockContainer {
   }
 
 
-  public void breakBlock(World world, BlockPos pos, IBlockState state) {
-    if (!world.isRemote) {
+  public void onReplaced(IBlockState state, World world, BlockPos pos, IBlockState newState, boolean isMoving) {
+    if (state.getBlock() != newState.getBlock() && !world.isRemote) {
 
       TileEntity te = world.getTileEntity(pos);
       if (te instanceof TilePortalBase)
@@ -133,7 +143,7 @@ public class BlockPortal extends BlockContainer {
         ((TilePortalBase)te).onBlockRemoval();
       }
     } 
-    super.breakBlock(world, pos, state);
+    super.onReplaced(state, world, pos, newState, isMoving);
   }
 
 
@@ -155,7 +165,7 @@ public class BlockPortal extends BlockContainer {
 
 
   @SideOnly(Side.CLIENT)
-  public void getSubBlocks(CreativeTabs tab, NonNullList<ItemStack> list) {}
+  public void getSubBlocks(ItemGroup tab, NonNullList<ItemStack> list) {}
 
 
   public boolean canDropFromExplosion(Explosion explosionIn) {
@@ -163,7 +173,7 @@ public class BlockPortal extends BlockContainer {
   }
 
 
-  public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
+  public int getLightValue(IBlockState state, IWorldReader world, BlockPos pos) {
     return super.getLightValue(state, world, pos);
   }
 

@@ -68,7 +68,7 @@ public class GrabHandler
       this.grabbed.lastTickPosZ = this.grabbed.prevPosZ = this.grabbed.posZ = this.grabber.posZ;
       this.grabbed.setLocationAndAngles(this.grabbed.posX, this.grabbed.posY, this.grabbed.posZ, this.grabbed.rotationYaw, this.grabbed.rotationPitch);
 
-      EntityHelper.setVelocity(this.grabbed, grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
+      EntityHelper.setVelocity(this.grabbed, grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getBoundingBox()).minY + (this.grabbed.getBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
       this.grabbed.move(MoverType.SELF, this.grabbed.motionX, this.grabbed.motionY, this.grabbed.motionZ);
       this.grabbed.setLocationAndAngles(this.grabbed.posX, this.grabbed.posY, this.grabbed.posZ, this.grabbed.rotationYaw, this.grabbed.rotationPitch);
     } 
@@ -122,7 +122,7 @@ public class GrabHandler
 
 
   protected Vec3d getMotionToGrabPosition(Vec3d grabPos) {
-    return new Vec3d(grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
+    return new Vec3d(grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getBoundingBox()).minY + (this.grabbed.getBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
   }
 
 
@@ -142,7 +142,7 @@ public class GrabHandler
 
 
   public boolean shouldTerminate() {
-    return (this.forceTerminate || (this.grabber != null && this.grabbed != null && (this.grabbed.isDead || !this.grabber.isEntityAlive() || this.grabbed == this.grabber.getRidingEntity() || this.grabbed.dimension != this.grabber.dimension || this.grabbed.getDistance((Entity)this.grabber) > this.grabDistance + grabToleranceTillTeleport() * 1.25D)));
+    return (this.forceTerminate || (this.grabber != null && this.grabbed != null && (this.grabbed.removed || !this.grabber.isAlive() || this.grabbed == this.grabber.getRidingEntity() || this.grabbed.dimension != this.grabber.dimension || this.grabbed.getDistance((Entity)this.grabber) > this.grabDistance + grabToleranceTillTeleport() * 1.25D)));
   }
 
 
@@ -158,12 +158,12 @@ public class GrabHandler
 
   @SideOnly(Side.CLIENT)
   public void getIDs() {
-    WorldClient client = (Minecraft.getMinecraft()).world;
+    WorldClient client = (Minecraft.getInstance()).world;
     if (this.grabber == null)
     {
       if (this.grabberId == -1) {
 
-        this.grabber = (EntityLivingBase)(Minecraft.getMinecraft()).player;
+        this.grabber = (EntityLivingBase)(Minecraft.getInstance()).player;
       }
       else {
 

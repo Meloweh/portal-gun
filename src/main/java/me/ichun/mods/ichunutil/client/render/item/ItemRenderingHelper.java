@@ -1,10 +1,12 @@
 package me.ichun.mods.ichunutil.client.render.item;
 
+import java.lang.reflect.Field;
 import java.util.HashSet;
 import javax.annotation.Nullable;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
@@ -24,6 +26,8 @@ public class ItemRenderingHelper
   private static boolean currentItemIsSwingProof;
 
   private static boolean hasShownItemName;
+  private static Field remainingHighlightTicksField;
+  private static boolean remainingHighlightTicksLookupFailed;
   public static int dualHandedAnimationRight;
   public static int dualHandedAnimationLeft;
   public static int prevDualHandedAnimationRight;
@@ -64,7 +68,7 @@ public class ItemRenderingHelper
 
 
   public static void handlePreRender(Minecraft mc) {
-    if (mc.player != null) {
+    if (mc.player != null && mc.playerController != null && mc.entityRenderer != null && mc.entityRenderer.itemRenderer != null && mc.ingameGUI != null) {
 
       ItemStack currentInv = mc.player.getHeldItemMainhand();
       if (!currentInv.isEmpty())
@@ -79,17 +83,17 @@ public class ItemRenderingHelper
               handleSwingProofItemEquip(mc.player, currentInv);
             }
 
-            if (currentInv.getItem().shouldCauseReequipAnimation(currentInv, (mc.getItemRenderer()).itemStackMainHand, false))
+            if (currentInv.getItem().shouldCauseReequipAnimation(currentInv, mc.entityRenderer.itemRenderer.itemStackMainHand, false))
             {
-              (mc.getItemRenderer()).itemStackMainHand = currentInv;
+              mc.entityRenderer.itemRenderer.itemStackMainHand = currentInv;
             }
-            if (mc.ingameGUI.remainingHighlightTicks == 0)
+            if (getRemainingHighlightTicks(mc.ingameGUI) == 0)
             {
               hasShownItemName = true;
             }
             if (hasShownItemName)
             {
-              mc.ingameGUI.remainingHighlightTicks = 0;
+              setRemainingHighlightTicks(mc.ingameGUI, 0);
             }
           } 
           if (mc.player.ticksSinceLastSwing < 2)
@@ -119,12 +123,57 @@ public class ItemRenderingHelper
   public static void onRenderSpecificHand(RenderSpecificHandEvent event) {
     if (event.getHand() == EnumHand.MAIN_HAND && event.getItemStack().isEmpty()) {
 
-      ItemStack is = (Minecraft.getMinecraft()).player.getHeldItem(EnumHand.OFF_HAND);
+      ItemStack is = (Minecraft.getInstance()).player.getHeldItem(EnumHand.OFF_HAND);
       if (!is.isEmpty() && ItemHandler.isItemDualHanded(is))
       {
         event.setCanceled(true);
       }
     } 
+  }
+
+  private static int getRemainingHighlightTicks(GuiIngame gui) {
+    Field field = getRemainingHighlightTicksField();
+    if (field == null) {
+      return 0;
+    }
+    try {
+      return field.getInt(gui);
+    }
+    catch (IllegalAccessException e) {
+      remainingHighlightTicksLookupFailed = true;
+      return 0;
+    }
+  }
+
+  private static void setRemainingHighlightTicks(GuiIngame gui, int value) {
+    Field field = getRemainingHighlightTicksField();
+    if (field == null) {
+      return;
+    }
+    try {
+      field.setInt(gui, value);
+    }
+    catch (IllegalAccessException e) {
+      remainingHighlightTicksLookupFailed = true;
+    }
+  }
+
+  private static Field getRemainingHighlightTicksField() {
+    if (remainingHighlightTicksField != null || remainingHighlightTicksLookupFailed) {
+      return remainingHighlightTicksField;
+    }
+    for (String name : new String[] { "remainingHighlightTicks", "field_92017_k" }) {
+      try {
+        Field field = GuiIngame.class.getDeclaredField(name);
+        field.setAccessible(true);
+        remainingHighlightTicksField = field;
+        return field;
+      }
+      catch (ReflectiveOperationException ignored) {
+      }
+    }
+    remainingHighlightTicksLookupFailed = true;
+    return null;
   }
 
 

@@ -36,18 +36,18 @@ public class ProxyClient extends ProxyCommon {
   }
 
   public String getPlayerId() {
-    return Minecraft.getMinecraft().getSession().getPlayerID().replaceAll("-", "");
+    return Minecraft.getInstance().getSession().getPlayerID().replaceAll("-", "");
   }
 
   public String getPlayerName() {
-    return Minecraft.getMinecraft().getSession().getUsername();
+    return Minecraft.getInstance().getSession().getUsername();
   }
 
   public void setGameProfileLookupService() {
-    YggdrasilAuthenticationService auth = new YggdrasilAuthenticationService(Minecraft.getMinecraft().getProxy(), UUID.randomUUID().toString());
+    YggdrasilAuthenticationService auth = new YggdrasilAuthenticationService(Minecraft.getInstance().getProxy(), UUID.randomUUID().toString());
     EntityHelper.sessionService = auth.createMinecraftSessionService();
     GameProfileRepository repository = auth.createProfileRepository();
-    EntityHelper.profileCache = new PlayerProfileCache(repository, new File(Minecraft.getMinecraft().mcDataDir, MinecraftServer.USER_CACHE_FILE.getName()));
+    EntityHelper.profileCache = new PlayerProfileCache(repository, new File(Minecraft.getInstance().gameDir, MinecraftServer.USER_CACHE_FILE.getName()));
   }
 
   public void adjustRotation(Entity ent, float yawChange, float pitchChange) {
@@ -73,11 +73,11 @@ public class ProxyClient extends ProxyCommon {
   }
 
   public void nudgeHand(float mag) {
-    Minecraft.getMinecraft().player.prevRenderArmPitch += mag;
+    Minecraft.getInstance().player.prevRenderArmPitch += mag;
   }
 
   public EntityPlayer getMcPlayer() {
-    return Minecraft.getMinecraft().player;
+    return Minecraft.getInstance().player;
   }
 
   @SideOnly(Side.CLIENT)
@@ -110,6 +110,6 @@ public class ProxyClient extends ProxyCommon {
 
   @SideOnly(Side.CLIENT)
   public void registerMinecraftKeyBind(KeyBinding bind) {
-    iChunUtil.eventHandlerClient.mcKeyBindList.put(bind, new KeyBind(bind.getKeyCode(), false, false, false, true).setIsMinecraftBind());
+    iChunUtil.eventHandlerClient.mcKeyBindList.put(bind, KeyBind.fromMinecraftKeyBinding(bind));
   }
 }

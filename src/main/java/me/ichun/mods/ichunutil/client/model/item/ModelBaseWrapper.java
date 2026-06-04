@@ -1,8 +1,8 @@
 package me.ichun.mods.ichunutil.client.model.item;
 
-import com.google.common.collect.ImmutableList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.vecmath.Matrix4f;
@@ -14,12 +14,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.IBakedModel;
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
-import net.minecraft.client.renderer.block.model.ItemOverrideList;
+import net.minecraft.client.renderer.model.BakedQuad;
+import net.minecraft.client.renderer.model.IBakedModel;
+import net.minecraft.client.renderer.model.ItemCameraTransforms;
+import net.minecraft.client.renderer.model.ItemOverrideList;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.texture.MissingTextureSprite;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.entity.EntityLivingBase;
@@ -44,6 +45,7 @@ public class ModelBaseWrapper
   private VertexFormat defaultVertexFormat = DefaultVertexFormats.ITEM;
 
   private boolean isItemDualHanded = false;
+  private boolean builtInRenderer = false;
 
   private boolean disableRender = false;
 
@@ -70,6 +72,12 @@ public class ModelBaseWrapper
   }
 
 
+  public ModelBaseWrapper setBuiltInRenderer() {
+    this.builtInRenderer = true;
+    return this;
+  }
+
+
   public void setDisableRender(boolean disable) {
     this.disableRender = disable;
   }
@@ -81,22 +89,22 @@ public class ModelBaseWrapper
 
 
   public void bindTexture(@Nonnull ResourceLocation rs) {
-    Minecraft.getMinecraft().getTextureManager().bindTexture(rs);
+    Minecraft.getInstance().getTextureManager().bindTexture(rs);
   }
 
 
   protected void rebindTexture() {
-    Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+    Minecraft.getInstance().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
   }
 
 
-  public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
+  public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, Random rand) {
     if (side != null || (!(Tessellator.getInstance().getBuffer()).isDrawing && !ForgeModContainer.allowEmissiveItems))
     {
       return DUMMY_LIST;
     }
 
-    handleBlockState(state, side, rand);
+    handleBlockState(state, side, rand.nextLong());
 
     if (!this.disableRender) {
 
@@ -109,8 +117,8 @@ public class ModelBaseWrapper
 
 
       GlStateManager.pushMatrix();
-      GlStateManager.translate(0.5D, 0.5D, 0.5D);
-      GlStateManager.scale(-1.0F, -1.0F, 1.0F);
+      GlStateManager.translated(0.5D, 0.5D, 0.5D);
+      GlStateManager.scaled(-1.0F, -1.0F, 1.0F);
 
       bindTexture(this.modelBase.getTexture());
       this.modelBase.renderModel(iChunUtil.eventHandlerClient.renderTick);
@@ -146,12 +154,12 @@ public class ModelBaseWrapper
 
 
   public boolean isBuiltInRenderer() {
-    return false;
+    return this.builtInRenderer;
   }
 
 
   public TextureAtlasSprite getParticleTexture() {
-    return Minecraft.getMinecraft().getTextureMapBlocks().getMissingSprite();
+    return MissingTextureSprite.getSprite();
   }
 
 
@@ -171,9 +179,9 @@ public class ModelBaseWrapper
       if (this.isItemDualHanded && isFirstPerson(this.currentPerspective) && this.lastEntity instanceof net.minecraft.entity.player.EntityPlayer && ItemRenderingHelper.dualHandedAnimationRight > 0) {
 
         float prog = (float)Math.sin(MathHelper.clamp((isLeft ? EntityHelper.interpolateValues(ItemRenderingHelper.prevDualHandedAnimationLeft, ItemRenderingHelper.dualHandedAnimationLeft, iChunUtil.eventHandlerClient.renderTick) : EntityHelper.interpolateValues(ItemRenderingHelper.prevDualHandedAnimationRight, ItemRenderingHelper.dualHandedAnimationRight, iChunUtil.eventHandlerClient.renderTick)) / ItemRenderingHelper.dualHandedAnimationTime, 0.0F, 1.0F) * Math.PI / 4.0D);
-        GlStateManager.rotate(30.0F * prog, -1.0F, 0.0F, 0.0F);
-        GlStateManager.translate(0.0F, -0.1F * prog, 0.3F * prog);
-        GlStateManager.rotate((isLeft ? -35.0F : 35.0F) * prog, 0.0F, 1.0F, 0.0F);
+        GlStateManager.rotatef(30.0F * prog, -1.0F, 0.0F, 0.0F);
+        GlStateManager.translated(0.0F, -0.1F * prog, 0.3F * prog);
+        GlStateManager.rotatef((isLeft ? -35.0F : 35.0F) * prog, 0.0F, 1.0F, 0.0F);
       } 
 
       ItemCameraTransforms.applyTransformSide(getItemCameraTransforms().getTransform(cameraTransformType), isLeft);
@@ -192,7 +200,7 @@ public class ModelBaseWrapper
     private ModelBaseWrapper modelBaseWrapper;
 
     private ItemOverrideListHandler() {
-      super((List)ImmutableList.of());
+      super();
     }
 
 
@@ -202,7 +210,7 @@ public class ModelBaseWrapper
     }
 
 
-    public IBakedModel handleItemState(IBakedModel originalModel, ItemStack stack, World world, EntityLivingBase entity) {
+    public IBakedModel getModelWithOverrides(IBakedModel originalModel, ItemStack stack, World world, EntityLivingBase entity) {
       this.modelBaseWrapper.lastStack = stack;
       this.modelBaseWrapper.lastEntity = entity;
       this.modelBaseWrapper.modelBase.handleItemState(stack, world, entity);

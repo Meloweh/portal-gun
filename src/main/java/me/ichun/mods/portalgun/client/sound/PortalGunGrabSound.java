@@ -22,7 +22,7 @@ public class PortalGunGrabSound
   }
 
 
-  public void update() {
+  public void tick() {
     this.donePlaying = this.handler.terminated;
   }
 }

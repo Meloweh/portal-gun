@@ -22,11 +22,14 @@ import me.ichun.mods.portalgun.common.portal.info.ChannelInfo;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.portal.world.PortalPlacement;
 import me.ichun.mods.portalgun.common.portal.world.PortalsInWorldSavedData;
+import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
+import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
-import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.EntityType;
+import net.minecraft.item.ItemGroup;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
@@ -36,15 +39,17 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.FurnaceRecipes;
+import net.minecraft.tileentity.TileEntityType;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.RayTraceFluidMode;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
-import net.minecraftforge.common.DimensionManager;
+import net.minecraft.world.dimension.DimensionType;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -52,7 +57,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
@@ -92,10 +97,10 @@ public class EventHandlerServer {
 
   @SubscribeEvent
   public void onItemCrafted(PlayerEvent.ItemCraftedEvent event) {
-    ItemStack is = event.crafting;
+    ItemStack is = event.getCrafting();
     if (is.isItemEqual(PortalGun.itemPortalGunISInstance))
     {
-      ItemPortalGun.setRandomNBTTags(is, event.player);
+      ItemPortalGun.setRandomNBTTags(is, event.getPlayer());
     }
   }
 
@@ -130,13 +135,18 @@ public class EventHandlerServer {
     {
       return;
     }
-    for (int dimension : DimensionManager.getIDs()) {
+    net.minecraft.server.MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+    if (server == null)
+    {
+      return;
+    }
+    for (WorldServer world : server.func_212370_w()) {
 
-      WorldServer world = DimensionManager.getWorld(dimension);
       if (world == null)
       {
         continue;
       }
+      int dimension = world.dimension.getType().getId();
       PortalsInWorldSavedData data = getWorldSaveData(dimension);
       for (PortalInfo info : new ArrayList<>(data.portalList)) {
 
@@ -161,16 +171,16 @@ public class EventHandlerServer {
     List<Entity> entities = world.getEntitiesWithinAABB(Entity.class, pullArea);
     for (Entity entity : entities) {
 
-      if (entity.isDead || entity instanceof EntityPortalProjectile)
+      if (entity.removed || entity instanceof EntityPortalProjectile)
       {
         continue;
       }
-      Vec3d entityCenter = new Vec3d(entity.posX, (entity.getEntityBoundingBox().minY + entity.getEntityBoundingBox().maxY) / 2.0D, entity.posZ);
+      Vec3d entityCenter = new Vec3d(entity.posX, (entity.getBoundingBox().minY + entity.getBoundingBox().maxY) / 2.0D, entity.posZ);
       if (!canMoonPortalSee(world, visibilityOrigin, entityCenter, null))
       {
         continue;
       }
-      if (entity.getEntityBoundingBox().intersects(placement.getFlatPlane().grow(0.4D))) {
+      if (entity.getBoundingBox().intersects(placement.getFlatPlane().grow(0.4D))) {
 
         consumeEntityThroughMoonPortal(entity);
         continue;
@@ -208,7 +218,7 @@ public class EventHandlerServer {
 
       BlockPos pos = origin.add(world.rand.nextInt(range * 2 + 1) - range, world.rand.nextInt(range * 2 + 1) - range, world.rand.nextInt(range * 2 + 1) - range);
       IBlockState state = world.getBlockState(pos);
-      if (state.getMaterial() == Material.AIR || state.getMaterial() instanceof net.minecraft.block.material.MaterialLiquid || state.getBlock() == PortalGun.blockPortal || state.getBlockHardness(world, pos) < 0.0F)
+      if (state.getMaterial() == Material.AIR || state.getMaterial().isLiquid() || state.getBlock() == PortalGun.blockPortal || state.getBlockHardness(world, pos) < 0.0F)
       {
         continue;
       }
@@ -237,7 +247,7 @@ public class EventHandlerServer {
 
 
   private boolean canMoonPortalSee(WorldServer world, Vec3d start, Vec3d end, BlockPos allowedHit) {
-    RayTraceResult result = world.rayTraceBlocks(start, end, false, true, false);
+    RayTraceResult result = world.rayTraceBlocks(start, end, RayTraceFluidMode.NEVER, true, false);
     return result == null || (allowedHit != null && result.getBlockPos().equals(allowedHit));
   }
 
@@ -249,15 +259,15 @@ public class EventHandlerServer {
     }
     else if (entity instanceof EntityLivingBase)
     {
-      entity.setDead();
+      entity.remove();
     }
     else if (entity instanceof EntityItem || entity instanceof EntityBlock)
     {
-      entity.setDead();
+      entity.remove();
     }
     else
     {
-      entity.setDead();
+      entity.remove();
     }
   }
 
@@ -279,9 +289,9 @@ public class EventHandlerServer {
 
 
   public void updatePortalInfo(World world, PortalInfo info, boolean removal) {
-    PortalsInWorldSavedData data = getWorldSaveData(world.provider.getDimension());
+    PortalsInWorldSavedData data = getWorldSaveData(world.dimension.getType().getId());
     data.updatePortalInfo(world, info, removal);
-    ChannelIndicator indicator = data.getChannelIndicator(info.uuid, info.channelName, world.provider.getDimension(), getWorldSaveData(0).getChannel(info.uuid, info.channelName));
+    ChannelIndicator indicator = data.getChannelIndicator(info.uuid, info.channelName, world.dimension.getType().getId(), getWorldSaveData(0).getChannel(info.uuid, info.channelName));
     if (info.isTypeA) {
 
       indicator.portalAAvailable = !removal;
@@ -312,7 +322,7 @@ public class EventHandlerServer {
     } 
     if (indicatorToReturn == null) {
 
-      indicatorToReturn = getWorldSaveData((player.getEntityWorld()).provider.getDimension()).getChannelIndicator(uuid, channel, dimension, getWorldSaveData(0).getChannel(uuid, channel));
+      indicatorToReturn = getWorldSaveData((player.getEntityWorld()).dimension.getType().getId()).getChannelIndicator(uuid, channel, dimension, getWorldSaveData(0).getChannel(uuid, channel));
       listeningChannels.add(indicatorToReturn);
     } 
     return indicatorToReturn;
@@ -358,7 +368,9 @@ public class EventHandlerServer {
     PortalsInWorldSavedData data = this.portalInfoByDimension.get(Integer.valueOf(i));
     if (data == null) {
 
-      WorldServer world = DimensionManager.getWorld(i);
+      net.minecraft.server.MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+      DimensionType type = DimensionType.getById(i);
+      WorldServer world = (server != null && type != null) ? server.getWorld(type) : null;
       data = (world != null) ? PortalGunHelper.getSaveDataForWorld((World)world) : new PortalsInWorldSavedData("PortalGunPortalData_somethingBroke");
     } 
     return data;
@@ -373,16 +385,16 @@ public class EventHandlerServer {
 
   @SubscribeEvent
   public void onWorldUnload(WorldEvent.Unload event) {
-    if (!(event.getWorld()).isRemote)
+    if (!(event.getWorld()).getWorld().isRemote)
     {
-      this.portalInfoByDimension.remove(Integer.valueOf((event.getWorld()).provider.getDimension()));
+      this.portalInfoByDimension.remove(Integer.valueOf((event.getWorld()).getWorld().dimension.getType().getId()));
     }
   }
 
 
   @SubscribeEvent
   public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-    this.portalChannelListeners.remove(UUIDTypeAdapter.fromUUID(event.player.getGameProfile().getId()));
+    this.portalChannelListeners.remove(UUIDTypeAdapter.fromUUID(event.getPlayer().getGameProfile().getId()));
   }
 
 
@@ -397,7 +409,7 @@ public class EventHandlerServer {
 
   @SubscribeEvent
   public void onRegisterBlock(RegistryEvent.Register<Block> event) {
-    PortalGun.blockPortal = ((Block)(new BlockPortal()).setRegistryName("portalgun", "block_portal")).setUnlocalizedName("portalgun.block.portal").setHardness(0.0F).setLightLevel(0.675F).setResistance(10000.0F);
+    PortalGun.blockPortal = (Block)(new BlockPortal()).setRegistryName("portalgun", "block_portal");
 
     event.getRegistry().register(PortalGun.blockPortal);
   }
@@ -405,9 +417,9 @@ public class EventHandlerServer {
 
   @SubscribeEvent
   public void onRegisterItem(RegistryEvent.Register<Item> event) {
-    PortalGun.itemEnderPearlDust = ((Item)(new ItemGeneric()).setRegistryName("portalgun", "item_dust_ender_pearl")).setUnlocalizedName("portalgun.item.dustEnderPearl").setCreativeTab(CreativeTabs.MATERIALS);
-    PortalGun.itemMiniatureBlackHole = ((Item)(new ItemGeneric() { @SideOnly(Side.CLIENT) public boolean hasEffect(ItemStack stack) { return true; } }).setMaxStackSize(1).setRegistryName("portalgun", "item_miniature_black_hole")).setUnlocalizedName("portalgun.item.miniatureBlackHole").setCreativeTab(CreativeTabs.MATERIALS);
-    PortalGun.itemPortalGun = ((Item)(new ItemPortalGun()).setFull3D().setRegistryName("portalgun", "item_portalgun")).setUnlocalizedName("portalgun.item.portalgun").setCreativeTab(CreativeTabs.TOOLS);
+    PortalGun.itemEnderPearlDust = (Item)(new ItemGeneric((new Item.Properties()).group(ItemGroup.MATERIALS))).setRegistryName("portalgun", "item_dust_ender_pearl");
+    PortalGun.itemMiniatureBlackHole = (Item)(new ItemGeneric((new Item.Properties()).maxStackSize(1).group(ItemGroup.MATERIALS)) { @SideOnly(Side.CLIENT) public boolean hasEffect(ItemStack stack) { return true; } }).setRegistryName("portalgun", "item_miniature_black_hole");
+    PortalGun.itemPortalGun = (Item)(new ItemPortalGun()).setRegistryName("portalgun", "item_portalgun");
 
     event.getRegistry().register(PortalGun.itemEnderPearlDust);
     event.getRegistry().register(PortalGun.itemMiniatureBlackHole);
@@ -416,13 +428,29 @@ public class EventHandlerServer {
     FurnaceRecipes.instance().addSmelting(Items.ENDER_PEARL, new ItemStack(PortalGun.itemEnderPearlDust, 1), 0.15F);
     OreDictionary.registerOre("dustEnderPearl", PortalGun.itemEnderPearlDust);
 
-    PortalGun.itemPortalGunISInstance = new ItemStack(PortalGun.itemPortalGun, 1, 0);
+    PortalGun.itemPortalGunISInstance = new ItemStack(PortalGun.itemPortalGun, 1);
   }
 
 
   @SubscribeEvent
   public void onRegisterSoundEvent(RegistryEvent.Register<SoundEvent> event) {
     SoundIndex.init(event.getRegistry());
+  }
+
+
+  @SubscribeEvent
+  public void onRegisterEntityTypes(RegistryEvent.Register<EntityType<?>> event) {
+    PortalGun.entityPortalProjectileType = (EntityType<EntityPortalProjectile>)EntityType.Builder.<EntityPortalProjectile>create(EntityPortalProjectile.class, EntityPortalProjectile::new).tracker(64, 1, true).disableSerialization().build("portalgun:entity_portal").setRegistryName("portalgun", "entity_portal");
+    event.getRegistry().register(PortalGun.entityPortalProjectileType);
+  }
+
+
+  @SubscribeEvent
+  public void onRegisterTileEntityTypes(RegistryEvent.Register<TileEntityType<?>> event) {
+    PortalGun.tilePortalMasterType = (TileEntityType<TilePortalMaster>)TileEntityType.Builder.<TilePortalMaster>create(TilePortalMaster::new).build(null).setRegistryName("portalgun", "tile_portal_master");
+    PortalGun.tilePortalBaseType = (TileEntityType<TilePortalBase>)TileEntityType.Builder.<TilePortalBase>create(TilePortalBase::new).build(null).setRegistryName("portalgun", "tile_portal_base");
+    event.getRegistry().register(PortalGun.tilePortalMasterType);
+    event.getRegistry().register(PortalGun.tilePortalBaseType);
   }
 
 

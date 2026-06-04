@@ -19,7 +19,11 @@ public class TilePortalMaster
   extends TilePortalBase
   implements ITickable
 {
-  public void update() {
+  public TilePortalMaster() {
+    super(PortalGun.tilePortalMasterType);
+  }
+
+  public void tick() {
     this.iterating = true;
     Iterator<Map.Entry<EnumFacing, PortalPlacement>> ite = this.portals.entrySet().iterator();
     while (ite.hasNext()) {
@@ -37,7 +41,7 @@ public class TilePortalMaster
 
     if (this.portals.isEmpty()) {
 
-      getWorld().setBlockToAir(getPos());
+      getWorld().removeBlock(getPos());
       return;
     } 
   }
@@ -73,7 +77,7 @@ public class TilePortalMaster
       }
     }
     this.portals.clear();
-    readFromNBT(pkt.getNbtCompound());
+    read(pkt.getNbtCompound());
     triggerFirstUpdate();
   }
 
@@ -84,8 +88,8 @@ public class TilePortalMaster
   }
 
 
-  public void invalidate() {
-    super.invalidate();
+  public void remove() {
+    super.remove();
     if (this.world.isRemote)
     {
       for (Map.Entry<EnumFacing, PortalPlacement> enumFacingPortalPlacementEntry : this.portals.entrySet()) {
@@ -144,6 +148,6 @@ public class TilePortalMaster
 
   @SideOnly(Side.CLIENT)
   public boolean shouldRenderInPass(int pass) {
-    return (((Minecraft.getMinecraft()).gameSettings.fancyGraphics && PortalGun.config.fancyPortals == 1 && pass == 1) || pass == 0);
+    return (((Minecraft.getInstance()).gameSettings.fancyGraphics && PortalGun.config.fancyPortals == 1 && pass == 1) || pass == 0);
   }
 }

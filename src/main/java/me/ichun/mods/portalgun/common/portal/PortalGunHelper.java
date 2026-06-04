@@ -13,6 +13,7 @@ import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.grab.GrabHandler;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
 import me.ichun.mods.portalgun.common.PortalGun;
+import me.ichun.mods.portalgun.common.block.BlockPortal;
 import me.ichun.mods.portalgun.common.core.SoundIndex;
 import me.ichun.mods.portalgun.common.entity.EntityPortalProjectile;
 import me.ichun.mods.portalgun.common.item.ItemPortalGun;
@@ -40,24 +41,23 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
-import net.minecraft.world.storage.WorldSavedData;
 import net.minecraftforge.fml.relauncher.Side;
 
 public class PortalGunHelper {
   public static void shootPortal(EntityLivingBase living, ItemStack is, boolean isTypeA) {
-    NBTTagCompound tag = is.getTagCompound();
+    NBTTagCompound tag = is.getTag();
     if (tag == null && living instanceof EntityPlayer) {
 
       ItemPortalGun.setRandomNBTTags(is, (EntityPlayer)living);
-      tag = is.getTagCompound();
+      tag = is.getTag();
     } 
     if (tag != null) {
 
       ChannelInfo channel = PortalGun.eventHandlerServer.lookupChannel(tag.getString("uuid"), tag.getString("channelName"));
       PortalInfo info = (new PortalInfo()).setInfo(tag.getString("uuid"), tag.getString("channelName"), isTypeA).setColour(isTypeA ? channel.colourA : channel.colourB);
-      living.getEntityWorld().spawnEntity((Entity)new EntityPortalProjectile(living.getEntityWorld(), (Entity)living, tag.getInteger("width"), tag.getInteger("height"), info, PortalGun.config.maxShootDistance));
+      living.getEntityWorld().spawnEntity((Entity)new EntityPortalProjectile(living.getEntityWorld(), (Entity)living, tag.getInt("width"), tag.getInt("height"), info, PortalGun.config.maxShootDistance));
       EntityHelper.playSoundAtEntity((Entity)living, isTypeA ? SoundIndex.pg_wpn_portal_gun_fire_blue : SoundIndex.pg_wpn_portal_gun_fire_red, living.getSoundCategory(), 0.2F, 1.0F + (living.getRNG().nextFloat() - living.getRNG().nextFloat()) * 0.1F);
     } 
   }
@@ -81,11 +81,11 @@ public class PortalGunHelper {
     }
     RayTraceResult mop = EntityHelper.getEntityLook((Entity)living, 5.0D);
     Entity grabbedEnt = null;
-    if (mop.typeOfHit == RayTraceResult.Type.ENTITY && canEntityBeGrabbed(strength, mop.entityHit, isHoldingPortalGun)) {
+    if (mop.type == RayTraceResult.Type.ENTITY && canEntityBeGrabbed(strength, mop.entity, isHoldingPortalGun)) {
 
-      grabbedEnt = mop.entityHit;
+      grabbedEnt = mop.entity;
     }
-    else if (mop.typeOfHit == RayTraceResult.Type.BLOCK && strength > 1) {
+    else if (mop.type == RayTraceResult.Type.BLOCK && strength > 1) {
 
       final BlockPos pos = mop.getBlockPos();
       IBlockState state = living.getEntityWorld().getBlockState(pos);
@@ -94,7 +94,7 @@ public class PortalGunHelper {
       {
         return false;
       }
-      if ((block.hasTileEntity(state) && strength < 3) || (!block.isNormalCube(state, (IBlockAccess)living.getEntityWorld(), pos) && !isGrabableBlockType(state, block)))
+      if ((block.hasTileEntity(state) && strength < 3) || (!block.isNormalCube(state, (IBlockReader)living.getEntityWorld(), pos) && !isGrabableBlockType(state, block)))
       {
         return false;
       }
@@ -153,15 +153,15 @@ public class PortalGunHelper {
 
 
   private static int getGrabStrength(ItemStack is, EntityLivingBase living) {
-    NBTTagCompound tag = is.getTagCompound();
+    NBTTagCompound tag = is.getTag();
     if (tag == null && living instanceof EntityPlayer) {
 
       ItemPortalGun.setRandomNBTTags(is, (EntityPlayer)living);
-      tag = is.getTagCompound();
+      tag = is.getTag();
     } 
     if (tag != null)
     {
-      return MathHelper.clamp(tag.getInteger("grabStrength"), 1, 4);
+      return MathHelper.clamp(tag.getInt("grabStrength"), 1, 4);
     }
     return 1;
   }
@@ -174,12 +174,12 @@ public class PortalGunHelper {
 
   public static PortalsInWorldSavedData getSaveDataForWorld(World world) {
     String dataIdForDim = getDataIdForDim(world);
-    PortalsInWorldSavedData savedData = (PortalsInWorldSavedData)world.loadData(PortalsInWorldSavedData.class, dataIdForDim);
+    PortalsInWorldSavedData savedData = (PortalsInWorldSavedData)world.getMapStorage().func_212426_a(world.dimension.getType(), PortalsInWorldSavedData::new, dataIdForDim);
     if (savedData == null) {
 
       savedData = new PortalsInWorldSavedData(dataIdForDim);
-      world.setData(dataIdForDim, (WorldSavedData)savedData);
-      if (world.provider.getDimension() == 0) {
+      world.getMapStorage().func_212424_a(world.dimension.getType(), dataIdForDim, savedData);
+      if (world.dimension.getType().getId() == 0) {
 
         ArrayList<ChannelInfo> list = new ArrayList<>();
         list.add((new ChannelInfo("Global", "Chell")).setColour(361215, 16756742));
@@ -189,14 +189,14 @@ public class PortalGunHelper {
       } 
     } 
     savedData.initialize(world);
-    PortalGun.eventHandlerServer.portalInfoByDimension.put(Integer.valueOf(world.provider.getDimension()), savedData);
+    PortalGun.eventHandlerServer.portalInfoByDimension.put(Integer.valueOf(world.dimension.getType().getId()), savedData);
 
     return savedData;
   }
 
 
   public static String getDataIdForDim(World world) {
-    return getDataIdForDim(world.provider.getDimension());
+    return getDataIdForDim(world.dimension.getType().getId());
   }
 
 
@@ -231,7 +231,7 @@ public class PortalGunHelper {
             } 
           } 
 
-          PortalGun.eventHandlerServer.getWorldSaveData(world.provider.getDimension()).removePortal(world, portal);
+          PortalGun.eventHandlerServer.getWorldSaveData(world.dimension.getType().getId()).removePortal(world, portal);
 
 
           EnumMap<EnumFacing, PortalPlacement> portals = new EnumMap<>(EnumFacing.class);
@@ -240,7 +240,7 @@ public class PortalGunHelper {
           {
             portals = ((TilePortalBase)te).portals;
           }
-          world.setBlockState(portal.getPos(), PortalGun.blockPortal.getStateFromMeta(1), 2);
+          world.setBlockState(portal.getPos(), ((BlockPortal)PortalGun.blockPortal).getStateFromMeta(1), 2);
           te = world.getTileEntity(portal.getPos());
           if (te instanceof TilePortalMaster)
           {
@@ -477,7 +477,7 @@ public class PortalGunHelper {
 
                   if (checkedPositions.get(checkedPos) == null) {
 
-                    boolean valid = world.isSideSolid(checkedPos, sideHit);
+                    boolean valid = !world.getBlockState(checkedPos).getCollisionShape(world, checkedPos).isEmpty();
                     if (valid) {
 
                       BlockPos portalOffset = checkedPos.offset(sideHit);
@@ -489,7 +489,7 @@ public class PortalGunHelper {
                       }
                       else {
 
-                        valid = (world.getBlockState(portalOffset).getCollisionBoundingBox((IBlockAccess)world, portalOffset) == null);
+                        valid = (world.getBlockState(portalOffset).getCollisionShape(world, portalOffset).isEmpty());
                       } 
                     } 
                     checkedPositions.put(checkedPos, Boolean.valueOf(valid));
@@ -523,7 +523,7 @@ public class PortalGunHelper {
                     BlockPos masterPos = null;
                     for (BlockPos masterPosition : validPositions) {
 
-                      if (world.mayPlace(PortalGun.blockPortal, masterPosition.offset(sideHit), true, sideHit, null) && !(world.getBlockState(masterPosition.offset(sideHit)).getMaterial() instanceof net.minecraft.block.material.MaterialLiquid)) {
+                      if (world.getBlockState(masterPosition.offset(sideHit)).getMaterial().isReplaceable() && !world.getBlockState(masterPosition.offset(sideHit)).getMaterial().isLiquid()) {
 
                         masterPos = masterPosition;
                         break;

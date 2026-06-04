@@ -33,8 +33,8 @@ public class ChannelInfo
   public ChannelInfo readFromNBT(NBTTagCompound tag) {
     this.uuid = tag.getString("uuid");
     this.channelName = tag.getString("channelName");
-    this.colourA = tag.getInteger("colourA");
-    this.colourB = tag.getInteger("colourB");
+    this.colourA = tag.getInt("colourA");
+    this.colourB = tag.getInt("colourB");
     return this;
   }
 
@@ -42,8 +42,8 @@ public class ChannelInfo
   public NBTTagCompound writeToNBT(NBTTagCompound tag) {
     tag.setString("uuid", this.uuid);
     tag.setString("channelName", this.channelName);
-    tag.setInteger("colourA", this.colourA);
-    tag.setInteger("colourB", this.colourB);
+    tag.setInt("colourA", this.colourA);
+    tag.setInt("colourB", this.colourB);
 
     return tag;
   }

@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
+import net.minecraft.client.renderer.tileentity.TileEntityRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -35,7 +35,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
 public class TileEntityRendererPortalMaster
-  extends TileEntitySpecialRenderer<TilePortalMaster> {
+  extends TileEntityRenderer<TilePortalMaster> {
   public static final ResourceLocation texPortalOpen = new ResourceLocation("portalgun", "textures/blocks/portalopen.png");
   public static final ResourceLocation texPortalClosed = new ResourceLocation("portalgun", "textures/blocks/portalclose.png");
   public static final ResourceLocation texPortalOutline = new ResourceLocation("portalgun", "textures/blocks/portaloutline.png");
@@ -43,14 +43,14 @@ public class TileEntityRendererPortalMaster
 
 
   public void render(TilePortalMaster selfTe, double x, double y, double z, float partialTick, int destroyStage, float alpha) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
 
     int renderPass = MinecraftForgeClient.getRenderPass();
 
     if (mc.gameSettings.thirdPersonView == 2) {
 
       GlStateManager.pushMatrix();
-      GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
+      GlStateManager.rotatef(180.0F, 0.0F, 1.0F, 0.0F);
     } 
 
     for (Map.Entry<EnumFacing, PortalPlacement> e : (Iterable<Map.Entry<EnumFacing, PortalPlacement>>)selfTe.portals.entrySet()) {
@@ -73,9 +73,9 @@ public class TileEntityRendererPortalMaster
 
             EntityLivingBase living = (EntityLivingBase)renderer;
             ItemStack is = ItemHandler.getUsableDualHandedItem(living);
-            if (is.getItem() == PortalGun.itemPortalGun && is.getTagCompound() != null) {
+            if (is.getItem() == PortalGun.itemPortalGun && is.getTag() != null) {
 
-              NBTTagCompound tag = is.getTagCompound();
+              NBTTagCompound tag = is.getTag();
               if ((self.getPortal()).uuid.equals(tag.getString("uuid")) && (self.getPortal()).channelName.equals(tag.getString("channelName")))
               {
                 renderOutline = true;
@@ -93,7 +93,7 @@ public class TileEntityRendererPortalMaster
         double offsetX = (self.getPosition()).x - selfTe.getPos().getX();
         double offsetY = (self.getPosition()).y - selfTe.getPos().getY();
         double offsetZ = (self.getPosition()).z - selfTe.getPos().getZ();
-        GlStateManager.translate(x + offsetX, y + offsetY, z + offsetZ);
+        GlStateManager.translated(x + offsetX, y + offsetY, z + offsetZ);
 
         if (renderFront && self.hasPair()) {
 
@@ -119,12 +119,12 @@ public class TileEntityRendererPortalMaster
           float[] appliedRotation = self.getQuaternionFormula().applyRotationalRotation(new float[] { EntityHelper.interpolateValues((mc.getRenderViewEntity()).prevRotationYaw, (mc.getRenderViewEntity()).rotationYaw, partialTick), EntityHelper.interpolateValues((mc.getRenderViewEntity()).prevRotationPitch, (mc.getRenderViewEntity()).rotationPitch, partialTick), WorldPortalRenderer.getRollFactor(WorldPortalRenderer.renderLevel, partialTick) });
 
           EntityTransformationStack ets = (new EntityTransformationStack(entity)).moveEntity(destX, destY, destZ, new float[] { 0.0F, 0.0F, 0.0F }, appliedRotation, partialTick);
-          mc.entityRenderer.updateFogColor(partialTick);
+          mc.entityRenderer.fogRenderer.updateFogColor(partialTick);
           ets.reset();
 
 
           GlStateManager.enableCull();
-          GlStateManager.color(mc.entityRenderer.fogColorRed, mc.entityRenderer.fogColorGreen, mc.entityRenderer.fogColorBlue, 1.0F);
+          GlStateManager.color4f(mc.entityRenderer.fogRenderer.red, mc.entityRenderer.fogRenderer.green, mc.entityRenderer.fogRenderer.blue, 1.0F);
           self.drawPlane(partialTick);
 
           if (PortalGun.config.seeThroughPortals == 1 && RendererHelper.canUseStencils())
@@ -146,7 +146,7 @@ public class TileEntityRendererPortalMaster
         double offsetX = (self.getPosition()).x - selfTe.getPos().getX();
         double offsetY = (self.getPosition()).y - selfTe.getPos().getY();
         double offsetZ = (self.getPosition()).z - selfTe.getPos().getZ();
-        GlStateManager.translate(x + offsetX, y + offsetY, z + offsetZ);
+        GlStateManager.translated(x + offsetX, y + offsetY, z + offsetZ);
 
 
         drawPortalBorderAndOutline(self, true, false, partialTick, renderPass);
@@ -166,13 +166,13 @@ public class TileEntityRendererPortalMaster
 
 
     GlStateManager.enableBlend();
-    GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+    GlStateManager.blendFuncSeparate(770, 771, 1, 0);
     GlStateManager.disableNormalize();
     GlStateManager.disableLighting();
     GlStateManager.alphaFunc(516, 0.005F);
 
     float r = ((self.getPortal()).colour >> 16 & 0xFF) / 255.0F, g = ((self.getPortal()).colour >> 8 & 0xFF) / 255.0F, b = ((self.getPortal()).colour & 0xFF) / 255.0F;
-    GlStateManager.color(r, g, b);
+    GlStateManager.color3f(r, g, b);
 
     float sizeProg = MathHelper.clamp(((self.time - 1) + partialTick) / 5.0F, 0.0F, 1.0F);
 
@@ -182,14 +182,14 @@ public class TileEntityRendererPortalMaster
     double pushback = -0.49D;
 
     int horiOrient = ((self.getFaceOn().getAxis() == EnumFacing.Axis.Y) ? self.getUpDir() : self.getFaceOn()).getOpposite().getHorizontalIndex();
-    GlStateManager.rotate(((self.getFaceOn().getIndex() > 0) ? 180.0F : 0.0F) + -horiOrient * 90.0F, 0.0F, 1.0F, 0.0F);
+    GlStateManager.rotatef(((self.getFaceOn().getIndex() > 0) ? 180.0F : 0.0F) + -horiOrient * 90.0F, 0.0F, 1.0F, 0.0F);
     if (self.getFaceOn().getAxis() == EnumFacing.Axis.Y) {
 
-      GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
-      GlStateManager.rotate((self.getFaceOn() == EnumFacing.UP) ? -90.0F : 90.0F, 1.0F, 0.0F, 0.0F);
+      GlStateManager.rotatef(180.0F, 0.0F, 1.0F, 0.0F);
+      GlStateManager.rotatef((self.getFaceOn() == EnumFacing.UP) ? -90.0F : 90.0F, 1.0F, 0.0F, 0.0F);
     } 
-    GlStateManager.translate(0.0D, 0.0D, pushback);
-    GlStateManager.scale(scaleX, scaleY, scaleZ);
+    GlStateManager.translated(0.0D, 0.0D, pushback);
+    GlStateManager.scaled(scaleX, scaleY, scaleZ);
 
     if (renderFront)
     {
@@ -203,7 +203,7 @@ public class TileEntityRendererPortalMaster
     if (WorldPortalRenderer.renderLevel == 0 && renderOutline) {
 
       GlStateManager.disableCull();
-      GlStateManager.translate(0.0D, 0.0D, 0.0025D);
+      GlStateManager.translated(0.0D, 0.0D, 0.0025D);
       bindTexture((PortalGun.config.fancyPortals == 1) ? texPortalOutlineFancy : texPortalOutline);
       if (RendererHelper.canUseStencils()) {
 
@@ -211,7 +211,7 @@ public class TileEntityRendererPortalMaster
         GL11.glEnable(2960);
         GlStateManager.colorMask(false, false, false, false);
         GlStateManager.depthMask(false);
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         GL11.glStencilFunc(519, iChunUtil.config.stencilValue, 255);
         GL11.glStencilOp(7680, 7681, 7680);
@@ -229,12 +229,12 @@ public class TileEntityRendererPortalMaster
 
         GlStateManager.colorMask(true, true, true, true);
 
-        GlStateManager.color(r, g, b);
+        GlStateManager.color3f(r, g, b);
 
         GlStateManager.depthMask(false);
-        GlStateManager.disableDepth();
+        GlStateManager.disableDepthTest();
         drawTextureGradient(r, g, b);
-        GlStateManager.enableDepth();
+        GlStateManager.enableDepthTest();
         GlStateManager.depthMask(true);
 
         GL11.glDisable(2960);
@@ -242,15 +242,15 @@ public class TileEntityRendererPortalMaster
       else if (!renderFront) {
 
         GlStateManager.depthMask(false);
-        GlStateManager.disableDepth();
+        GlStateManager.disableDepthTest();
         drawTextureGradient(r, g, b);
-        GlStateManager.enableDepth();
+        GlStateManager.enableDepthTest();
         GlStateManager.depthMask(true);
       } 
       GlStateManager.enableCull();
     } 
 
-    GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
     GlStateManager.alphaFunc(516, 0.1F);
     GlStateManager.enableLighting();

@@ -19,7 +19,7 @@ import net.minecraft.client.renderer.ChunkRenderContainer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.DestroyBlockProgress;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.RenderList;
 import net.minecraft.client.renderer.VboRenderList;
@@ -45,7 +45,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.client.MinecraftForgeClient;
 import org.lwjgl.opengl.GL11;
 
-public class RenderGlobalProxy extends RenderGlobal {
+public class RenderGlobalProxy extends WorldRenderer {
   private static final int FULL_BRIGHTNESS = 15728880;
 
   public HashMap<WorldPortal, ViewFrustum> usedViewFrustums = new HashMap<>();
@@ -96,8 +96,6 @@ public class RenderGlobalProxy extends RenderGlobal {
       }
 
       this.displayListEntitiesDirty = true;
-      Blocks.LEAVES.setGraphicsLevel(this.mc.gameSettings.fancyGraphics);
-      Blocks.LEAVES2.setGraphicsLevel(this.mc.gameSettings.fancyGraphics);
       this.renderDistanceChunks = this.mc.gameSettings.renderDistanceChunks;
       boolean flag = this.vboEnabled;
       this.vboEnabled = OpenGlHelper.useVbo();
@@ -275,7 +273,7 @@ public class RenderGlobalProxy extends RenderGlobal {
       TileEntityRendererDispatcher.staticPlayerZ = d5;
       this.renderManager.setRenderPosition(d3, d4, d5);
       this.mc.entityRenderer.enableLightmap();
-      List<Entity> list = this.world.getLoadedEntityList();
+      List<Entity> list = this.world.loadedEntityList;
       if (pass == 0)
       {
         this.countEntitiesTotal = list.size();
@@ -343,9 +341,9 @@ public class RenderGlobalProxy extends RenderGlobal {
         renderEntityForPortalPass(this.mc.player, entity, camera, partialTicks, pass, portal, pair, d0, d1, d2, d3, d4, d5, list1, list2, portalCopyEntities);
       }
 
-      for (RenderGlobal.ContainerLocalRenderInformation renderglobal$containerlocalrenderinformation : this.renderInfos) {
+      for (WorldRenderer.ContainerLocalRenderInformation renderglobal$containerlocalrenderinformation : this.renderInfos) {
 
-        Chunk chunk = this.world.getChunkFromBlockCoords(renderglobal$containerlocalrenderinformation.renderChunk.getPosition());
+        Chunk chunk = this.world.getChunk(renderglobal$containerlocalrenderinformation.renderChunk.getPosition());
         ClassInheritanceMultiMap<Entity> classinheritancemultimap = chunk.getEntityLists()[renderglobal$containerlocalrenderinformation.renderChunk.getPosition().getY() / 16];
 
         if (!classinheritancemultimap.isEmpty())
@@ -404,8 +402,8 @@ public class RenderGlobalProxy extends RenderGlobal {
           GlStateManager.enableBlend();
           GlStateManager.enableColorMaterial();
           GlStateManager.depthFunc(515);
-          GlStateManager.enableDepth();
-          GlStateManager.enableAlpha();
+          GlStateManager.enableDepthTest();
+          GlStateManager.enableAlphaTest();
         } 
 
         this.mc.getFramebuffer().bindFramebuffer(false);
@@ -432,7 +430,7 @@ public class RenderGlobalProxy extends RenderGlobal {
       RenderHelper.enableStandardItemLighting();
 
       TileEntityRendererDispatcher.instance.preDrawBatch();
-      for (RenderGlobal.ContainerLocalRenderInformation renderglobal$containerlocalrenderinformation1 : this.renderInfos) {
+      for (WorldRenderer.ContainerLocalRenderInformation renderglobal$containerlocalrenderinformation1 : this.renderInfos) {
 
         List<TileEntity> list3 = renderglobal$containerlocalrenderinformation1.renderChunk.getCompiledChunk().getTileEntities();
 
@@ -469,22 +467,6 @@ public class RenderGlobalProxy extends RenderGlobal {
         BlockPos blockpos = destroyblockprogress.getPosition();
         TileEntity tileentity1 = this.world.getTileEntity(blockpos);
 
-        if (tileentity1 instanceof TileEntityChest) {
-
-          TileEntityChest tileentitychest = (TileEntityChest)tileentity1;
-
-          if (tileentitychest.adjacentChestXNeg != null) {
-
-            blockpos = blockpos.offset(EnumFacing.WEST);
-            tileentity1 = this.world.getTileEntity(blockpos);
-          }
-          else if (tileentitychest.adjacentChestZNeg != null) {
-
-            blockpos = blockpos.offset(EnumFacing.NORTH);
-            tileentity1 = this.world.getTileEntity(blockpos);
-          } 
-        } 
-
         Block block = this.world.getBlockState(blockpos).getBlock();
 
         if (tileentity1 != null && tileentity1.shouldRenderInPass(pass) && tileentity1.canRenderBreaking() && camera.isBoundingBoxInFrustum(tileentity1.getRenderBoundingBox()))
@@ -501,7 +483,7 @@ public class RenderGlobalProxy extends RenderGlobal {
     private void renderPortalScanEntityCopies(List<Entity> scanEntities, Set<Entity> portalCopyEntities, float partialTicks, int pass, @Nullable WorldPortal portal, @Nullable WorldPortal pair) {
       for (Entity entity : scanEntities) {
 
-        if (entity != null && entity.world == this.world && !entity.isDead)
+        if (entity != null && entity.world == this.world && !entity.removed)
         {
           renderPortalCutEntityCopy(entity, partialTicks, pass, portal, pair, portalCopyEntities);
         }
@@ -511,7 +493,7 @@ public class RenderGlobalProxy extends RenderGlobal {
     private void renderPortalNearbyEntityCopies(WorldPortal portal, Set<Entity> portalCopyEntities, float partialTicks, int pass, @Nullable WorldPortal pair) {
       for (Entity entity : this.world.getEntitiesWithinAABB(Entity.class, getPortalEntityRenderRange(portal))) {
 
-        if (entity != null && !entity.isDead)
+        if (entity != null && !entity.removed)
         {
           renderPortalCutEntityCopy(entity, partialTicks, pass, portal, pair, portalCopyEntities);
         }
@@ -522,8 +504,8 @@ public class RenderGlobalProxy extends RenderGlobal {
       EnumFacing faceOn = portal.getFaceOn();
       double scanDistance = Math.max(1.0D, portal.getScanDistance());
       return portal.getFlatPlane()
-        .expand(faceOn.getFrontOffsetX() * scanDistance, faceOn.getFrontOffsetY() * scanDistance, faceOn.getFrontOffsetZ() * scanDistance)
-        .expand(faceOn.getFrontOffsetX() * -scanDistance, faceOn.getFrontOffsetY() * -scanDistance, faceOn.getFrontOffsetZ() * -scanDistance)
+        .expand(faceOn.getXOffset() * scanDistance, faceOn.getYOffset() * scanDistance, faceOn.getZOffset() * scanDistance)
+        .expand(faceOn.getXOffset() * -scanDistance, faceOn.getYOffset() * -scanDistance, faceOn.getZOffset() * -scanDistance)
         .grow(1.0D, 1.0D, 1.0D);
     }
 
@@ -533,7 +515,7 @@ public class RenderGlobalProxy extends RenderGlobal {
         double halfWidth = entity.width / 2.0D;
         return new AxisAlignedBB(entity.posX - halfWidth, entity.posY, entity.posZ - halfWidth, entity.posX + halfWidth, entity.posY + entity.height, entity.posZ + halfWidth);
       }
-      return entity.getEntityBoundingBox();
+      return entity.getBoundingBox();
     }
 
     private boolean isEntityCutByPortal(Entity entity, WorldPortal portal) {
@@ -598,7 +580,7 @@ public class RenderGlobalProxy extends RenderGlobal {
 
         EnumFacing faceOn = portal.getFaceOn();
         AxisAlignedBB flatPlane = portal.getFlatPlane();
-        return Math.min(0.05F, (float)Math.abs((flatPlane.minX - entity.posX) * faceOn.getFrontOffsetX() + (flatPlane.minY - entity.posY) * faceOn.getFrontOffsetY() + (flatPlane.minZ - entity.posZ) * faceOn.getFrontOffsetZ()));
+        return Math.min(0.05F, (float)Math.abs((flatPlane.minX - entity.posX) * faceOn.getXOffset() + (flatPlane.minY - entity.posY) * faceOn.getYOffset() + (flatPlane.minZ - entity.posZ) * faceOn.getZOffset()));
       }
       return 0.0F;
     }
@@ -608,8 +590,8 @@ public class RenderGlobalProxy extends RenderGlobal {
       double renderY = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks - this.renderManager.renderPosY;
       double renderZ = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks - this.renderManager.renderPosZ;
       float renderYaw = entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * partialTicks;
-      OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float)(FULL_BRIGHTNESS % 65536), (float)(FULL_BRIGHTNESS / 65536));
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      OpenGlHelper.glMultiTexCoord2f(OpenGlHelper.GL_TEXTURE1, (float)(FULL_BRIGHTNESS % 65536), (float)(FULL_BRIGHTNESS / 65536));
+      GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
       boolean renderShadow = this.renderManager.isRenderShadow();
       this.renderManager.setRenderShadow(false);
       try {
@@ -708,10 +690,10 @@ public class RenderGlobalProxy extends RenderGlobal {
   public boolean shouldRenderEntity(Entity ent, WorldPortal portal) {
     EnumFacing faceOn = portal.getFaceOn();
     AxisAlignedBB entityBounds = getEntityRenderBounds(ent);
-    return ((portal.getPair() != null && !portal.getPair().getCullRender()) || ((faceOn.getFrontOffsetX() >= 0 || entityBounds.minX <= (portal.getFlatPlane()).minX) && (faceOn.getFrontOffsetX() <= 0 || entityBounds.maxX >= (portal.getFlatPlane()).minX) && (faceOn
-      .getFrontOffsetY() >= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D <= (portal.getFlatPlane()).minY) && (faceOn
-      .getFrontOffsetY() <= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D >= (portal.getFlatPlane()).minY) && (faceOn
-      .getFrontOffsetZ() >= 0 || entityBounds.minZ <= (portal.getFlatPlane()).minZ) && (faceOn.getFrontOffsetZ() <= 0 || entityBounds.maxZ >= (portal.getFlatPlane()).minZ)));
+    return ((portal.getPair() != null && !portal.getPair().getCullRender()) || ((faceOn.getXOffset() >= 0 || entityBounds.minX <= (portal.getFlatPlane()).minX) && (faceOn.getXOffset() <= 0 || entityBounds.maxX >= (portal.getFlatPlane()).minX) && (faceOn
+      .getYOffset() >= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D <= (portal.getFlatPlane()).minY) && (faceOn
+      .getYOffset() <= 0 || (entityBounds.maxY + entityBounds.minY) / 2.0D >= (portal.getFlatPlane()).minY) && (faceOn
+      .getZOffset() >= 0 || entityBounds.minZ <= (portal.getFlatPlane()).minZ) && (faceOn.getZOffset() <= 0 || entityBounds.maxZ >= (portal.getFlatPlane()).minZ)));
   }
 
 

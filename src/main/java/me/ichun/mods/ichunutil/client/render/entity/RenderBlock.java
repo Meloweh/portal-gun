@@ -17,13 +17,14 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumBlockRenderType;
-import net.minecraft.util.ReportedException;
+import net.minecraft.crash.ReportedException;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3i;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
+import net.minecraftforge.client.model.data.EmptyModelData;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 
 public class RenderBlock extends Render<EntityBlock> {
@@ -46,23 +47,23 @@ public class RenderBlock extends Render<EntityBlock> {
     }
 
     GlStateManager.pushMatrix();
-    GlStateManager.translate(x, y, z);
+    GlStateManager.translated(x, y, z);
 
     if (entBlock.getCanRotate()) {
 
-      GlStateManager.translate(0.0D, entBlock.height / 2.0D, 0.0D);
+      GlStateManager.translated(0.0D, entBlock.height / 2.0D, 0.0D);
 
-      GlStateManager.rotate(EntityHelper.interpolateRotation(entBlock.prevRotYaw, entBlock.rotYaw, partialTicks), 0.0F, 1.0F, 0.0F);
-      GlStateManager.rotate(EntityHelper.interpolateRotation(entBlock.prevRotPitch, entBlock.rotPitch, partialTicks), 0.0F, 0.0F, 1.0F);
+      GlStateManager.rotatef(EntityHelper.interpolateRotation(entBlock.prevRotYaw, entBlock.rotYaw, partialTicks), 0.0F, 1.0F, 0.0F);
+      GlStateManager.rotatef(EntityHelper.interpolateRotation(entBlock.prevRotPitch, entBlock.rotPitch, partialTicks), 0.0F, 0.0F, 1.0F);
 
-      GlStateManager.translate(0.0D, -(entBlock.height / 2.0D), 0.0D);
+      GlStateManager.translated(0.0D, -(entBlock.height / 2.0D), 0.0D);
     } 
 
-    GlStateManager.translate(0.5D * (entBlock.blocks.length - 1), 1.0D * ((entBlock.blocks[0]).length - 1), 0.5D * ((entBlock.blocks[0][0]).length - 1));
+    GlStateManager.translated(0.5D * (entBlock.blocks.length - 1), 1.0D * ((entBlock.blocks[0]).length - 1), 0.5D * ((entBlock.blocks[0][0]).length - 1));
     GlStateManager.disableLighting();
 
     BlockPos blockpos = new BlockPos((Entity)entBlock);
-    BlockPos blockposMaxY = new BlockPos(entBlock.posX, (entBlock.getEntityBoundingBox()).maxY, entBlock.posZ);
+    BlockPos blockposMaxY = new BlockPos(entBlock.posX, (entBlock.getBoundingBox()).maxY, entBlock.posZ);
     World world = entBlock.world;
 
     for (int ii = 0; ii < entBlock.blocks.length; ii++) {
@@ -77,7 +78,7 @@ public class RenderBlock extends Render<EntityBlock> {
             Block block = iblockstate.getBlock();
 
             GlStateManager.pushMatrix();
-            GlStateManager.translate(-ii, -jj, -kk);
+            GlStateManager.translated(-ii, -jj, -kk);
 
             if (iblockstate.getRenderType() == EnumBlockRenderType.MODEL)
             {
@@ -96,9 +97,9 @@ public class RenderBlock extends Render<EntityBlock> {
                 } 
 
                 bufferbuilder.begin(7, DefaultVertexFormats.BLOCK);
-                GlStateManager.translate((float)(-(blockposMaxY.getX()) - 0.5D), (float)-(blockposMaxY.getY()), (float)(-(blockposMaxY.getZ()) - 0.5D));
-                BlockRendererDispatcher blockrendererdispatcher = Minecraft.getMinecraft().getBlockRendererDispatcher();
-                blockrendererdispatcher.getBlockModelRenderer().renderModel((IBlockAccess)world, blockrendererdispatcher.getModelForState(iblockstate), iblockstate, blockposMaxY, bufferbuilder, false, MathHelper.getPositionRandom((Vec3i)entBlock.getOrigin().add(ii, jj, kk)));
+                GlStateManager.translated((float)(-(blockposMaxY.getX()) - 0.5D), (float)-(blockposMaxY.getY()), (float)(-(blockposMaxY.getZ()) - 0.5D));
+                BlockRendererDispatcher blockrendererdispatcher = Minecraft.getInstance().getBlockRendererDispatcher();
+                blockrendererdispatcher.getBlockModelRenderer().renderModel(world, blockrendererdispatcher.getModelForState(iblockstate), iblockstate, blockposMaxY, bufferbuilder, false, new java.util.Random(), MathHelper.getPositionRandom((Vec3i)entBlock.getOrigin().add(ii, jj, kk)), EmptyModelData.INSTANCE);
                 tessellator.draw();
 
                 if (this.renderOutlines) {
@@ -111,7 +112,7 @@ public class RenderBlock extends Render<EntityBlock> {
                 GlStateManager.popMatrix();
               } 
             }
-            if (entBlock.tileEntityNBTs[ii][jj][kk] != null && block.hasTileEntity(iblockstate)) {
+            if (entBlock.tileEntityNBTs[ii][jj][kk] != null && iblockstate.hasTileEntity()) {
 
               if (entBlock.renderingTileEntities == null)
               {
@@ -119,11 +120,11 @@ public class RenderBlock extends Render<EntityBlock> {
               }
               if (entBlock.renderingTileEntities[ii][jj][kk] == null) {
 
-                TileEntity te = block.createTileEntity(entBlock.world, iblockstate);
+                TileEntity te = iblockstate.createTileEntity(entBlock.world);
                 if (te != null) {
 
                   te.setWorld(entBlock.world);
-                  te.readFromNBT(entBlock.tileEntityNBTs[ii][jj][kk].copy());
+                  te.read(entBlock.tileEntityNBTs[ii][jj][kk].copy());
                   entBlock.renderingTileEntities[ii][jj][kk] = te;
                 } 
               } 

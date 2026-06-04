@@ -29,7 +29,7 @@ public class QuaternionFormula
   public Quaternion qHI;
 
   public static Quaternion getVerticalQuaternion(EnumFacing in) {
-    float vertAngle = in.getFrontOffsetY() * 90.0F * 0.99F;
+    float vertAngle = in.getYOffset() * 90.0F * 0.99F;
     Quaternion quat = verticalQuats.get(Float.valueOf(vertAngle));
     if (quat == null) {
 

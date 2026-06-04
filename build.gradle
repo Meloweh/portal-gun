@@ -13,26 +13,7 @@ apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'eclipse'
 apply plugin: 'maven-publish'
 
-sourceSets {
-    main {
-        // Forge 1.12 dev runtime builds the mod resource pack from the class output root.
-        output.resourcesDir = output.classesDirs.singleFile
-    }
-
-    devRuntime {
-        java.srcDir 'src/devRuntime/java'
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-}
-
-afterEvaluate {
-    tasks.withType(JavaExec).matching { it.name in ['runClient', 'runServer'] }.all {
-        dependsOn devRuntimeClasses
-        classpath = sourceSets.devRuntime.output + classpath
-    }
-}
-
-version = '1.12.2-7.1.0-standalone'
+version = '1.13.2-7.1.0-standalone'
 group = 'me.ichun.mods.portalgun'
 archivesBaseName = 'portalgun-standalone'
 
@@ -44,8 +25,7 @@ minecraft {
     // stable_#            Stables are built at the discretion of the MCP team.
     // Use non-default mappings at your own risk. they may not always work.
     // Simply re-run your setup task after changing the mappings to update your workspace.
-    //mappings channel: 'snapshot', version: '20171003-1.12'
-    mappings channel: 'snapshot', version: '20171003-1.12'
+    mappings channel: 'snapshot', version: '20180921-1.13'
     // makeObfSourceJar = false // an Srg named sources jar is made by default. uncomment this to disable.
     
     accessTransformer = file('src/main/resources/META-INF/iChunUtil_at.cfg')
@@ -61,16 +41,37 @@ minecraft {
 
             // Recommended logging level for the console
             property 'forge.logging.console.level', 'debug'
+
+            mods {
+                portalgun {
+                    source sourceSets.main
+                }
+            }
         }
 
         server {
+            workingDirectory project.file('run')
 
             // Recommended logging data for a userdev environment
             property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
 
             // Recommended logging level for the console
             property 'forge.logging.console.level', 'debug'
+
+            mods {
+                portalgun {
+                    source sourceSets.main
+                }
+            }
         }
+    }
+}
+
+afterEvaluate {
+    minecraft.runs.all {
+        // 1.13.2's Mojang metadata points at the 1.13.1 asset index.
+        // ForgeGradle 3.0.197 can leave this as 1.12 in migrated workspaces.
+        token 'asset_index', '1.13.1'
     }
 }
 
@@ -78,7 +79,7 @@ dependencies {
     // Specify the version of Minecraft to use, If this is any group other then 'net.minecraft' it is assumed
     // that the dep is a ForgeGradle 'patcher' dependency. And it's patches will be applied.
     // The userdev artifact is a special name and will get all sorts of transformations applied to it.
-    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2859'
+    minecraft 'net.minecraftforge:forge:1.13.2-25.0.223'
 
     // You may put jars on which you depend on in ./libs or you may define them like so..
     // compile "some.group:artifact:version:classifier"
@@ -116,16 +117,16 @@ jar {
     }
 }
 
-// Example configuration to allow publishing using the maven-publish task
-// This is the preferred method to reobfuscate your jar file
-jar.finalizedBy('reobfJar') 
-// However if you are in a multi-project build, dev time needs unobfed jar files, so you can delay the obfuscation until publishing by doing
-//publish.dependsOn('reobfJar')
+def reobfFile = file("$buildDir/reobfJar/output.jar")
+def reobfArtifact = artifacts.add('default', reobfFile) {
+    type 'jar'
+    builtBy 'reobfJar'
+}
 
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifact jar
+            artifact reobfArtifact
         }
     }
     repositories {

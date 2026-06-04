@@ -1,7 +1,7 @@
 package me.ichun.mods.portalgun.client.model;
 
-import net.minecraft.client.model.ModelBase;
-import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.renderer.entity.model.ModelBase;
+import net.minecraft.client.renderer.entity.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.Entity;
 
@@ -516,9 +516,9 @@ public class ModelPortalGun
 
   public void renderCore(float f5) {
     GlStateManager.pushMatrix();
-    GlStateManager.translate(0.6875F, 0.875F, 0.0F);
-    GlStateManager.scale(0.99F, 0.7F, 0.7F);
-    GlStateManager.translate(-0.6875F, -0.875F, 0.0F);
+    GlStateManager.translated(0.6875F, 0.875F, 0.0F);
+    GlStateManager.scaled(0.99F, 0.7F, 0.7F);
+    GlStateManager.translated(-0.6875F, -0.875F, 0.0F);
     this.core.renderWithRotation(f5);
     GlStateManager.popMatrix();
     this.core.renderWithRotation(f5);
@@ -527,9 +527,9 @@ public class ModelPortalGun
 
   public void renderIndicator(float f5) {
     GlStateManager.pushMatrix();
-    GlStateManager.translate(-0.6775F, 0.396875F, 0.0F);
-    GlStateManager.scale(0.8F, 0.99F, 0.8F);
-    GlStateManager.translate(0.6775F, -0.396875F, 0.0F);
+    GlStateManager.translated(-0.6775F, 0.396875F, 0.0F);
+    GlStateManager.scaled(0.8F, 0.99F, 0.8F);
+    GlStateManager.translated(0.6775F, -0.396875F, 0.0F);
     this.indicator.renderWithRotation(f5);
     GlStateManager.popMatrix();
     this.indicator.renderWithRotation(f5);
@@ -543,15 +543,15 @@ public class ModelPortalGun
 
     this.claw1A.render(f5);
     GlStateManager.pushMatrix();
-    GlStateManager.translate(0.0F, 0.96875F, 0.0F);
-    GlStateManager.rotate(135.0F, 1.0F, 0.0F, 0.0F);
-    GlStateManager.translate(0.0F, -0.96875F, 0.0F);
+    GlStateManager.translated(0.0F, 0.96875F, 0.0F);
+    GlStateManager.rotatef(135.0F, 1.0F, 0.0F, 0.0F);
+    GlStateManager.translated(0.0F, -0.96875F, 0.0F);
     this.claw1A.render(f5);
     GlStateManager.popMatrix();
     GlStateManager.pushMatrix();
-    GlStateManager.translate(0.0F, 0.96875F, 0.0F);
-    GlStateManager.rotate(-135.0F, 1.0F, 0.0F, 0.0F);
-    GlStateManager.translate(0.0F, -0.96875F, 0.0F);
+    GlStateManager.translated(0.0F, 0.96875F, 0.0F);
+    GlStateManager.rotatef(-135.0F, 1.0F, 0.0F, 0.0F);
+    GlStateManager.translated(0.0F, -0.96875F, 0.0F);
     this.claw1A.render(f5);
     GlStateManager.popMatrix();
   }

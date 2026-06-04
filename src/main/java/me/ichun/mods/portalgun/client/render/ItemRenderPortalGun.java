@@ -14,12 +14,12 @@ import me.ichun.mods.portalgun.common.portal.PortalGunGrabHandler;
 import me.ichun.mods.portalgun.common.portal.info.ChannelIndicator;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.renderer.entity.model.ModelBase;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.renderer.block.model.IBakedModel;
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
-import net.minecraft.client.renderer.block.model.ItemTransformVec3f;
+import net.minecraft.client.renderer.model.IBakedModel;
+import net.minecraft.client.renderer.model.ItemCameraTransforms;
+import net.minecraft.client.renderer.model.ItemTransformVec3f;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -30,7 +30,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import org.apache.commons.lang3.tuple.Pair;
-import org.lwjgl.util.vector.Vector3f;
+import net.minecraft.client.renderer.Vector3f;
 
 
 public class ItemRenderPortalGun
@@ -57,11 +57,11 @@ public class ItemRenderPortalGun
   public void renderModel(float renderTick) {
     if (this.heldStack != null) {
 
-      Minecraft mc = Minecraft.getMinecraft();
+      Minecraft mc = Minecraft.getInstance();
       GlStateManager.pushMatrix();
       GlStateManager.enableBlend();
       GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
 
       boolean firstPerson = ModelBaseWrapper.isFirstPerson(this.currentPerspective);
@@ -82,11 +82,11 @@ public class ItemRenderPortalGun
 
         if (hasItem)
         {
-          GlStateManager.translate(-0.2F * firingOffset, 0.0F, 0.0F);
+          GlStateManager.translated(-0.2F * firingOffset, 0.0F, 0.0F);
         }
 
-        GlStateManager.rotate(-5.0F * ((ItemHandler.getHandSide(this.lastEntity, ItemHandler.getUsableDualHandedItem(this.lastEntity)) == EnumHandSide.LEFT) ? -firingOffset : firingOffset), 0.0F, 1.0F, 0.0F);
-        GlStateManager.rotate(-10.0F * firingOffset, 0.0F, 0.0F, 1.0F);
+        GlStateManager.rotatef(-5.0F * ((ItemHandler.getHandSide(this.lastEntity, ItemHandler.getUsableDualHandedItem(this.lastEntity)) == EnumHandSide.LEFT) ? -firingOffset : firingOffset), 0.0F, 1.0F, 0.0F);
+        GlStateManager.rotatef(-10.0F * firingOffset, 0.0F, 0.0F, 1.0F);
       } 
 
       this.modelPortalGun.renderBase(0.0625F);
@@ -96,7 +96,7 @@ public class ItemRenderPortalGun
 
       if (firstPerson)
       {
-        GlStateManager.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+        GlStateManager.translated(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
       }
 
       this.modelPortalGun.renderBarrel(0.0625F);
@@ -107,15 +107,15 @@ public class ItemRenderPortalGun
 
       GlStateManager.disableLighting();
 
-      OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+      OpenGlHelper.glMultiTexCoord2f(OpenGlHelper.GL_TEXTURE1, 240.0F, 240.0F);
       GlStateManager.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
 
 
       int clr = 0;
-      if (this.heldStack.getTagCompound() != null) {
+      if (this.heldStack.getTag() != null) {
 
-        NBTTagCompound tag = this.heldStack.getTagCompound();
-        ChannelIndicator indicator = PortalGun.eventHandlerClient.getPortalChannelIndicator(tag.getString("uuid"), tag.getString("channelName"), mc.world.provider.getDimension());
+        NBTTagCompound tag = this.heldStack.getTag();
+        ChannelIndicator indicator = PortalGun.eventHandlerClient.getPortalChannelIndicator(tag.getString("uuid"), tag.getString("channelName"), mc.world.dimension.getType().getId());
         if (indicator.info.colourA != -1)
         {
           clr = tag.getBoolean("lastFired") ? indicator.info.colourA : indicator.info.colourB;
@@ -152,29 +152,29 @@ public class ItemRenderPortalGun
           scale = 0.0455F;
         }
 
-        GlStateManager.translate(3.8F, 1.32F, 0.0F);
-        GlStateManager.scale(scale, scale, scale);
+        GlStateManager.translated(3.8F, 1.32F, 0.0F);
+        GlStateManager.scaled(scale, scale, scale);
 
         GlStateManager.pushMatrix();
-        GlStateManager.translate(-71.5D, 1.5D, -10.75D);
-        GlStateManager.rotate(135.0F, 1.0F, 0.0F, 0.0F);
+        GlStateManager.translated(-71.5D, 1.5D, -10.75D);
+        GlStateManager.rotatef(135.0F, 1.0F, 0.0F, 0.0F);
         RendererHelper.renderLighting(x, y, z, this.lastEntity.ticksExisted * 1000, bends, spread, heightOfBend, layerCount, layerSize, intensity, clr);
         RendererHelper.renderLighting(x, y - 2.0D, z, this.lastEntity.ticksExisted * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F, clr);
         GlStateManager.popMatrix();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(-73.0D, -26.0D, -0.5D);
+        GlStateManager.translated(-73.0D, -26.0D, -0.5D);
         RendererHelper.renderLighting(x, y, z, this.lastEntity.ticksExisted * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity, clr);
         RendererHelper.renderLighting(x + 1.0D, y - 2.0D, z, this.lastEntity.ticksExisted * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F, clr);
         GlStateManager.popMatrix();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(-70.0D, 0.5D, 12.0D);
-        GlStateManager.rotate(-135.0F, 1.0F, 0.0F, 0.0F);
+        GlStateManager.translated(-70.0D, 0.5D, 12.0D);
+        GlStateManager.rotatef(-135.0F, 1.0F, 0.0F, 0.0F);
         RendererHelper.renderLighting(x, y, z, this.lastEntity.ticksExisted * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity, clr);
         RendererHelper.renderLighting(x, y - 2.0D, z, this.lastEntity.ticksExisted * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F, clr);
         GlStateManager.popMatrix();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(-71.5D, -9.0D, -0.5D);
-        GlStateManager.rotate(-90.0F, 0.0F, 0.0F, 1.0F);
+        GlStateManager.translated(-71.5D, -9.0D, -0.5D);
+        GlStateManager.rotatef(-90.0F, 0.0F, 0.0F, 1.0F);
         RendererHelper.renderLighting(x, y - 2.0D, z, this.lastEntity.ticksExisted * 3000, 1, 0, 2.0D, layerCount - 1, 1.0D, intensity * 4.0F, clr);
         GlStateManager.popMatrix();
 
@@ -184,14 +184,14 @@ public class ItemRenderPortalGun
       if (this.lastEntity != null) {
 
         int ii = this.lastEntity.getBrightnessForRender();
-        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (ii % 65536) / 1.0F, (ii / 65536) / 1.0F);
+        OpenGlHelper.glMultiTexCoord2f(OpenGlHelper.GL_TEXTURE1, (ii % 65536) / 1.0F, (ii / 65536) / 1.0F);
       } 
 
       GlStateManager.enableBlend();
       GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
       GlStateManager.enableLighting();
 
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
       this.modelPortalGun.renderTube(0.0625F);
 

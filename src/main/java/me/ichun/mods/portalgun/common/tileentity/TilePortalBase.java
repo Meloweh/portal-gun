@@ -4,14 +4,16 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.portal.world.PortalPlacement;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityType;
 import net.minecraft.util.EnumFacing;
 
 public class TilePortalBase
@@ -20,6 +22,14 @@ public class TilePortalBase
   public HashSet<PortalPlacement> portalsToRemove = new HashSet<>();
 
   public boolean iterating;
+
+  public TilePortalBase() {
+    this(PortalGun.tilePortalBaseType);
+  }
+
+  protected TilePortalBase(TileEntityType<?> type) {
+    super(type != null ? type : TileEntityType.CHEST);
+  }
 
   public boolean onBlockRemoval() {
     if (this.world.getTileEntity(getPos()) != this)
@@ -62,7 +72,7 @@ public class TilePortalBase
 
     if (this.portals.isEmpty())
     {
-      getWorld().setBlockToAir(getPos());
+      getWorld().removeBlock(getPos());
     }
   }
 
@@ -98,7 +108,7 @@ public class TilePortalBase
     }
     if (this.portals.isEmpty()) {
 
-      getWorld().setBlockToAir(getPos());
+      getWorld().removeBlock(getPos());
     }
     else {
 
@@ -134,30 +144,30 @@ public class TilePortalBase
   }
 
 
-  public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-    super.writeToNBT(tag);
+  public NBTTagCompound write(NBTTagCompound tag) {
+    super.write(tag);
 
     for (Map.Entry<EnumFacing, PortalPlacement> e : this.portals.entrySet())
     {
-      tag.setTag("face_" + ((PortalPlacement)e.getValue()).getFaceOn().getIndex(), (NBTBase)((PortalPlacement)e.getValue()).writeToNBT(new NBTTagCompound()));
+      tag.setTag("face_" + ((PortalPlacement)e.getValue()).getFaceOn().getIndex(), (INBTBase)((PortalPlacement)e.getValue()).writeToNBT(new NBTTagCompound()));
     }
     return tag;
   }
 
 
   public NBTTagCompound getUpdateTag() {
-    return writeToNBT(new NBTTagCompound());
+    return write(new NBTTagCompound());
   }
 
 
-  public void readFromNBT(NBTTagCompound tag) {
-    super.readFromNBT(tag);
+  public void read(NBTTagCompound tag) {
+    super.read(tag);
     for (int i = 0; i < 6; i++) {
 
       if (tag.hasKey("face_" + i)) {
 
-        EnumFacing face = EnumFacing.getFront(i);
-        PortalPlacement portal = (new PortalPlacement(null)).readFromNBT(tag.getCompoundTag("face_" + i), false);
+        EnumFacing face = EnumFacing.byIndex(i);
+        PortalPlacement portal = (new PortalPlacement(null)).readFromNBT(tag.getCompound("face_" + i), false);
         if (!portal.equals(this.portals.get(portal.getFaceOn())))
         {
           this.portals.put(face, portal);
@@ -174,6 +184,6 @@ public class TilePortalBase
 
   public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
     this.portals.clear();
-    readFromNBT(pkt.getNbtCompound());
+    read(pkt.getNbtCompound());
   }
 }

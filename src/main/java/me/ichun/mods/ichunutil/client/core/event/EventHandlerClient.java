@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.client.event.RenderSpecificHandEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import net.minecraftforge.fml.relauncher.Side;
@@ -30,7 +30,7 @@ public class EventHandlerClient {
 
   @SubscribeEvent
   public void onRenderTick(TickEvent.RenderTickEvent event) {
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     this.renderTick = event.renderTickTime;
     if (event.phase == TickEvent.Phase.START) {
       ItemRenderingHelper.handlePreRender(mc);
@@ -43,15 +43,15 @@ public class EventHandlerClient {
     if (event.phase != TickEvent.Phase.END) {
       return;
     }
-    Minecraft mc = Minecraft.getMinecraft();
+    Minecraft mc = Minecraft.getInstance();
     this.hasScreen = mc.currentScreen != null;
     if (mc.world != null) {
       for (KeyBind bind : this.keyBindList) {
         bind.tick();
       }
       for (Map.Entry<KeyBinding, KeyBind> e : this.mcKeyBindList.entrySet()) {
-        if (e.getValue().keyIndex != e.getKey().getKeyCode()) {
-          e.setValue(new KeyBind(e.getKey().getKeyCode(), false, false, false, true).setIsMinecraftBind());
+        if (e.getValue().keyIndex != KeyBind.toLegacyKeyIndex(e.getKey().getKey())) {
+          e.setValue(KeyBind.fromMinecraftKeyBinding(e.getKey()));
         }
         e.getValue().tick();
       }
@@ -64,14 +64,14 @@ public class EventHandlerClient {
 
   @SubscribeEvent
   public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-    if (event.side.isClient() && event.phase == TickEvent.Phase.END) {
-      ItemRenderingHelper.handlePlayerTick(Minecraft.getMinecraft(), event.player);
+    if (event.side == net.minecraftforge.fml.LogicalSide.CLIENT && event.phase == TickEvent.Phase.END) {
+      ItemRenderingHelper.handlePlayerTick(Minecraft.getInstance(), event.player);
     }
   }
 
   @SubscribeEvent
   public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
-    Minecraft.getMinecraft().addScheduledTask((Runnable)this::onClientDisconnect);
+    Minecraft.getInstance().addScheduledTask((Runnable)this::onClientDisconnect);
   }
 
   public void onClientDisconnect() {
