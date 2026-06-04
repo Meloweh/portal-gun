@@ -32,14 +32,11 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.FurnaceRecipes;
-import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
-import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -161,7 +158,6 @@ public class EventHandlerServer {
     Vec3d center = placement.getPosition();
     Vec3d visibilityOrigin = center.add(new Vec3d(placement.getFaceOn().getDirectionVec()).scale(0.75D));
     AxisAlignedBB pullArea = new AxisAlignedBB(center.x - range, center.y - range, center.z - range, center.x + range, center.y + range, center.z + range);
-    spawnMoonPortalSuctionParticles(world, placement, center, visibilityOrigin, Math.min(PortalGun.config.moonPortalRange, 10));
     List<Entity> entities = world.getEntitiesWithinAABB(Entity.class, pullArea);
     for (Entity entity : entities) {
 
@@ -191,48 +187,6 @@ public class EventHandlerServer {
     if (this.moonPortalTick % 5 == 0)
     {
       pullBlocksIntoMoonPortal(world, placement, center, visibilityOrigin, Math.min(PortalGun.config.moonPortalRange, 10));
-    }
-  }
-
-
-  private void spawnMoonPortalSuctionParticles(WorldServer world, PortalPlacement placement, Vec3d center, Vec3d visibilityOrigin, int range) {
-    if (range <= 0 || this.moonPortalTick % 6 != 0)
-    {
-      return;
-    }
-    Vec3d normal = new Vec3d(placement.getFaceOn().getDirectionVec()).normalize();
-    Vec3d up = new Vec3d(placement.getUpDir().getDirectionVec()).normalize();
-    if (up.lengthVector() < 0.001D || Math.abs(normal.dotProduct(up)) > 0.9D)
-    {
-      up = placement.getFaceOn().getAxis() == EnumFacing.Axis.Y ? new Vec3d(0.0D, 0.0D, 1.0D) : new Vec3d(0.0D, 1.0D, 0.0D);
-    }
-    Vec3d right = normal.crossProduct(up).normalize();
-    up = right.crossProduct(normal).normalize();
-    Vec3d target = center.subtract(normal.scale(0.25D));
-    double lateralXRange = Math.max(placement.getWidth() * 0.5D, 0.5D) + range * 0.45D;
-    double lateralYRange = Math.max(placement.getHeight() * 0.5D, 0.5D) + range * 0.45D;
-    int dirtState = Block.getStateId(Blocks.DIRT.getDefaultState());
-    int spawned = 0;
-    for (int attempt = 0; attempt < 16 && spawned < 2; attempt++) {
-
-      double forward = 0.75D + world.rand.nextDouble() * Math.max(0.25D, range - 0.75D);
-      double lateralX = (world.rand.nextDouble() * 2.0D - 1.0D) * lateralXRange;
-      double lateralY = (world.rand.nextDouble() * 2.0D - 1.0D) * lateralYRange;
-      Vec3d particlePos = center.add(normal.scale(forward)).add(right.scale(lateralX)).add(up.scale(lateralY));
-      if (particlePos.distanceTo(center) > range || !canMoonPortalSee(world, visibilityOrigin, particlePos, null))
-      {
-        continue;
-      }
-
-      Vec3d pull = target.subtract(particlePos).normalize();
-      if (pull.dotProduct(normal) >= -0.05D)
-      {
-        continue;
-      }
-      double distanceFactor = Math.min(1.0D, particlePos.distanceTo(center) / Math.max(1.0D, range));
-      double speed = 0.55D + distanceFactor * 0.35D + world.rand.nextDouble() * 0.08D;
-      world.spawnParticle(EnumParticleTypes.BLOCK_DUST, particlePos.x, particlePos.y, particlePos.z, 0, pull.x * speed, pull.y * speed, pull.z * speed, 1.0D, dirtState);
-      spawned++;
     }
   }
 
