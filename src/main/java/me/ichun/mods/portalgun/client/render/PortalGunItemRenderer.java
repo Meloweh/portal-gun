@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.model.PortalGunModel;
+import me.ichun.mods.portalgun.item.PortalGunItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -36,12 +37,14 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     this.model.renderBase(poseStack, base, packedLight, overlay);
     this.model.renderBarrel(poseStack, base, packedLight, overlay);
     this.model.renderClaw(0.0F, true, poseStack, base, packedLight, overlay);
-    this.model.renderTube(poseStack, base, packedLight, overlay);
 
     float[] color = getCoreColor(stack);
     VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderCore(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
     this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+
+    VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
+    this.model.renderTube(poseStack, tube, packedLight, overlay);
 
     poseStack.popPose();
   }
@@ -101,7 +104,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static float[] getCoreColor(ItemStack stack) {
     CompoundTag tag = stack.getTag();
     boolean lastFiredBlue = tag == null || tag.getBoolean("lastFired");
-    int color = lastFiredBlue ? 0x37A6FF : 0xFF9C24;
+    int color = PortalGunItem.getPortalColour(stack, lastFiredBlue);
     return new float[] {
         ((color >> 16) & 0xFF) / 255.0F,
         ((color >> 8) & 0xFF) / 255.0F,
