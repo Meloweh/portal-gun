@@ -1,7 +1,9 @@
 {
-    "variants": {
-        "": {
-            "model": "portalgun:block/block_portal"
-        }
+  "multipart": [
+    {
+      "apply": {
+        "model": "portalgun:block/block_portal"
+      }
     }
+  ]
 }

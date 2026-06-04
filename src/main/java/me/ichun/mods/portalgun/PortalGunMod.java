@@ -1,6 +1,7 @@
 package me.ichun.mods.portalgun;
 
 import com.mojang.logging.LogUtils;
+import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
@@ -15,6 +16,7 @@ public class PortalGunMod {
   public PortalGunMod() {
     IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
     PortalGunRegistries.register(modEventBus);
+    PortalGunNetwork.register();
 
     LOGGER.info("PortalGun 1.20.1 migration bootstrap loaded");
   }

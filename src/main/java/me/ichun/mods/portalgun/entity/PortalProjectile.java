@@ -1,11 +1,12 @@
 package me.ichun.mods.portalgun.entity;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import me.ichun.mods.portalgun.block.PortalBlock;
+import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -14,7 +15,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -37,7 +37,6 @@ public class PortalProjectile extends Entity {
   private static final double SPEED = 4.99D;
   private static final int MAX_TICKS = 80;
   private static final double MAX_DISTANCE_SQUARED = 100.0D * 100.0D;
-  private static final Map<ResourceKey<Level>, Map<String, List<BlockPos>>> ACTIVE_PLACEHOLDER_PORTALS = new HashMap<>();
 
   private int portalWidth = 1;
   private int portalHeight = 2;
@@ -72,6 +71,15 @@ public class PortalProjectile extends Entity {
 
   public boolean isTypeA() {
     return entityData.get(TYPE_A);
+  }
+
+  public static boolean removePlaceholderPortals(Level level, ItemStack stack, Boolean typeA) {
+    if (typeA == null) {
+      boolean removedA = removePlaceholderPortal(level, PortalGunItem.getPortalKey(stack, true));
+      boolean removedB = removePlaceholderPortal(level, PortalGunItem.getPortalKey(stack, false));
+      return removedA || removedB;
+    }
+    return removePlaceholderPortal(level, PortalGunItem.getPortalKey(stack, typeA));
   }
 
   @Override
@@ -174,11 +182,18 @@ public class PortalProjectile extends Entity {
     }
 
     removePreviousPlaceholderPortal();
-    BlockState portalState = PortalGunRegistries.PORTAL_BLOCK.get().defaultBlockState();
-    for (BlockPos pos : portalPositions) {
+    int height = Math.max(2, portalHeight);
+    BlockState portalState = PortalGunRegistries.PORTAL_BLOCK.get().defaultBlockState()
+        .setValue(PortalBlock.FACING, face)
+        .setValue(PortalBlock.TYPE_A, isTypeA());
+    for (int i = 0; i < portalPositions.size(); i++) {
+      BlockPos pos = portalPositions.get(i);
       level().setBlock(pos, portalState, Block.UPDATE_ALL);
+      if (level().getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity) {
+        portalBlockEntity.configure(portalKey, isTypeA(), getColour(), face, extension, i, height);
+      }
     }
-    rememberPlaceholderPortal(portalPositions);
+    rememberPlaceholderPortal(portalPositions, face, extension);
     return true;
   }
 
@@ -196,21 +211,15 @@ public class PortalProjectile extends Entity {
   }
 
   private void removePreviousPlaceholderPortal() {
-    Map<String, List<BlockPos>> byKey = ACTIVE_PLACEHOLDER_PORTALS.computeIfAbsent(level().dimension(), ignored -> new HashMap<>());
-    List<BlockPos> previous = byKey.remove(portalKey);
-    if (previous == null) {
-      return;
-    }
-
-    for (BlockPos pos : previous) {
-      if (level().getBlockState(pos).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
-        level().removeBlock(pos, false);
-      }
-    }
+    removePlaceholderPortal(level(), portalKey);
   }
 
-  private void rememberPlaceholderPortal(List<BlockPos> portalPositions) {
-    ACTIVE_PLACEHOLDER_PORTALS.computeIfAbsent(level().dimension(), ignored -> new HashMap<>()).put(portalKey, List.copyOf(portalPositions));
+  private static boolean removePlaceholderPortal(Level level, String portalKey) {
+    return PortalLinkManager.removePlaceholderPortal(level, portalKey);
+  }
+
+  private void rememberPlaceholderPortal(List<BlockPos> portalPositions, Direction face, Direction extension) {
+    PortalLinkManager.registerPlaceholderPortal(level(), portalKey, isTypeA(), getColour(), face, extension, portalPositions);
   }
 
   private void updateRotationFromMotion(Vec3 movement) {

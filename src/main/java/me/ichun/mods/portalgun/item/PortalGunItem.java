@@ -5,12 +5,10 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import me.ichun.mods.portalgun.client.render.PortalGunClientItemExtensions;
-import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -57,15 +55,12 @@ public class PortalGunItem extends Item {
 
   @Override
   public InteractionResult useOn(UseOnContext context) {
-    fire(context.getLevel(), context.getPlayer(), context.getItemInHand());
     return InteractionResult.sidedSuccess(context.getLevel().isClientSide());
   }
 
   @Override
   public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-    ItemStack stack = player.getItemInHand(hand);
-    fire(level, player, stack);
-    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+    return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
   }
 
   @Override
@@ -121,6 +116,10 @@ public class PortalGunItem extends Item {
     CompoundTag tag = createBaseTag("Global", "Global", channelName);
     stack.setTag(tag);
     return stack;
+  }
+
+  public static boolean isPortalGun(ItemStack stack) {
+    return !stack.isEmpty() && stack.getItem() == PortalGunRegistries.PORTAL_GUN.get();
   }
 
   public static void setRandomTags(ItemStack stack, Player player) {
@@ -182,21 +181,5 @@ public class PortalGunItem extends Item {
     tag.putInt(TAG_GRAB_STRENGTH, 4);
     tag.putBoolean(TAG_LAST_FIRED, true);
     return tag;
-  }
-
-  private void fire(Level level, Player player, ItemStack stack) {
-    if (player == null || player.getCooldowns().isOnCooldown(this)) {
-      return;
-    }
-
-    boolean typeA = !player.isShiftKeyDown();
-    if (!level.isClientSide()) {
-      ensureTags(stack, player);
-      PortalProjectile.shoot(level, player, stack, typeA);
-      setLastFired(stack, typeA);
-      player.getCooldowns().addCooldown(this, 4);
-      level.playSound(null, player.getX(), player.getY(), player.getZ(), typeA ? PortalGunRegistries.PORTAL_GUN_FIRE_BLUE.get() : PortalGunRegistries.PORTAL_GUN_FIRE_RED.get(),
-          SoundSource.PLAYERS, 0.2F, 1.0F + (level.random.nextFloat() - level.random.nextFloat()) * 0.1F);
-    }
   }
 }

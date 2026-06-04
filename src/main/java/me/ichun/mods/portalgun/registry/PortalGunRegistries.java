@@ -1,6 +1,8 @@
 package me.ichun.mods.portalgun.registry;
 
 import me.ichun.mods.portalgun.PortalGunMod;
+import me.ichun.mods.portalgun.block.PortalBlock;
+import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import net.minecraft.resources.ResourceLocation;
@@ -11,6 +13,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -23,6 +26,7 @@ import net.minecraftforge.registries.RegistryObject;
 public final class PortalGunRegistries {
   public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, PortalGunMod.MOD_ID);
   public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, PortalGunMod.MOD_ID);
   public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, PortalGunMod.MOD_ID);
   public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, PortalGunMod.MOD_ID);
 
@@ -30,7 +34,7 @@ public final class PortalGunRegistries {
   public static final RegistryObject<Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
   public static final RegistryObject<PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
 
-  public static final RegistryObject<Block> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new Block(BlockBehaviour.Properties.of()
+  public static final RegistryObject<PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
       .mapColor(MapColor.NONE)
       .sound(SoundType.GLASS)
       .strength(-1.0F, 3600000.0F)
@@ -40,6 +44,9 @@ public final class PortalGunRegistries {
       .isRedstoneConductor((state, getter, pos) -> false)
       .isSuffocating((state, getter, pos) -> false)
       .isViewBlocking((state, getter, pos) -> false)));
+
+  public static final RegistryObject<BlockEntityType<PortalBlockEntity>> PORTAL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("portal", () ->
+      BlockEntityType.Builder.of(PortalBlockEntity::new, PORTAL_BLOCK.get()).build(null));
 
   public static final RegistryObject<EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)
@@ -70,6 +77,7 @@ public final class PortalGunRegistries {
   public static void register(IEventBus modEventBus) {
     ITEMS.register(modEventBus);
     BLOCKS.register(modEventBus);
+    BLOCK_ENTITY_TYPES.register(modEventBus);
     ENTITY_TYPES.register(modEventBus);
     SOUND_EVENTS.register(modEventBus);
     modEventBus.addListener(PortalGunRegistries::addCreativeTabContents);

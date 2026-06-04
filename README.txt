@@ -27,6 +27,7 @@ Items and models
 [ ] Portal Gun custom player arm holding transform is correct while equipped.
 [ ] Portal Gun 3D item slot offset is correct.
 [ ] Portal Gun NBT/channel tooltip data is preserved.
+[ ] Portal Gun cursor indicator renders and updates correctly while holding the Portal Gun.
 [ ] Ender Pearl Dust item model and texture work.
 [ ] Miniature Black Hole item model and texture work.
 [ ] Crafting recipes work and produce usable item stacks.

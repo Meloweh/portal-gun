@@ -9,6 +9,11 @@
   "item.portalgun.item.portalgun.name": "Portal Gun",
   "block.portalgun.block.portal.name": "Portal Block",
 
+  "key.categories.portalgun": "PortalGun",
+  "key.portalgun.grab": "Grab",
+  "key.portalgun.reset": "Reset Portals",
+  "key.portalgun.zoom": "Zoom",
+
   "portalgun.info.global": "Global Portal Gun",
   "portalgun.info.owner": "%s's Portal Gun",
   "portalgun.info.channel": "Channel: %s",
