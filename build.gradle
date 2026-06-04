@@ -82,6 +82,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalProjectileRenderer.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalRenderTypes.java'
                 include 'me/ichun/mods/portalgun/client/sound/PortalGunGrabSound.java'
                 include 'me/ichun/mods/portalgun/config/**/*.java'
                 include 'me/ichun/mods/portalgun/entity/**/*.java'

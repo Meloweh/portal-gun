@@ -19,7 +19,7 @@ public final class PortalGunClientNetworkEvents {
   @SubscribeEvent
   public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
     PortalGunClientState.clearPortalAvailability();
-    PortalLinkManager.clear();
+    PortalLinkManager.clearClient();
     grabLoopSound = null;
   }
 

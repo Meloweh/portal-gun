@@ -16,7 +16,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBlockEntity> {
-  private static final ResourceLocation OPEN_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
+  static final ResourceLocation OPEN_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
   private static final ResourceLocation OUTLINE_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
   private static final float EDGE_INSET = 0.02F;
   private static final float SURFACE_EPSILON = 0.004F;
@@ -35,7 +35,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     int heightIndex = Math.max(0, Math.min(height - 1, portal.getHeightIndex()));
     Direction widthDirection = portalWidthDirection(portal.getFacing(), portal.getExtension());
 
-    VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(OPEN_TEXTURE));
+    VertexConsumer open = buffer.getBuffer(PortalRenderTypes.portal());
     drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
 
     VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(OUTLINE_TEXTURE));

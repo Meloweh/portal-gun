@@ -52,6 +52,7 @@ public final class PortalLinkManager {
     PortalEndpoint endpoint = new PortalEndpoint(level.dimension(), portalKey, typeA, colour, facing, extension, List.copyOf(positions), averageCenter(positions));
     moonEndpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).remove(portalKey);
     PortalEndpoint previous = endpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
+    storePhysicalEndpoint(level, endpoint);
     if (!level.isClientSide() && !endpoint.equals(previous)) {
       PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, true));
     }
@@ -72,6 +73,7 @@ public final class PortalLinkManager {
     }
     MoonEndpoint previousMoon = SERVER_MOON_ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>())
         .put(portalKey, new MoonEndpoint(portalKey, typeA, colour));
+    storeMoonEndpoint(level, new MoonEndpoint(portalKey, typeA, colour));
     if (previousMoon == null) {
       PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, true));
     }
@@ -124,6 +126,7 @@ public final class PortalLinkManager {
     MoonEndpoint moonEndpoint = removeMoonEndpoint(level, portalKey);
     if (endpoint == null) {
       if (moonEndpoint != null && !level.isClientSide()) {
+        removeStoredEndpoint(level, portalKey);
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
       }
       return moonEndpoint != null;
@@ -158,6 +161,7 @@ public final class PortalLinkManager {
     if (endpoint != null && endpoint.positions().contains(pos)) {
       byKey.remove(portalKey);
       if (!level.isClientSide()) {
+        removeStoredEndpoint(level, portalKey);
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
       }
       if (byKey.isEmpty()) {
@@ -167,6 +171,7 @@ public final class PortalLinkManager {
   }
 
   public static void syncAvailabilityTo(ServerPlayer player) {
+    restoreSavedEndpoints(player.serverLevel());
     refreshPortalBlockEntities(player.level(), player.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
     for (Map<String, PortalEndpoint> endpointsByKey : SERVER_ENDPOINTS.values()) {
       for (String portalKey : endpointsByKey.keySet()) {
@@ -188,6 +193,11 @@ public final class PortalLinkManager {
     MONITORED_ENTITIES.clear();
   }
 
+  public static void clearClient() {
+    CLIENT_ENDPOINTS.clear();
+    CLIENT_MOON_ENDPOINTS.clear();
+  }
+
   public static boolean shouldSuppressBlockCollision(Entity entity, BlockPos blockPos, BlockState state, AABB collisionBox) {
     if (!canSuppressPortalCollision(entity) || state.is(PortalGunRegistries.PORTAL_BLOCK.get())) {
       return false;
@@ -195,6 +205,9 @@ public final class PortalLinkManager {
 
     Map<String, PortalEndpoint> byKey = endpoints(entity.level()).get(entity.level().dimension());
     if (!hasEndpointPair(byKey)) {
+      if (entity.level() instanceof ServerLevel serverLevel) {
+        restoreSavedEndpoints(serverLevel);
+      }
       refreshPortalBlockEntities(entity.level(), collisionBox.inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       byKey = endpoints(entity.level()).get(entity.level().dimension());
     }
@@ -239,6 +252,9 @@ public final class PortalLinkManager {
 
     Map<String, PortalEndpoint> byKey = SERVER_ENDPOINTS.get(level.dimension());
     if (!hasEndpointPair(byKey)) {
+      if (level instanceof ServerLevel serverLevel) {
+        restoreSavedEndpoints(serverLevel);
+      }
       refreshPortalBlockEntitiesAroundPlayers(level);
       byKey = SERVER_ENDPOINTS.get(level.dimension());
     }
@@ -352,9 +368,64 @@ public final class PortalLinkManager {
       endpoints.remove(level.dimension());
     }
     if (!level.isClientSide() && removed != null) {
+      removeStoredEndpoint(level, portalKey);
       PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
     }
     return removed;
+  }
+
+  private static void storePhysicalEndpoint(Level level, PortalEndpoint endpoint) {
+    if (level instanceof ServerLevel serverLevel) {
+      PortalSavedData.get(serverLevel).putPortal(endpoint);
+    }
+  }
+
+  private static void storeMoonEndpoint(Level level, MoonEndpoint endpoint) {
+    if (level instanceof ServerLevel serverLevel) {
+      PortalSavedData.get(serverLevel).putMoonPortal(endpoint);
+    }
+  }
+
+  private static void removeStoredEndpoint(Level level, String portalKey) {
+    if (level instanceof ServerLevel serverLevel) {
+      PortalSavedData.get(serverLevel).removePortal(portalKey);
+    }
+  }
+
+  private static void restoreSavedEndpoints(ServerLevel level) {
+    PortalSavedData savedData = PortalSavedData.get(level);
+    Map<String, PortalEndpoint> physicalByKey = SERVER_ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>());
+    for (PortalEndpoint endpoint : savedData.portals()) {
+      if (!endpoint.dimension().equals(level.dimension())) {
+        continue;
+      }
+      if (!isSavedEndpointStillValid(level, endpoint)) {
+        savedData.removePortal(endpoint.portalKey());
+        physicalByKey.remove(endpoint.portalKey());
+        continue;
+      }
+      PortalEndpoint previous = physicalByKey.putIfAbsent(endpoint.portalKey(), endpoint);
+      if (previous == null) {
+        PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(endpoint.portalKey(), true));
+      }
+    }
+
+    Map<String, MoonEndpoint> moonByKey = SERVER_MOON_ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>());
+    for (MoonEndpoint endpoint : savedData.moonPortals()) {
+      MoonEndpoint previous = moonByKey.putIfAbsent(endpoint.portalKey(), endpoint);
+      if (previous == null) {
+        PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(endpoint.portalKey(), true));
+      }
+    }
+  }
+
+  private static boolean isSavedEndpointStillValid(ServerLevel level, PortalEndpoint endpoint) {
+    for (BlockPos pos : endpoint.positions()) {
+      if (level.isLoaded(pos) && !level.getBlockState(pos).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static Map<ResourceKey<Level>, Map<String, PortalEndpoint>> endpoints(Level level) {
@@ -475,6 +546,9 @@ public final class PortalLinkManager {
   private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint) {
     PortalBasis basis = PortalBasis.from(endpoint);
     Vec3 center = portalPlaneCenter(endpoint);
+    if (shouldTriggerPlayerPortal(entity, endpoint, basis, center)) {
+      return true;
+    }
     if (crossesPortalInside(entity, endpoint, basis, center)) {
       return true;
     }
@@ -499,6 +573,36 @@ public final class PortalLinkManager {
     return isPlayerAtWallHandoff(entity, endpoint, center, basis, previousPosition);
   }
 
+  private static boolean shouldTriggerPlayerPortal(Entity entity, PortalEndpoint endpoint, PortalBasis basis, Vec3 center) {
+    if (!(entity instanceof ServerPlayer) || !endpoint.facing().getAxis().isHorizontal()) {
+      return false;
+    }
+    if (!isEntityMonitoredFor(entity, endpoint.portalKey())) {
+      return false;
+    }
+
+    AABB currentBox = entity.getBoundingBox();
+    if (!isEntityFullyWithinPortalSpan(currentBox, endpoint, basis)) {
+      return false;
+    }
+
+    Vec3 previousPosition = new Vec3(entity.xo, entity.yo, entity.zo);
+    double currentCoreDistance = entity.position().subtract(center).dot(basis.normal());
+    double previousCoreDistance = previousPosition.subtract(center).dot(basis.normal());
+    boolean movingIntoPortal = previousCoreDistance - currentCoreDistance > 1.0E-5D || entity.getDeltaMovement().dot(basis.normal()) < -1.0E-5D;
+    if (!movingIntoPortal) {
+      return false;
+    }
+
+    Projection currentPlane = projectAabb(currentBox, center, basis.normal());
+    AABB previousBox = currentBox.move(previousPosition.subtract(entity.position()));
+    Projection previousPlane = projectAabb(previousBox, center, basis.normal());
+    boolean crossedPlane = previousPlane.min() > PLAYER_WALL_TELEPORT_OFFSET && currentPlane.min() <= PLAYER_WALL_TELEPORT_OFFSET;
+    boolean atHandoffDepth = currentCoreDistance <= PLAYER_WALL_HANDOFF_DISTANCE && currentCoreDistance >= -PORTAL_BOUND_MARGIN
+        && currentPlane.min() <= PORTAL_COLLISION_ENTER_DISTANCE;
+    return crossedPlane || atHandoffDepth;
+  }
+
   private static boolean isPlayerAtWallHandoff(Entity entity, PortalEndpoint endpoint, Vec3 center, PortalBasis basis, Vec3 previousPosition) {
     if (!(entity instanceof ServerPlayer) || !endpoint.facing().getAxis().isHorizontal()) {
       return false;
@@ -507,7 +611,7 @@ public final class PortalLinkManager {
     double currentCoreDistance = entity.position().subtract(center).dot(basis.normal());
     double previousCoreDistance = previousPosition.subtract(center).dot(basis.normal());
     boolean nearPortalPlane = currentCoreDistance >= -PORTAL_PLANE_TRIGGER_EPSILON && currentCoreDistance <= PLAYER_WALL_HANDOFF_DISTANCE;
-    boolean movingIntoPortal = previousCoreDistance >= currentCoreDistance || entity.getDeltaMovement().dot(basis.normal()) < -1.0E-5D;
+    boolean movingIntoPortal = previousCoreDistance - currentCoreDistance > 1.0E-5D || entity.getDeltaMovement().dot(basis.normal()) < -1.0E-5D;
     return nearPortalPlane && movingIntoPortal;
   }
 
