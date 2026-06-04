@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OII",
+    "DMI",
+    "IOI"
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "M": {
+      "item": "portalgun:item_miniature_black_hole"
+    }
+  },
+  "result": {
+    "item": "portalgun:item_portalgun"
+  }
+}

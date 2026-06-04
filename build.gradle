@@ -70,6 +70,12 @@ sourceSets {
             {
                 // 1.12.2 sources are kept in place and will be ported in controlled slices.
                 include 'me/ichun/mods/portalgun/PortalGunMod.java'
+                include 'me/ichun/mods/portalgun/client/PortalGunClientEvents.java'
+                include 'me/ichun/mods/portalgun/client/model/PortalGunModel.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalProjectileRenderer.java'
+                include 'me/ichun/mods/portalgun/entity/**/*.java'
                 include 'me/ichun/mods/portalgun/item/**/*.java'
                 include 'me/ichun/mods/portalgun/registry/**/*.java'
             }

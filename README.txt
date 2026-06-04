@@ -6,9 +6,9 @@ Mark a feature as confirmed only after testing it in-game on the migrated branch
 
 Current migration baseline
 --------------------------
-[ ] Mod launches on 1.20.1 client.
-[ ] Mod loads in an integrated singleplayer world.
-[ ] No PortalGun-specific registry, model, texture, recipe, or sound errors in latest.log.
+[x] Mod launches on 1.20.1 client.
+[x] Mod loads in an integrated singleplayer world.
+[x] No PortalGun-specific registry, model, texture, recipe, or sound errors in latest.log.
 [ ] Existing 1.12.2 behavior is intentionally matched or any changed behavior is documented.
 
 Items and models
@@ -19,8 +19,13 @@ Items and models
 [ ] Portal Gun item model uses the correct texture, not the vanilla block atlas fallback.
 [ ] Portal Gun renders correctly in first person.
 [ ] Portal Gun renders correctly in third person.
+[ ] Portal Gun offset on the player's arm is correct in third-person/F5 view.
 [ ] Portal Gun 3D model texture is correct in all held/rendered contexts.
+[ ] Portal Gun light source/glow effect renders correctly.
+[ ] Portal Gun small orange LED renders correctly.
 [ ] Portal Gun equip, idle, shoot, and grab-fail shake animations work.
+[ ] Portal Gun custom player arm holding transform is correct while equipped.
+[ ] Portal Gun 3D item slot offset is correct.
 [ ] Portal Gun NBT/channel tooltip data is preserved.
 [ ] Ender Pearl Dust item model and texture work.
 [ ] Miniature Black Hole item model and texture work.
@@ -29,6 +34,7 @@ Items and models
 Portal shooting and projectiles
 -------------------------------
 [ ] Portal gun input fires the correct blue/orange shot.
+[ ] Temporary right-click/sneak-right-click firing bridge is replaced with the original configurable mouse/key handling.
 [ ] Shot projectile or bubble effect is visible.
 [ ] Shot projectile has the expected sounds.
 [ ] Shot collision works on valid portal surfaces.
@@ -39,6 +45,7 @@ Portal shooting and projectiles
 
 Portal blocks and visibility
 ----------------------------
+[ ] Temporary visible portal marker is replaced by the real multi-block portal placement/rendering system.
 [ ] Portal blocks are placed at the expected location and orientation.
 [ ] Portal outline/open/close textures render correctly.
 [ ] Portal visibility works from both sides where applicable.
