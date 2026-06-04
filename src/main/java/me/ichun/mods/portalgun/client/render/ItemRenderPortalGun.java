@@ -8,6 +8,7 @@ import me.ichun.mods.ichunutil.client.model.item.ModelBaseWrapper;
 import me.ichun.mods.ichunutil.client.render.RendererHelper;
 import me.ichun.mods.ichunutil.common.grab.GrabHandler;
 import me.ichun.mods.ichunutil.common.item.ItemHandler;
+import me.ichun.mods.portalgun.client.core.EventHandlerClient;
 import me.ichun.mods.portalgun.client.model.ModelPortalGun;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.portal.PortalGunGrabHandler;
@@ -85,8 +86,23 @@ public class ItemRenderPortalGun
           GlStateManager.translate(-0.2F * firingOffset, 0.0F, 0.0F);
         }
 
-        GlStateManager.rotate(-5.0F * ((ItemHandler.getHandSide(this.lastEntity, ItemHandler.getUsableDualHandedItem(this.lastEntity)) == EnumHandSide.LEFT) ? -firingOffset : firingOffset), 0.0F, 1.0F, 0.0F);
+        EnumHandSide handSide = ItemHandler.getHandSide(this.lastEntity, ItemHandler.getUsableDualHandedItem(this.lastEntity));
+        float side = (handSide == EnumHandSide.LEFT) ? -1.0F : 1.0F;
+        GlStateManager.rotate(-5.0F * side * firingOffset, 0.0F, 1.0F, 0.0F);
         GlStateManager.rotate(-10.0F * firingOffset, 0.0F, 0.0F, 1.0F);
+
+        float grabFailShake = PortalGun.eventHandlerClient.getGrabFailShakeProgress(renderTick);
+        if (grabFailShake > 0.0F)
+        {
+          float elapsed = (1.0F - grabFailShake) * EventHandlerClient.GRAB_FAIL_SHAKE_DURATION;
+          float wave = (float)Math.sin(elapsed * 3.2F);
+          float bounce = (float)Math.sin(elapsed * 5.4F);
+          float fade = grabFailShake * grabFailShake;
+          GlStateManager.translate(0.018F * side * wave * fade, 0.006F * bounce * fade, -0.012F * fade);
+          GlStateManager.rotate(1.8F * side * wave * fade, 0.0F, 1.0F, 0.0F);
+          GlStateManager.rotate(1.2F * bounce * fade, 1.0F, 0.0F, 0.0F);
+          GlStateManager.rotate(-1.3F * side * wave * fade, 0.0F, 0.0F, 1.0F);
+        }
       } 
 
       this.modelPortalGun.renderBase(0.0625F);
