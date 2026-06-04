@@ -12,7 +12,7 @@ import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.EntityTr
 import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.WorldPortal;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.portal.world.PortalPlacement;
-import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
+import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
@@ -35,14 +35,15 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
 public class TileEntityRendererPortalMaster
-  extends TileEntityRenderer<TilePortalMaster> {
+  extends TileEntityRenderer<TilePortalBase> {
   public static final ResourceLocation texPortalOpen = new ResourceLocation("portalgun", "textures/blocks/portalopen.png");
   public static final ResourceLocation texPortalClosed = new ResourceLocation("portalgun", "textures/blocks/portalclose.png");
   public static final ResourceLocation texPortalOutline = new ResourceLocation("portalgun", "textures/blocks/portaloutline.png");
   public static final ResourceLocation texPortalOutlineFancy = new ResourceLocation("portalgun", "textures/blocks/portaloutlinefancy.png");
 
 
-  public void render(TilePortalMaster selfTe, double x, double y, double z, float partialTick, int destroyStage, float alpha) {
+  @Override
+  public void render(TilePortalBase selfTe, double x, double y, double z, float partialTick, int destroyStage) {
     Minecraft mc = Minecraft.getInstance();
 
     int renderPass = MinecraftForgeClient.getRenderPass();
@@ -56,6 +57,15 @@ public class TileEntityRendererPortalMaster
     for (Map.Entry<EnumFacing, PortalPlacement> e : (Iterable<Map.Entry<EnumFacing, PortalPlacement>>)selfTe.portals.entrySet()) {
 
       PortalPlacement self = e.getValue();
+      self.setWorld(selfTe.getWorld());
+      if (!self.hasPair() && self.getPortal().getPair() != null) {
+
+        PortalPlacement pair = self.getPortal().getPair().getPortalPlacement(selfTe.getWorld());
+        if (pair != null)
+        {
+          self.setPortalPair(pair.getPortal());
+        }
+      }
       if (!self.getPortal().getPos().equals(selfTe.getPos()) || !self.setup) {
         continue;
       }

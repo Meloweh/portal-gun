@@ -242,6 +242,13 @@ public class PortalGunHelper {
           }
           world.setBlockState(portal.getPos(), ((BlockPortal)PortalGun.blockPortal).getStateFromMeta(1), 2);
           te = world.getTileEntity(portal.getPos());
+          // 1.13 BlockContainer creates tiles without state, so upgrade the master tile explicitly.
+          if (!(te instanceof TilePortalMaster)) {
+
+            TilePortalMaster master = new TilePortalMaster();
+            world.setTileEntity(portal.getPos(), (TileEntity)master);
+            te = master;
+          }
           if (te instanceof TilePortalMaster)
           {
             TilePortalMaster pm = (TilePortalMaster)te;

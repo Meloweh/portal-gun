@@ -9,6 +9,7 @@ import me.ichun.mods.portalgun.common.block.BlockPortal;
 import me.ichun.mods.portalgun.common.core.SoundIndex;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
+import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -287,6 +288,12 @@ public class PortalPlacement
         } 
       }
       TileEntity te = this.world.getTileEntity(pos);
+      if (pos.equals(this.portalSpots[0]) && !(te instanceof TilePortalMaster)) {
+
+        TilePortalMaster master = new TilePortalMaster();
+        this.world.setTileEntity(pos, (TileEntity)master);
+        te = master;
+      }
       if (te instanceof TilePortalBase) {
 
         ((TilePortalBase)te).addPortal(this);

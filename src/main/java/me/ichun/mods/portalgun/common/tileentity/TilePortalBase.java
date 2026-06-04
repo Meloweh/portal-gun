@@ -4,9 +4,12 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import me.ichun.mods.ichunutil.common.module.worldportals.common.WorldPortals;
+import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.WorldPortal;
 import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.portal.info.PortalInfo;
 import me.ichun.mods.portalgun.common.portal.world.PortalPlacement;
+import net.minecraft.client.Minecraft;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
@@ -15,6 +18,9 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityType;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
 public class TilePortalBase
   extends TileEntity {
@@ -168,6 +174,7 @@ public class TilePortalBase
 
         EnumFacing face = EnumFacing.byIndex(i);
         PortalPlacement portal = (new PortalPlacement(null)).readFromNBT(tag.getCompound("face_" + i), false);
+        portal.setWorld(this.world);
         if (!portal.equals(this.portals.get(portal.getFaceOn())))
         {
           this.portals.put(face, portal);
@@ -183,7 +190,86 @@ public class TilePortalBase
 
 
   public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
+    if (this.world != null && this.world.isRemote)
+    {
+      releaseClientViewFrustums();
+    }
     this.portals.clear();
     read(pkt.getNbtCompound());
+    triggerFirstUpdate();
+  }
+
+
+  public void validate() {
+    super.validate();
+    triggerFirstUpdate();
+  }
+
+
+  public void remove() {
+    super.remove();
+    if (this.world != null && this.world.isRemote)
+    {
+      releaseClientViewFrustums();
+    }
+  }
+
+
+  public void onChunkUnload() {
+    if (this.world != null && this.world.isRemote)
+    {
+      releaseClientViewFrustums();
+    }
+  }
+
+
+  public void triggerFirstUpdate() {
+    for (Map.Entry<EnumFacing, PortalPlacement> e : this.portals.entrySet())
+    {
+      ((PortalPlacement)e.getValue()).forceFirstUpdate();
+    }
+  }
+
+
+  @SideOnly(Side.CLIENT)
+  public AxisAlignedBB getRenderBoundingBox() {
+    AxisAlignedBB aabb = null;
+
+    for (Map.Entry<EnumFacing, PortalPlacement> e : this.portals.entrySet()) {
+
+      if (aabb == null) {
+
+        aabb = ((PortalPlacement)e.getValue()).getPlane();
+
+        continue;
+      } 
+      aabb = aabb.union(((PortalPlacement)e.getValue()).getPlane());
+    } 
+
+
+    if (aabb == null)
+    {
+      aabb = new AxisAlignedBB(getPos().getX() + 0.5D, getPos().getY() + 0.5D, getPos().getZ() + 0.5D, getPos().getX() + 0.5D, getPos().getY() + 0.5D, getPos().getZ() + 0.5D);
+    }
+
+    return aabb;
+  }
+
+
+  @SideOnly(Side.CLIENT)
+  public boolean shouldRenderInPass(int pass) {
+    return (((Minecraft.getInstance()).gameSettings.fancyGraphics && PortalGun.config.fancyPortals == 1 && pass == 1) || pass == 0);
+  }
+
+
+  private void releaseClientViewFrustums() {
+    if (WorldPortals.eventHandlerClient == null || WorldPortals.eventHandlerClient.renderGlobalProxy == null)
+    {
+      return;
+    }
+    for (Map.Entry<EnumFacing, PortalPlacement> e : this.portals.entrySet())
+    {
+      WorldPortals.eventHandlerClient.renderGlobalProxy.releaseViewFrustum((WorldPortal)e.getValue());
+    }
   }
 }

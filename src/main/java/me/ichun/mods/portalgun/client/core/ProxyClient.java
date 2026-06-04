@@ -8,7 +8,7 @@ import me.ichun.mods.portalgun.common.PortalGun;
 import me.ichun.mods.portalgun.common.core.ProxyCommon;
 import me.ichun.mods.portalgun.common.entity.EntityPortalProjectile;
 import me.ichun.mods.portalgun.common.item.ItemPortalGun;
-import me.ichun.mods.portalgun.common.tileentity.TilePortalMaster;
+import me.ichun.mods.portalgun.common.tileentity.TilePortalBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.tileentity.TileEntityRenderer;
 import net.minecraftforge.common.MinecraftForge;
@@ -26,7 +26,7 @@ public class ProxyClient
     MinecraftForge.EVENT_BUS.register(PortalGun.eventHandlerClient);
     FMLJavaModLoadingContext.get().getModEventBus().register(PortalGun.eventHandlerClient);
 
-    ClientRegistry.bindTileEntitySpecialRenderer(TilePortalMaster.class, (TileEntityRenderer)new TileEntityRendererPortalMaster());
+    ClientRegistry.bindTileEntitySpecialRenderer(TilePortalBase.class, (TileEntityRenderer)new TileEntityRendererPortalMaster());
     RenderingRegistry.registerEntityRenderingHandler(EntityPortalProjectile.class, (IRenderFactory)new RenderPortalProjectile.RenderFactory());
 
     ItemRenderingHelper.registerSwingProofItem(new ItemRenderingHelper.SwingProofHandler(ItemPortalGun.class, new EquipPortalGunHandler()));
