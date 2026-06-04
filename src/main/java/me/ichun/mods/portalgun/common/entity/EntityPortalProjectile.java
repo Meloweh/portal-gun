@@ -18,6 +18,7 @@ import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.INBTBase;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.PacketBuffer;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
@@ -30,10 +31,11 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Rotations;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
-public class EntityPortalProjectile extends Entity {
+public class EntityPortalProjectile extends Entity implements IEntityAdditionalSpawnData {
   private static final DataParameter<Integer> COLOUR = EntityDataManager.createKey(EntityPortalProjectile.class, DataSerializers.VARINT);
   private static final DataParameter<Integer> SHOOTER = EntityDataManager.createKey(EntityPortalProjectile.class, DataSerializers.VARINT);
   private static final DataParameter<Integer> DISTANCE = EntityDataManager.createKey(EntityPortalProjectile.class, DataSerializers.VARINT);
@@ -132,7 +134,6 @@ public class EntityPortalProjectile extends Entity {
 
       if (this.age == 0) {
 
-        setLocationAndAngles(((BlockPos)getDataManager().get(SPAWN_POS)).getX(), ((BlockPos)getDataManager().get(SPAWN_POS)).getY(), ((BlockPos)getDataManager().get(SPAWN_POS)).getZ(), this.rotationYaw, this.rotationPitch);
         this.motionX = ((Rotations)getDataManager().get(VELOCITY)).getX();
         this.motionY = ((Rotations)getDataManager().get(VELOCITY)).getY();
         this.motionZ = ((Rotations)getDataManager().get(VELOCITY)).getZ();
@@ -303,6 +304,35 @@ public class EntityPortalProjectile extends Entity {
     tag.setInt("portalWidth", this.portalWidth);
     tag.setInt("portalHeight", this.portalHeight);
     tag.setTag("portalInfo", (INBTBase)this.portalInfo.writeToNBT(new NBTTagCompound()));
+  }
+
+
+  public void writeSpawnData(PacketBuffer buffer) {
+    buffer.writeInt(getColour());
+    buffer.writeInt(((Integer)getDataManager().get(SHOOTER)).intValue());
+    buffer.writeInt(((Integer)getDataManager().get(DISTANCE)).intValue());
+    buffer.writeBlockPos((BlockPos)getDataManager().get(SPAWN_POS));
+    Rotations velocity = (Rotations)getDataManager().get(VELOCITY);
+    buffer.writeFloat(velocity.getX());
+    buffer.writeFloat(velocity.getY());
+    buffer.writeFloat(velocity.getZ());
+    buffer.writeInt(this.portalWidth);
+    buffer.writeInt(this.portalHeight);
+  }
+
+
+  public void readSpawnData(PacketBuffer buffer) {
+    getDataManager().set(COLOUR, Integer.valueOf(buffer.readInt()));
+    getDataManager().set(SHOOTER, Integer.valueOf(buffer.readInt()));
+    getDataManager().set(DISTANCE, Integer.valueOf(buffer.readInt()));
+    getDataManager().set(SPAWN_POS, buffer.readBlockPos());
+    Rotations velocity = new Rotations(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+    getDataManager().set(VELOCITY, velocity);
+    this.motionX = velocity.getX();
+    this.motionY = velocity.getY();
+    this.motionZ = velocity.getZ();
+    this.portalWidth = buffer.readInt();
+    this.portalHeight = buffer.readInt();
   }
 
 

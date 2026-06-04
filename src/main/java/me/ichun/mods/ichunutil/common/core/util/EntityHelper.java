@@ -67,7 +67,7 @@ public class EntityHelper {
   }
 
   private static boolean canRayTraceBlock(IBlockState state, IBlockReader world, BlockPos pos, boolean stopOnLiquid) {
-    return (stopOnLiquid && state.getMaterial().isLiquid()) || !state.getRaytraceShape(world, pos).isEmpty();
+    return (stopOnLiquid && state.getMaterial().isLiquid()) || !state.getShape(world, pos).isEmpty();
   }
 
 
