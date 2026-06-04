@@ -242,6 +242,26 @@ public class EntityBlock extends Entity {
   }
 
 
+  @Override
+  public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int posRotationIncrements, boolean teleport) {
+    if (this.world.isRemote && GrabHandler.isGrabbed(this, Side.CLIENT))
+    {
+      return;
+    }
+    super.setPositionAndRotationDirect(x, y, z, yaw, pitch, posRotationIncrements, teleport);
+  }
+
+
+  @Override
+  public void setVelocity(double x, double y, double z) {
+    if (this.world.isRemote && GrabHandler.isGrabbed(this, Side.CLIENT))
+    {
+      return;
+    }
+    super.setVelocity(x, y, z);
+  }
+
+
   protected void entityInit() {
     getDataManager().register(ROT_YAW, Float.valueOf(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac));
     getDataManager().register(ROT_PITCH, Float.valueOf(this.rand.nextFloat() * 2.0F * maxRotFac - maxRotFac));
@@ -334,12 +354,12 @@ public class EntityBlock extends Entity {
     this.prevMotionY = this.motionY;
     this.prevMotionZ = this.motionZ;
 
-    if (!grabbed)
-    {
-      this.motionY -= 0.06D;
-    }
+    if (!grabbed) {
 
-    move(MoverType.SELF, this.motionX, this.motionY, this.motionZ);
+      this.motionY -= 0.06D;
+
+      move(MoverType.SELF, this.motionX, this.motionY, this.motionZ);
+    }
 
     boolean setBlock = false;
 
@@ -501,9 +521,12 @@ public class EntityBlock extends Entity {
       } 
     } 
 
-    this.motionX *= 0.95D;
-    this.motionY *= 0.95D;
-    this.motionZ *= 0.95D;
+    if (!grabbed) {
+
+      this.motionX *= 0.95D;
+      this.motionY *= 0.95D;
+      this.motionZ *= 0.95D;
+    }
   }
 
 

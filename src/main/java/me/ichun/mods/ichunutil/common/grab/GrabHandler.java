@@ -3,6 +3,7 @@ package me.ichun.mods.ichunutil.common.grab;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
+import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.grab.handlers.GrabbedEntityBlockHandler;
 import me.ichun.mods.ichunutil.common.grab.handlers.GrabbedFallingBlockHandler;
 import me.ichun.mods.ichunutil.common.grab.handlers.GrabbedFireballHandler;
@@ -30,6 +31,7 @@ public class GrabHandler
   public boolean forceTerminate;
   public boolean terminated;
   public int time;
+  protected Vec3d lastGrabMotion = new Vec3d(0.0D, 0.0D, 0.0D);
 
   public GrabHandler(EntityLivingBase grabber, Entity grabbed, float distance) {
     this.identifier = RandomStringUtils.randomAscii(20);
@@ -52,13 +54,7 @@ public class GrabHandler
   public void update() {
     this.time++;
 
-    Vec3d pos = EntityHelper.getEntityPositionEyes((Entity)this.grabber, 1.0F);
-    this.grabber.rotationYawHead += this.yawTweak;
-    this.grabber.rotationPitch += this.pitchTweak;
-    Vec3d look = this.grabber.getLookVec();
-    this.grabber.rotationYawHead -= this.yawTweak;
-    this.grabber.rotationPitch -= this.pitchTweak;
-    Vec3d grabPos = new Vec3d(pos.x + look.x * this.grabDistance, pos.y + look.y * this.grabDistance, pos.z + look.z * this.grabDistance);
+    Vec3d grabPos = getGrabPosition();
 
     float distTolerance = grabToleranceTillTeleport();
     if (distTolerance > 0.0F && this.grabbed.getDistance(grabPos.x, grabPos.y, grabPos.z) > distTolerance) {
@@ -72,9 +68,11 @@ public class GrabHandler
       this.grabbed.move(MoverType.SELF, this.grabbed.motionX, this.grabbed.motionY, this.grabbed.motionZ);
       this.grabbed.setLocationAndAngles(this.grabbed.posX, this.grabbed.posY, this.grabbed.posZ, this.grabbed.rotationYaw, this.grabbed.rotationPitch);
     } 
-    double motionX = grabPos.x - this.grabbed.posX;
-    double motionY = grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D;
-    double motionZ = grabPos.z - this.grabbed.posZ;
+    Vec3d requestedMotion = getMotionToGrabPosition(grabPos);
+    this.lastGrabMotion = requestedMotion;
+    double motionX = requestedMotion.x;
+    double motionY = requestedMotion.y;
+    double motionZ = requestedMotion.z;
     double immediateMoveFactor = immediateGrabMoveFactor();
     if (immediateMoveFactor > 0.0D) {
 
@@ -84,12 +82,16 @@ public class GrabHandler
       }
       this.grabbed.move(MoverType.SELF, motionX * immediateMoveFactor, motionY * immediateMoveFactor, motionZ * immediateMoveFactor);
 
-      motionX = grabPos.x - this.grabbed.posX;
-      motionY = grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D;
-      motionZ = grabPos.z - this.grabbed.posZ;
+      Vec3d residualMotion = getMotionToGrabPosition(grabPos);
+      motionX = residualMotion.x;
+      motionY = residualMotion.y;
+      motionZ = residualMotion.z;
     }
     EntityHelper.setVelocity(this.grabbed, motionX, motionY, motionZ);
-    this.grabbed.velocityChanged = true;
+    if (!(this.grabbed instanceof EntityBlock))
+    {
+      this.grabbed.velocityChanged = true;
+    }
     this.grabbed.fallDistance = -((float)(this.grabbed.motionY * this.grabbed.motionY));
     this.grabbed.onGround = false;
     this.grabbed.isAirBorne = true;
@@ -101,6 +103,22 @@ public class GrabHandler
         handler.handle(this);
       }
     } 
+  }
+
+
+  protected Vec3d getGrabPosition() {
+    Vec3d pos = EntityHelper.getEntityPositionEyes((Entity)this.grabber, 1.0F);
+    this.grabber.rotationYawHead += this.yawTweak;
+    this.grabber.rotationPitch += this.pitchTweak;
+    Vec3d look = this.grabber.getLookVec();
+    this.grabber.rotationYawHead -= this.yawTweak;
+    this.grabber.rotationPitch -= this.pitchTweak;
+    return new Vec3d(pos.x + look.x * this.grabDistance, pos.y + look.y * this.grabDistance, pos.z + look.z * this.grabDistance);
+  }
+
+
+  protected Vec3d getMotionToGrabPosition(Vec3d grabPos) {
+    return new Vec3d(grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
   }
 
 

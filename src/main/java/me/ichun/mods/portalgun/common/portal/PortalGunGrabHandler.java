@@ -16,6 +16,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.SoundCategory;
+import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -53,7 +54,7 @@ public class PortalGunGrabHandler extends GrabHandler {
 
 
   protected double immediateGrabMoveFactor() {
-    return this.grabbed instanceof EntityBlock ? 0.0D : 0.75D;
+    return 0.75D;
   }
 
 
@@ -66,7 +67,9 @@ public class PortalGunGrabHandler extends GrabHandler {
 
 
   public void terminate() {
+    setup();
     super.terminate();
+    applyReleaseThrow();
     if (this.currentItem.getItem() == PortalGun.itemPortalGun) {
 
       if (this.grabber.world.isRemote)
@@ -87,6 +90,30 @@ public class PortalGunGrabHandler extends GrabHandler {
     {
       PortalGun.channel.sendToAll((AbstractPacket)new PacketGrabEvent(this.identifier, this.grabberId, this.grabbedId, this.grabDistance, false));
     }
+  }
+
+
+  private void applyReleaseThrow() {
+    if (this.grabber == null || this.grabbed == null || this.grabber.world.isRemote || this.grabbed.isDead || !this.grabber.isEntityAlive())
+    {
+      return;
+    }
+    ItemStack is = ItemHandler.getUsableDualHandedItem(this.grabber);
+    if (is.isEmpty() || is.getItem() != PortalGun.itemPortalGun || this.grabbed.getDistance((Entity)this.grabber) > this.grabDistance + grabToleranceTillTeleport() * 1.25D)
+    {
+      return;
+    }
+
+    Vec3d currentMotion = getMotionToGrabPosition(getGrabPosition());
+    Vec3d releaseMotion = currentMotion.lengthVector() > this.lastGrabMotion.lengthVector() ? currentMotion : this.lastGrabMotion;
+    if (releaseMotion.lengthVector() < 0.01D)
+    {
+      return;
+    }
+    EntityHelper.setVelocity(this.grabbed, releaseMotion.x, releaseMotion.y, releaseMotion.z);
+    this.grabbed.velocityChanged = true;
+    this.grabbed.onGround = false;
+    this.grabbed.isAirBorne = true;
   }
 
 

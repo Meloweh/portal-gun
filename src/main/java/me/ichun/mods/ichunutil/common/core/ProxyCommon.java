@@ -27,7 +27,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 
 public class ProxyCommon {
   public void preInit() {
-    EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, iChunUtil.instance, 160, 20, true);
+    EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, iChunUtil.instance, 160, 3, true);
     iChunUtil.channel = new PacketChannel("ichunutil", PacketBlockEntityData.class, PacketRequestBlockEntityData.class);
     MinecraftForge.EVENT_BUS.register(new EventHandlerServer());
   }
