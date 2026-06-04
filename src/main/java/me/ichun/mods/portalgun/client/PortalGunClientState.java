@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class PortalGunClientState {
   private static final Set<String> AVAILABLE_PORTALS = new HashSet<>();
+  private static boolean grabLoopActive;
 
   private PortalGunClientState() {}
 
@@ -23,6 +24,15 @@ public final class PortalGunClientState {
 
   public static void clearPortalAvailability() {
     AVAILABLE_PORTALS.clear();
+    grabLoopActive = false;
+  }
+
+  public static void setGrabLoopActive(boolean active) {
+    grabLoopActive = active;
+  }
+
+  public static boolean isGrabLoopActive() {
+    return grabLoopActive;
   }
 
   public static void applyLocalAction(ItemStack stack, PortalGunActionPacket.Action action) {

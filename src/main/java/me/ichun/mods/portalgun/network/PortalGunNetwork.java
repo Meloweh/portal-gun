@@ -42,6 +42,13 @@ public final class PortalGunNetwork {
         PortalAvailabilityPacket::handle,
         Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
+    CHANNEL.registerMessage(nextPacketId++,
+        PortalGrabStatusPacket.class,
+        PortalGrabStatusPacket::encode,
+        PortalGrabStatusPacket::decode,
+        PortalGrabStatusPacket::handle,
+        Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
     registered = true;
   }
 
@@ -50,6 +57,10 @@ public final class PortalGunNetwork {
   }
 
   public static void sendToPlayer(ServerPlayer player, PortalAvailabilityPacket packet) {
+    CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+  }
+
+  public static void sendToPlayer(ServerPlayer player, PortalGrabStatusPacket packet) {
     CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
   }
 

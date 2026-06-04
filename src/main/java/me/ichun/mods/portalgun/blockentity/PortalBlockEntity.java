@@ -47,6 +47,7 @@ public class PortalBlockEntity extends BlockEntity {
     this.pieceIndex = heightIndex;
     this.portalHeight = Math.max(2, portalHeight);
     setChanged();
+    syncPortalEndpoint();
     if (level != null && !level.isClientSide()) {
       level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
@@ -105,6 +106,7 @@ public class PortalBlockEntity extends BlockEntity {
     portalWidth = Math.max(1, tag.contains("portalWidth") ? tag.getInt("portalWidth") : 1);
     pieceIndex = tag.contains("pieceIndex") ? tag.getInt("pieceIndex") : heightIndex;
     portalHeight = Math.max(2, tag.contains("portalHeight") ? tag.getInt("portalHeight") : 2);
+    syncPortalEndpoint();
   }
 
   @Override
@@ -130,7 +132,11 @@ public class PortalBlockEntity extends BlockEntity {
   @Override
   public void onLoad() {
     super.onLoad();
-    if (level != null && !level.isClientSide()) {
+    syncPortalEndpoint();
+  }
+
+  private void syncPortalEndpoint() {
+    if (level != null) {
       PortalLinkManager.registerFromBlockEntity(level, this);
     }
   }

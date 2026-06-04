@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "me.ichun.mods.portalgun.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BlockCollisionsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

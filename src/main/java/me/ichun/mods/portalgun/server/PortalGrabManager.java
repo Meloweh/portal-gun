@@ -1,0 +1,343 @@
+package me.ichun.mods.portalgun.server;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import me.ichun.mods.portalgun.config.PortalGunConfig;
+import me.ichun.mods.portalgun.entity.PortalProjectile;
+import me.ichun.mods.portalgun.item.PortalGunItem;
+import me.ichun.mods.portalgun.network.PortalGrabStatusPacket;
+import me.ichun.mods.portalgun.network.PortalGunNetwork;
+import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+public final class PortalGrabManager {
+  private static final Map<UUID, GrabState> ACTIVE_GRABS = new HashMap<>();
+  private static final double TRACE_DISTANCE = 5.0D;
+  private static final double BASE_GRAB_DISTANCE = 3.5D;
+  private static final double MAX_GRAB_DISTANCE = 6.0D;
+  private static final double GRAB_TOLERANCE = 5.0D;
+  private static final double IMMEDIATE_MOVE_FACTOR = 0.75D;
+  private static final double BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD = 0.075D;
+
+  private PortalGrabManager() {}
+
+  public static boolean toggleGrab(ServerPlayer player, ItemStack stack) {
+    GrabState activeGrab = ACTIVE_GRABS.remove(player.getUUID());
+    if (activeGrab != null) {
+      releaseGrab(activeGrab, true);
+      return true;
+    }
+
+    PortalGunItem.ensureTags(stack, player);
+    int strength = PortalGunItem.getGrabStrength(stack);
+    GrabTarget target = findGrabTarget(player, strength);
+    if (target == null) {
+      return false;
+    }
+
+    double distance = BASE_GRAB_DISTANCE;
+    double width = target.entity().getBbWidth();
+    if (width > 2.0D) {
+      distance = Mth.clamp(BASE_GRAB_DISTANCE + width - 2.0D, BASE_GRAB_DISTANCE, MAX_GRAB_DISTANCE);
+    }
+
+    stopExistingGrabFor(target.entity());
+    GrabState grab = new GrabState(player, target.entity(), target.blockEntity(), distance);
+    ACTIVE_GRABS.put(player.getUUID(), grab);
+    target.entity().setNoGravity(true);
+    target.entity().setDeltaMovement(Vec3.ZERO);
+    target.entity().hasImpulse = true;
+    PortalGunNetwork.sendToPlayer(player, new PortalGrabStatusPacket(true));
+    play(player, PortalGunRegistries.OBJECT_USE_START.get());
+    return true;
+  }
+
+  public static void tick(ServerLevel level) {
+    Iterator<Map.Entry<UUID, GrabState>> iterator = ACTIVE_GRABS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      GrabState grab = iterator.next().getValue();
+      if (grab.player().level() != level) {
+        continue;
+      }
+
+      if (shouldStop(grab)) {
+        releaseGrab(grab, false);
+        iterator.remove();
+        continue;
+      }
+
+      updateGrab(grab);
+    }
+  }
+
+  public static void clear() {
+    ACTIVE_GRABS.clear();
+  }
+
+  private static GrabTarget findGrabTarget(ServerPlayer player, int strength) {
+    if (PortalGunConfig.ENTITY_GRAB_WEIGHT_BASE.get() <= 0) {
+      return null;
+    }
+
+    Level level = player.level();
+    Vec3 eye = player.getEyePosition();
+    Vec3 look = player.getLookAngle().normalize();
+    Vec3 traceEnd = eye.add(look.scale(TRACE_DISTANCE));
+    BlockHitResult blockHit = level.clip(new ClipContext(eye, traceEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+    Vec3 effectiveEnd = blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : traceEnd;
+
+    Entity entity = findEntityTarget(level, player, eye, effectiveEnd, strength);
+    if (entity != null) {
+      return new GrabTarget(entity, false);
+    }
+
+    if (blockHit.getType() != HitResult.Type.BLOCK || strength <= 1) {
+      return null;
+    }
+
+    FallingBlockEntity blockEntity = createGrabbedBlock(player, blockHit.getBlockPos(), strength);
+    return blockEntity == null ? null : new GrabTarget(blockEntity, true);
+  }
+
+  private static Entity findEntityTarget(Level level, ServerPlayer player, Vec3 start, Vec3 end, int strength) {
+    Entity nearest = null;
+    double nearestDistance = start.distanceToSqr(end);
+    AABB searchBounds = player.getBoundingBox().expandTowards(end.subtract(start)).inflate(1.0D);
+    for (Entity candidate : level.getEntities(player, searchBounds, entity -> canGrabEntity(entity, strength))) {
+      AABB pickBox = candidate.getBoundingBox().inflate(candidate.getPickRadius() + 0.35D);
+      Optional<Vec3> clip = pickBox.clip(start, end);
+      if (pickBox.contains(start)) {
+        return candidate;
+      }
+      if (clip.isEmpty()) {
+        continue;
+      }
+
+      double distance = start.distanceToSqr(clip.get());
+      if (distance < nearestDistance) {
+        nearest = candidate;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  private static boolean canGrabEntity(Entity entity, int strength) {
+    if (!entity.isAlive() || !entity.isPickable() || entity instanceof Player || entity instanceof PortalProjectile || entity.isPassenger() || entity.isVehicle()) {
+      return false;
+    }
+
+    double configuredWeightScale = PortalGunConfig.ENTITY_GRAB_WEIGHT_BASE.get() / 100.0D;
+    if (configuredWeightScale <= 0.0D) {
+      return false;
+    }
+
+    double volumeScale = Math.cbrt(entity.getBbHeight() * entity.getBbWidth() * entity.getBbWidth());
+    double maxScale = switch (Mth.clamp(strength, 1, 4)) {
+      case 1 -> 1.0D;
+      case 2 -> 1.5D;
+      case 3 -> 2.25D;
+      default -> 3.0D;
+    };
+    return volumeScale < maxScale * configuredWeightScale;
+  }
+
+  private static FallingBlockEntity createGrabbedBlock(ServerPlayer player, BlockPos pos, int strength) {
+    ServerLevel level = player.serverLevel();
+    BlockState state = level.getBlockState(pos);
+    if (state.isAir() || state.is(PortalGunRegistries.PORTAL_BLOCK.get()) || state.liquid() || state.getDestroySpeed(level, pos) < 0.0F) {
+      return null;
+    }
+    if (state.hasBlockEntity() || state.getCollisionShape(level, pos).isEmpty()) {
+      return null;
+    }
+
+    FallingBlockEntity blockEntity = FallingBlockEntity.fall(level, pos, state);
+    blockEntity.dropItem = false;
+    blockEntity.time = 1;
+    blockEntity.setNoGravity(true);
+    blockEntity.setDeltaMovement(Vec3.ZERO);
+    blockEntity.hasImpulse = true;
+    return blockEntity;
+  }
+
+  private static void stopExistingGrabFor(Entity target) {
+    Iterator<Map.Entry<UUID, GrabState>> iterator = ACTIVE_GRABS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      GrabState grab = iterator.next().getValue();
+      if (grab.target() == target) {
+        releaseGrab(grab, false);
+        iterator.remove();
+      }
+    }
+  }
+
+  private static boolean shouldStop(GrabState grab) {
+    ServerPlayer player = grab.player();
+    Entity target = grab.target();
+    return player.isRemoved()
+        || !player.isAlive()
+        || target.isRemoved()
+        || !target.isAlive()
+        || player.level() != target.level()
+        || !PortalGunItem.isPortalGun(getHeldPortalGun(player))
+        || target.distanceTo(player) > grab.distance() + GRAB_TOLERANCE * 1.25D;
+  }
+
+  private static void updateGrab(GrabState grab) {
+    Entity target = grab.target();
+    Vec3 focus = getGrabFocus(grab.player(), grab.distance());
+    Vec3 focusMotion = grab.lastFocus() == null ? Vec3.ZERO : focus.subtract(grab.lastFocus());
+    grab.setLastFocus(focus);
+    grab.setLastFocusMotion(focusMotion);
+
+    if (target.getBoundingBox().getCenter().distanceTo(focus) > GRAB_TOLERANCE) {
+      target.teleportTo(grab.player().getX(), grab.player().getY(), grab.player().getZ());
+    }
+
+    Vec3 requestedMotion = motionToFocus(target, focus);
+    Vec3 immediateMove = requestedMotion.scale(IMMEDIATE_MOVE_FACTOR);
+    target.move(MoverType.SELF, immediateMove);
+
+    Vec3 residualMotion = motionToFocus(target, focus);
+    grab.setLastGrabMotion(residualMotion);
+    target.setDeltaMovement(residualMotion);
+    target.resetFallDistance();
+    target.setOnGround(false);
+    target.hasImpulse = true;
+    if (target instanceof FallingBlockEntity fallingBlock) {
+      fallingBlock.time = 1;
+      fallingBlock.setNoGravity(true);
+    }
+  }
+
+  private static Vec3 getGrabFocus(ServerPlayer player, double distance) {
+    return player.getEyePosition().add(player.getLookAngle().normalize().scale(distance));
+  }
+
+  private static Vec3 motionToFocus(Entity target, Vec3 focus) {
+    return focus.subtract(target.getBoundingBox().getCenter());
+  }
+
+  private static void releaseGrab(GrabState grab, boolean throwOnRelease) {
+    Entity target = grab.target();
+    if (!target.isRemoved()) {
+      Vec3 currentMotion = motionToFocus(target, getGrabFocus(grab.player(), grab.distance()));
+      Vec3 releaseMotion = Vec3.ZERO;
+      if (throwOnRelease) {
+        if (grab.blockEntity()) {
+          releaseMotion = grab.lastFocusMotion().length() > BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD ? currentMotion : Vec3.ZERO;
+        }
+        else {
+          releaseMotion = currentMotion.length() > grab.lastGrabMotion().length() ? currentMotion : grab.lastGrabMotion();
+        }
+      }
+
+      target.setNoGravity(false);
+      target.setDeltaMovement(releaseMotion);
+      target.setOnGround(false);
+      target.resetFallDistance();
+      target.hasImpulse = true;
+      if (target instanceof FallingBlockEntity fallingBlock) {
+        fallingBlock.time = 1;
+      }
+    }
+
+    play(grab.player(), PortalGunRegistries.OBJECT_USE_STOP.get());
+    PortalGunNetwork.sendToPlayer(grab.player(), new PortalGrabStatusPacket(false));
+  }
+
+  private static ItemStack getHeldPortalGun(ServerPlayer player) {
+    ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
+    if (PortalGunItem.isPortalGun(mainHand)) {
+      return mainHand;
+    }
+
+    ItemStack offHand = player.getItemInHand(InteractionHand.OFF_HAND);
+    return PortalGunItem.isPortalGun(offHand) ? offHand : ItemStack.EMPTY;
+  }
+
+  private static void play(ServerPlayer player, net.minecraft.sounds.SoundEvent sound) {
+    player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+        sound, SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
+  }
+
+  private record GrabTarget(Entity entity, boolean blockEntity) {}
+
+  private static final class GrabState {
+    private final ServerPlayer player;
+    private final Entity target;
+    private final boolean blockEntity;
+    private final double distance;
+    private Vec3 lastGrabMotion = Vec3.ZERO;
+    private Vec3 lastFocusMotion = Vec3.ZERO;
+    private Vec3 lastFocus;
+
+    private GrabState(ServerPlayer player, Entity target, boolean blockEntity, double distance) {
+      this.player = player;
+      this.target = target;
+      this.blockEntity = blockEntity;
+      this.distance = distance;
+    }
+
+    private ServerPlayer player() {
+      return player;
+    }
+
+    private Entity target() {
+      return target;
+    }
+
+    private boolean blockEntity() {
+      return blockEntity;
+    }
+
+    private double distance() {
+      return distance;
+    }
+
+    private Vec3 lastGrabMotion() {
+      return lastGrabMotion;
+    }
+
+    private void setLastGrabMotion(Vec3 lastGrabMotion) {
+      this.lastGrabMotion = lastGrabMotion;
+    }
+
+    private Vec3 lastFocusMotion() {
+      return lastFocusMotion;
+    }
+
+    private void setLastFocusMotion(Vec3 lastFocusMotion) {
+      this.lastFocusMotion = lastFocusMotion;
+    }
+
+    private Vec3 lastFocus() {
+      return lastFocus;
+    }
+
+    private void setLastFocus(Vec3 lastFocus) {
+      this.lastFocus = lastFocus;
+    }
+  }
+}

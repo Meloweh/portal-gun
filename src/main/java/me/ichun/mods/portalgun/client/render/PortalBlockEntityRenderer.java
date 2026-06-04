@@ -124,6 +124,13 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
   }
 
   private static Direction portalWidthDirection(Direction facing, Direction extension) {
+    if (facing == Direction.NORTH || facing == Direction.SOUTH) {
+      return Direction.EAST;
+    }
+    if (facing == Direction.WEST || facing == Direction.EAST) {
+      return Direction.SOUTH;
+    }
+
     int x = facing.getStepY() * extension.getStepZ() - facing.getStepZ() * extension.getStepY();
     int y = facing.getStepZ() * extension.getStepX() - facing.getStepX() * extension.getStepZ();
     int z = facing.getStepX() * extension.getStepY() - facing.getStepY() * extension.getStepX();

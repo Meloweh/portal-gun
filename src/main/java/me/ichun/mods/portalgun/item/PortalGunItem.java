@@ -147,6 +147,11 @@ public class PortalGunItem extends Item {
     return tag == null ? 2 : Math.max(2, tag.getInt(TAG_HEIGHT));
   }
 
+  public static int getGrabStrength(ItemStack stack) {
+    CompoundTag tag = stack.getTag();
+    return tag == null ? 4 : Math.max(1, Math.min(4, tag.getInt(TAG_GRAB_STRENGTH)));
+  }
+
   public static int getPortalColour(ItemStack stack, boolean typeA) {
     CompoundTag tag = stack.getTag();
     String channel = tag == null ? "" : tag.getString(TAG_CHANNEL_NAME);

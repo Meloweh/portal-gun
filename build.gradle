@@ -27,6 +27,7 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
+            args '--mixin.config', "${mod_id}.mixins.json"
 
             mods {
                 "${mod_id}" {
@@ -81,8 +82,11 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalProjectileRenderer.java'
+                include 'me/ichun/mods/portalgun/client/sound/PortalGunGrabSound.java'
+                include 'me/ichun/mods/portalgun/config/**/*.java'
                 include 'me/ichun/mods/portalgun/entity/**/*.java'
                 include 'me/ichun/mods/portalgun/item/**/*.java'
+                include 'me/ichun/mods/portalgun/mixin/**/*.java'
                 include 'me/ichun/mods/portalgun/network/**/*.java'
                 include 'me/ichun/mods/portalgun/registry/**/*.java'
                 include 'me/ichun/mods/portalgun/server/**/*.java'
@@ -139,7 +143,8 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
-                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                'MixinConfigs'            : "${mod_id}.mixins.json"
         ])
     }
 

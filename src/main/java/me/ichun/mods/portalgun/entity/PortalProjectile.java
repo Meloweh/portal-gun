@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import me.ichun.mods.portalgun.block.PortalBlock;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
+import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
@@ -38,8 +39,6 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   private static final EntityDataAccessor<Integer> COLOUR = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> TYPE_A = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.BOOLEAN);
   private static final double SPEED = 4.99D;
-  private static final int MAX_TICKS = 80;
-  private static final double MAX_DISTANCE_SQUARED = 100.0D * 100.0D;
 
   private int portalWidth = 1;
   private int portalHeight = 2;
@@ -107,7 +106,7 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   public void tick() {
     super.tick();
 
-    if (tickCount > MAX_TICKS || spawnPosition.distanceToSqr(position()) > MAX_DISTANCE_SQUARED) {
+    if (hasExpired()) {
       discard();
       return;
     }
@@ -122,6 +121,10 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
     Vec3 movement = getDeltaMovement();
     Vec3 from = position();
     Vec3 to = from.add(movement);
+    if (tryCreateMoonPortal(to)) {
+      return;
+    }
+
     HitResult hit = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
     if (hit.getType() == HitResult.Type.BLOCK) {
       setPos(hit.getLocation());
@@ -213,6 +216,40 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
             ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
             : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
         SoundSource.BLOCKS, placed ? 0.4F : 0.3F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+  }
+
+  private boolean tryCreateMoonPortal(Vec3 nextPosition) {
+    if (!PortalGunConfig.MOON_PORTALS.get()
+        || level().isClientSide()
+        || getDeltaMovement().y <= 0.0D
+        || !level().dimensionType().hasSkyLight()
+        || !level().dimensionType().natural()
+        || !level().isNight()) {
+      return false;
+    }
+    if (nextPosition.y < level().getMaxBuildHeight()) {
+      return false;
+    }
+
+    int skyY = Mth.clamp(Mth.floor(getY()), level().getMinBuildHeight() + 1, level().getMaxBuildHeight() - 1);
+    BlockPos skyPos = BlockPos.containing(getX(), skyY, getZ());
+    if (!level().canSeeSkyFromBelowWater(skyPos)) {
+      return false;
+    }
+
+    PortalLinkManager.registerMoonPortal(level(), portalKey, isTypeA(), getColour());
+    level().playSound(null, getX(), getY(), getZ(),
+        isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get(),
+        SoundSource.BLOCKS, 0.4F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+    discard();
+    return true;
+  }
+
+  private boolean hasExpired() {
+    int maxDistance = Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get());
+    double maxDistanceWithMargin = maxDistance + SPEED;
+    return tickCount > maxDistance / SPEED + 10.0D
+        || spawnPosition.distanceToSqr(position()) > maxDistanceWithMargin * maxDistanceWithMargin;
   }
 
   private boolean placePlaceholderPortal(BlockHitResult hit) {
@@ -318,6 +355,13 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   }
 
   private static Direction portalWidthDirection(Direction face, Direction extension) {
+    if (face == Direction.NORTH || face == Direction.SOUTH) {
+      return Direction.EAST;
+    }
+    if (face == Direction.WEST || face == Direction.EAST) {
+      return Direction.SOUTH;
+    }
+
     int x = face.getStepY() * extension.getStepZ() - face.getStepZ() * extension.getStepY();
     int y = face.getStepZ() * extension.getStepX() - face.getStepX() * extension.getStepZ();
     int z = face.getStepX() * extension.getStepY() - face.getStepY() * extension.getStepX();

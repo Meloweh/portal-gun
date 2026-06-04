@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.client.hud;
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.PortalGunClientState;
+import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,7 +22,6 @@ public final class PortalGunHudOverlay {
   private static final ResourceLocation EMPTY_RIGHT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/rempty.png");
   private static final ResourceLocation FULL_LEFT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/lfull.png");
   private static final ResourceLocation FULL_RIGHT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/rfull.png");
-  private static final int INDICATOR_SIZE_PERCENT = 30;
   private static final int TEXTURE_SIZE = 256;
 
   private PortalGunHudOverlay() {}
@@ -42,11 +42,16 @@ public final class PortalGunHudOverlay {
       return;
     }
 
+    int indicatorSizePercent = PortalGunConfig.PORTAL_GUN_INDICATOR_SIZE.get();
+    if (indicatorSizePercent <= 0) {
+      return;
+    }
+
     GuiGraphics guiGraphics = event.getGuiGraphics();
     int width = guiGraphics.guiWidth();
     int height = guiGraphics.guiHeight();
-    int size = Math.max(16, Math.min(width, height) * INDICATOR_SIZE_PERCENT / 100);
-    int offset = Math.max(1, 5 * INDICATOR_SIZE_PERCENT / 100);
+    int size = Math.max(16, Math.min(width, height) * indicatorSizePercent / 100);
+    int offset = Math.max(1, 5 * indicatorSizePercent / 100);
     int x = (width + offset - size) / 2;
     int y = (height + offset - size) / 2;
 

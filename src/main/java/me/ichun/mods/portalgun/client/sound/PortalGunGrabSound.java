@@ -1,28 +1,34 @@
 package me.ichun.mods.portalgun.client.sound;
 
-import me.ichun.mods.portalgun.common.portal.PortalGunGrabHandler;
-import net.minecraft.client.audio.ISound;
-import net.minecraft.client.audio.MovingSound;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
+import me.ichun.mods.portalgun.client.PortalGunClientState;
+import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 
-public class PortalGunGrabSound
-  extends MovingSound
-{
-  public final PortalGunGrabHandler handler;
-
-  public PortalGunGrabSound(SoundEvent soundIn, SoundCategory categoryIn, float volume, float pitch, PortalGunGrabHandler handler) {
-    super(soundIn, categoryIn);
-    this.volume = volume;
-    this.pitch = pitch;
-    this.handler = handler;
-    this.attenuationType = ISound.AttenuationType.NONE;
-    this.repeat = true;
-    this.repeatDelay = 0;
+public class PortalGunGrabSound extends AbstractTickableSoundInstance {
+  public PortalGunGrabSound() {
+    super(PortalGunRegistries.OBJECT_USE_LOOP.get(), SoundSource.PLAYERS, RandomSource.create());
+    volume = 0.2F;
+    pitch = 1.0F;
+    looping = true;
+    delay = 0;
+    attenuation = SoundInstance.Attenuation.NONE;
+    relative = true;
   }
 
+  @Override
+  public void tick() {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!PortalGunClientState.isGrabLoopActive() || minecraft.player == null || !minecraft.player.isAlive()) {
+      stop();
+      return;
+    }
 
-  public void update() {
-    this.donePlaying = this.handler.terminated;
+    x = minecraft.player.getX();
+    y = minecraft.player.getY();
+    z = minecraft.player.getZ();
   }
 }

@@ -24,7 +24,11 @@ public final class PortalGunServerActions {
       case RESET_BOTH -> reset(player, stack, null);
       case RESET_BLUE -> reset(player, stack, true);
       case RESET_ORANGE -> reset(player, stack, false);
-      case GRAB -> playGrabFailure(player);
+      case GRAB -> {
+        if (!PortalGrabManager.toggleGrab(player, stack)) {
+          playGrabFailure(player);
+        }
+      }
       case UNKNOWN -> {
       }
     }
