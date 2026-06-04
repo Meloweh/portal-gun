@@ -155,20 +155,17 @@ public class PortalPlacement
       if (this.world.isRemote) {
 
         firstUpdateClient();
-        if (this.portal.getPair() != null)
-        {
-          PortalPlacement pp = this.portal.getPair().getPortalPlacement(this.world);
-          if (pp != null)
-          {
-            setPortalPair(pp.getPortal());
-          }
-        }
+        resolveClientPortalPair();
 
       } else {
 
         setPortalPair(PortalGun.eventHandlerServer.getWorldSaveData(this.world.provider.getDimension()).findPair(this.portal));
       } 
     } 
+    if (this.world.isRemote && !hasPair())
+    {
+      resolveClientPortalPair();
+    }
     if (this.time == 0)
     {
       this.world.playSound(null, (getPosition()).x, (getPosition()).y, (getPosition()).z, this.portal.isTypeA ? SoundIndex.p_portal_open_blue : SoundIndex.p_portal_open_red, SoundCategory.BLOCKS, 0.4F, 1.0F + (this.world.rand.nextFloat() - this.world.rand.nextFloat()) * 0.1F);
@@ -186,6 +183,17 @@ public class PortalPlacement
       }
     } 
     return true;
+  }
+
+  private void resolveClientPortalPair() {
+    if (this.portal.getPair() != null)
+    {
+      PortalPlacement pp = this.portal.getPair().getPortalPlacement(this.world);
+      if (pp != null)
+      {
+        setPortalPair(pp.getPortal());
+      }
+    }
   }
 
 
@@ -412,7 +420,10 @@ public class PortalPlacement
     }
     else {
 
-      read(tag);
+      // Real tile packets carry PortalInfo pair data below. Avoid installing
+      // a temporary fake WorldPortal pair that can allocate a one-frame frustum.
+      readSelf(tag);
+      setPair(null);
     } 
 
     this.portal = (new PortalInfo()).readFromNBT(tag.getCompoundTag("portal"));

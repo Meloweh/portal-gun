@@ -569,12 +569,20 @@ public abstract class WorldPortal
   public void setPair(WorldPortal portal) {
     if (this.pair != portal) {
 
+      releasePairViewFrustum(this.pair);
       this.pair = portal;
       if (this.pair != null)
       {
         this.quaternionFormula = QuaternionFormula.createFromPlanes(getFaceOn(), getUpDir(), this.pair.getFaceOn(), this.pair.getUpDir());
       }
     } 
+  }
+
+  private void releasePairViewFrustum(WorldPortal portal) {
+    if (portal != null && this.world != null && this.world.isRemote && WorldPortals.eventHandlerClient != null && WorldPortals.eventHandlerClient.renderGlobalProxy != null)
+    {
+      WorldPortals.eventHandlerClient.renderGlobalProxy.releaseViewFrustum(portal);
+    }
   }
 
 
