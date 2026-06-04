@@ -10,6 +10,7 @@ import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -19,6 +20,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -29,9 +31,10 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import net.minecraftforge.network.NetworkHooks;
 
-public class PortalProjectile extends Entity {
+public class PortalProjectile extends Entity implements IEntityAdditionalSpawnData {
   private static final EntityDataAccessor<Integer> COLOUR = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> TYPE_A = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.BOOLEAN);
   private static final double SPEED = 4.99D;
@@ -42,6 +45,8 @@ public class PortalProjectile extends Entity {
   private int portalHeight = 2;
   private String portalKey = "unknown:a";
   private Vec3 spawnPosition = Vec3.ZERO;
+  private Vec3 renderOffset = Vec3.ZERO;
+  private int impactTicks;
 
   public PortalProjectile(EntityType<? extends PortalProjectile> type, Level level) {
     super(type, level);
@@ -59,6 +64,7 @@ public class PortalProjectile extends Entity {
     Vec3 eye = player.getEyePosition();
     Vec3 look = player.getLookAngle().normalize();
     projectile.spawnPosition = eye;
+    projectile.renderOffset = getMuzzleRenderOffset(player, stack, look);
     projectile.setPos(eye.x, eye.y - 0.1D, eye.z);
     projectile.setDeltaMovement(look.scale(SPEED));
     projectile.setRot(player.getYRot(), player.getXRot());
@@ -71,6 +77,15 @@ public class PortalProjectile extends Entity {
 
   public boolean isTypeA() {
     return entityData.get(TYPE_A);
+  }
+
+  public Vec3 getRenderOffset(float partialTick) {
+    if (impactTicks > 0 || renderOffset == Vec3.ZERO) {
+      return Vec3.ZERO;
+    }
+
+    float progress = 1.0F - Mth.clamp((tickCount + partialTick) / 5.0F, 0.0F, 1.0F);
+    return renderOffset.scale(progress);
   }
 
   public static boolean removePlaceholderPortals(Level level, ItemStack stack, Boolean typeA) {
@@ -97,13 +112,22 @@ public class PortalProjectile extends Entity {
       return;
     }
 
+    if (impactTicks > 0) {
+      if (--impactTicks <= 0) {
+        discard();
+      }
+      return;
+    }
+
     Vec3 movement = getDeltaMovement();
     Vec3 from = position();
     Vec3 to = from.add(movement);
     HitResult hit = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
     if (hit.getType() == HitResult.Type.BLOCK) {
+      setPos(hit.getLocation());
+      setDeltaMovement(Vec3.ZERO);
       handleBlockHit((BlockHitResult) hit);
-      discard();
+      impactTicks = 2;
       return;
     }
 
@@ -119,6 +143,7 @@ public class PortalProjectile extends Entity {
     portalHeight = Math.max(2, tag.getInt("portalHeight"));
     portalKey = tag.getString("portalKey");
     spawnPosition = new Vec3(tag.getDouble("spawnX"), tag.getDouble("spawnY"), tag.getDouble("spawnZ"));
+    renderOffset = new Vec3(tag.getDouble("renderOffsetX"), tag.getDouble("renderOffsetY"), tag.getDouble("renderOffsetZ"));
   }
 
   @Override
@@ -131,11 +156,41 @@ public class PortalProjectile extends Entity {
     tag.putDouble("spawnX", spawnPosition.x);
     tag.putDouble("spawnY", spawnPosition.y);
     tag.putDouble("spawnZ", spawnPosition.z);
+    tag.putDouble("renderOffsetX", renderOffset.x);
+    tag.putDouble("renderOffsetY", renderOffset.y);
+    tag.putDouble("renderOffsetZ", renderOffset.z);
   }
 
   @Override
   public Packet<ClientGamePacketListener> getAddEntityPacket() {
     return NetworkHooks.getEntitySpawningPacket(this);
+  }
+
+  @Override
+  public void writeSpawnData(FriendlyByteBuf buffer) {
+    Vec3 movement = getDeltaMovement();
+    buffer.writeDouble(spawnPosition.x);
+    buffer.writeDouble(spawnPosition.y);
+    buffer.writeDouble(spawnPosition.z);
+    buffer.writeDouble(movement.x);
+    buffer.writeDouble(movement.y);
+    buffer.writeDouble(movement.z);
+    buffer.writeDouble(renderOffset.x);
+    buffer.writeDouble(renderOffset.y);
+    buffer.writeDouble(renderOffset.z);
+    buffer.writeVarInt(portalWidth);
+    buffer.writeVarInt(portalHeight);
+    buffer.writeUtf(portalKey);
+  }
+
+  @Override
+  public void readSpawnData(FriendlyByteBuf buffer) {
+    spawnPosition = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+    setDeltaMovement(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+    renderOffset = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+    portalWidth = Math.max(1, buffer.readVarInt());
+    portalHeight = Math.max(2, buffer.readVarInt());
+    portalKey = buffer.readUtf();
   }
 
   @Override
@@ -290,6 +345,34 @@ public class PortalProjectile extends Entity {
     double horizontal = movement.horizontalDistance();
     setYRot((float) (Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG));
     setXRot((float) (Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG));
+  }
+
+  private static Vec3 getMuzzleRenderOffset(Player player, ItemStack stack, Vec3 look) {
+    Vec3 right = look.cross(new Vec3(0.0D, 1.0D, 0.0D));
+    if (right.lengthSqr() < 1.0E-4D) {
+      double yaw = player.getYRot() * Mth.DEG_TO_RAD;
+      right = new Vec3(-Mth.cos((float) yaw), 0.0D, -Mth.sin((float) yaw));
+    }
+    right = right.normalize();
+    if (!isHeldInRightHand(player, stack)) {
+      right = right.scale(-1.0D);
+    }
+
+    return look.scale(0.28D).add(right.scale(0.42D)).add(0.0D, -0.32D, 0.0D);
+  }
+
+  private static boolean isHeldInRightHand(Player player, ItemStack stack) {
+    ItemStack mainHand = player.getMainHandItem();
+    if (mainHand == stack || PortalGunItem.isPortalGun(mainHand)) {
+      return player.getMainArm() == HumanoidArm.RIGHT;
+    }
+
+    ItemStack offHand = player.getOffhandItem();
+    if (offHand == stack || PortalGunItem.isPortalGun(offHand)) {
+      return player.getMainArm() == HumanoidArm.LEFT;
+    }
+
+    return true;
   }
 
   private record PortalCandidate(List<BlockPos> positions) {}
