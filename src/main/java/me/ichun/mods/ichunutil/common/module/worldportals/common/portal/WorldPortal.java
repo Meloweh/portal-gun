@@ -11,6 +11,7 @@ import me.ichun.mods.ichunutil.common.core.network.AbstractPacket;
 import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
 import me.ichun.mods.ichunutil.common.entity.EntityBlock;
 import me.ichun.mods.ichunutil.common.iChunUtil;
+import me.ichun.mods.ichunutil.common.module.worldportals.client.render.WorldPortalRenderer;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.WorldPortals;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.packet.PacketEntityLocation;
 import net.minecraft.client.Minecraft;
@@ -669,7 +670,7 @@ public abstract class WorldPortal
 
   @SideOnly(Side.CLIENT)
   public boolean shouldRenderFront(Entity viewer, float partialTicks) {
-    Vec3d position = RendererHelper.getCameraPosition(viewer, partialTicks);
+    Vec3d position = RendererHelper.getCameraPosition(viewer, partialTicks, WorldPortalRenderer.getActiveThirdPersonDistance(viewer, partialTicks));
     return (!getCullRender() || (this.faceOn.getFrontOffsetX() < 0 && position.x < this.flatPlane.minX) || (this.faceOn.getFrontOffsetX() > 0 && position.x > this.flatPlane.minX) || (this.faceOn
       .getFrontOffsetY() < 0 && position.y < this.flatPlane.minY) || (this.faceOn.getFrontOffsetY() > 0 && position.y > this.flatPlane.minY) || (this.faceOn
       .getFrontOffsetZ() < 0 && position.z < this.flatPlane.minZ) || (this.faceOn.getFrontOffsetZ() > 0 && position.z > this.flatPlane.minZ));

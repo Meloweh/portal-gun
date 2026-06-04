@@ -30,18 +30,21 @@ public class RendererHelper {
   }
 
   public static Vec3d getCameraPosition(Entity viewer, float partialTicks) {
+    return getCameraPosition(viewer, partialTicks, getThirdPersonCameraDistance(viewer, partialTicks));
+  }
+
+  public static Vec3d getCameraPosition(Entity viewer, float partialTicks, double thirdPersonDistance) {
     Minecraft mc = Minecraft.getMinecraft();
     Vec3d position = new Vec3d(viewer.prevPosX + (viewer.posX - viewer.prevPosX) * partialTicks, viewer.prevPosY + (viewer.posY - viewer.prevPosY) * partialTicks + viewer.getEyeHeight(), viewer.prevPosZ + (viewer.posZ - viewer.prevPosZ) * partialTicks);
     if (mc.gameSettings.thirdPersonView > 0) {
-      double distance = getThirdPersonCameraDistance(viewer, partialTicks);
       float yaw = viewer.rotationYaw;
       float pitch = viewer.rotationPitch;
       if (mc.gameSettings.thirdPersonView == 2) {
         pitch += 180.0F;
       }
-      double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
-      double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * distance;
-      double offY = -MathHelper.sin(pitch * 0.017453292F) * distance;
+      double offX = (-MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * thirdPersonDistance;
+      double offZ = (MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F)) * thirdPersonDistance;
+      double offY = -MathHelper.sin(pitch * 0.017453292F) * thirdPersonDistance;
       position = position.addVector(-offX, -offY, -offZ);
     }
     return position;

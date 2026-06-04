@@ -47,6 +47,10 @@ public class Config
   @IntBool
   public int seeThroughPortals = 1;
 
+  @ConfigProp(category = "clientOnly", side = Side.CLIENT, comment = "Maximum recursive see-through portal render levels. 1 renders only the first portal view; higher values render deeper portal-in-portal views at a higher performance cost.")
+  @IntMinMax(min = 1, max = 10)
+  public int portalRecursionLevels = 2;
+
   @ConfigProp(category = "clientOnly", side = Side.CLIENT)
   @IntBool
   public int fancyPortals = 1;

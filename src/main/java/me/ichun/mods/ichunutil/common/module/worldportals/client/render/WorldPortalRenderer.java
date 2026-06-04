@@ -7,13 +7,16 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.client.MinecraftForgeClient;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Queue;
+import java.util.Set;
 import me.ichun.mods.ichunutil.common.iChunUtil;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.culling.Frustum;
 import me.ichun.mods.ichunutil.common.module.worldportals.client.render.world.RenderGlobalProxy;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.WorldPortals;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.EntityTransformationStack;
 import me.ichun.mods.ichunutil.common.module.worldportals.common.portal.WorldPortal;
+import me.ichun.mods.portalgun.common.PortalGun;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -53,6 +56,8 @@ public class WorldPortalRenderer {
   public static int renderCount = 0;
   public static int frameCount;
   public static ArrayList<Float> rollFactor = new ArrayList<>();
+  private static final ArrayList<Set<WorldPortal>> thirdPersonPlayerCopyDestinations = new ArrayList<>();
+  private static final ArrayList<Double> thirdPersonDistanceStack = new ArrayList<>();
 
 
   public static float getRollFactor(int level, float partialTick) {
@@ -74,10 +79,12 @@ public class WorldPortalRenderer {
 
 
   public static void renderWorldPortal(Minecraft mc, WorldPortal portal, Entity ent, float[] appliedOffset, float[] appliedRotation, double thirdPersonDistance, float partialTick) {
-    if (RendererHelper.canUseStencils() && renderLevel <= iChunUtil.config.maxRecursion - 1 && renderCount < iChunUtil.config.maxRendersPerTick && portal.hasPair()) {
+    if (RendererHelper.canUseStencils() && renderLevel <= getMaxRecursion() - 1 && renderCount < iChunUtil.config.maxRendersPerTick && portal.hasPair()) {
 
       renderLevel++;
       renderCount++;
+      thirdPersonPlayerCopyDestinations.add(new HashSet<>());
+      thirdPersonDistanceStack.add(Double.valueOf(thirdPersonDistance));
 
 
       GL11.glEnable(2960);
@@ -156,8 +163,51 @@ public class WorldPortalRenderer {
 
       if (renderLevel == 1) GL11.glDisable(2960);
 
+      if (!thirdPersonPlayerCopyDestinations.isEmpty())
+      {
+        thirdPersonPlayerCopyDestinations.remove(thirdPersonPlayerCopyDestinations.size() - 1);
+      }
+      if (!thirdPersonDistanceStack.isEmpty())
+      {
+        thirdPersonDistanceStack.remove(thirdPersonDistanceStack.size() - 1);
+      }
       renderLevel--;
     } 
+  }
+
+  public static void clearThirdPersonPlayerCopyDestinations() {
+    thirdPersonPlayerCopyDestinations.clear();
+    thirdPersonDistanceStack.clear();
+  }
+
+  private static int getMaxRecursion() {
+    return PortalGun.config != null ? PortalGun.config.portalRecursionLevels : iChunUtil.config.maxRecursion;
+  }
+
+  public static double getActiveThirdPersonDistance(Entity entity, float partialTick) {
+    if (!thirdPersonDistanceStack.isEmpty())
+    {
+      return thirdPersonDistanceStack.get(thirdPersonDistanceStack.size() - 1).doubleValue();
+    }
+    return RendererHelper.getThirdPersonCameraDistance(entity, partialTick);
+  }
+
+  public static boolean hasAncestorThirdPersonPlayerCopyDestination(WorldPortal portal) {
+    for (int i = 0; i < thirdPersonPlayerCopyDestinations.size() - 1; i++)
+    {
+      if (thirdPersonPlayerCopyDestinations.get(i).contains(portal))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static void markThirdPersonPlayerCopyDestination(WorldPortal portal) {
+    if (!thirdPersonPlayerCopyDestinations.isEmpty() && portal != null)
+    {
+      thirdPersonPlayerCopyDestinations.get(thirdPersonPlayerCopyDestinations.size() - 1).add(portal);
+    }
   }
 
 
@@ -183,7 +233,10 @@ public class WorldPortalRenderer {
     WorldPortals.eventHandlerClient.renderGlobalProxy.cloudTickCounter = global.cloudTickCounter;
     WorldPortals.eventHandlerClient.renderGlobalProxy.bindViewFrustum(pair);
     WorldPortals.eventHandlerClient.renderGlobalProxy.displayListEntitiesDirty = true;
-    WorldPortals.eventHandlerClient.renderGlobalProxy.storePlayerInfo();
+    if (renderLevel == 1)
+    {
+      WorldPortals.eventHandlerClient.renderGlobalProxy.storePlayerInfo();
+    }
 
     AxisAlignedBB pairFlatPlane = pair.getFlatPlane();
     double destX = (pairFlatPlane.maxX + pairFlatPlane.minX) / 2.0D;

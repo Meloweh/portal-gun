@@ -516,8 +516,17 @@ public class RenderGlobalProxy extends RenderGlobal {
         .grow(1.0D, 1.0D, 1.0D);
     }
 
+    private AxisAlignedBB getEntityRenderBounds(Entity entity) {
+      if (isThirdPersonPortalPlayer(entity) && WorldPortalRenderer.renderLevel > 0) {
+
+        double halfWidth = entity.width / 2.0D;
+        return new AxisAlignedBB(entity.posX - halfWidth, entity.posY, entity.posZ - halfWidth, entity.posX + halfWidth, entity.posY + entity.height, entity.posZ + halfWidth);
+      }
+      return entity.getEntityBoundingBox();
+    }
+
     private boolean isEntityCutByPortal(Entity entity, WorldPortal portal) {
-      AxisAlignedBB entityBounds = entity.getEntityBoundingBox();
+      AxisAlignedBB entityBounds = getEntityRenderBounds(entity);
       return portal.scanRange.intersects(entityBounds) && portal.getPortalInsides(entity).intersects(entityBounds);
     }
 
@@ -530,7 +539,7 @@ public class RenderGlobalProxy extends RenderGlobal {
         return false;
       }
 
-      if (isNestedThirdPersonPortalPlayer(entity2)) {
+      if (shouldSkipThirdPersonPortalPlayerCopy(entity2, pair)) {
         return true;
       }
 
@@ -538,37 +547,53 @@ public class RenderGlobalProxy extends RenderGlobal {
         return true;
       }
 
-      if (portalCopyEntities.add(entity2)) {
-
-        double eePosX = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * partialTicks;
-        double eePosY = entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * partialTicks;
-        double eePosZ = entity2.lastTickPosZ + (entity2.posZ - entity2.lastTickPosZ) * partialTicks;
-
-        AxisAlignedBB flatPlane = portal.getFlatPlane();
-        double centerX = (flatPlane.maxX + flatPlane.minX) / 2.0D;
-        double centerY = (flatPlane.maxY + flatPlane.minY) / 2.0D;
-        double centerZ = (flatPlane.maxZ + flatPlane.minZ) / 2.0D;
-
-        AxisAlignedBB pairFlatPlane = pair.getFlatPlane();
-        double destX = (pairFlatPlane.maxX + pairFlatPlane.minX) / 2.0D;
-        double destY = (pairFlatPlane.maxY + pairFlatPlane.minY) / 2.0D;
-        double destZ = (pairFlatPlane.maxZ + pairFlatPlane.minZ) / 2.0D;
-
-        double eeEyeY = eePosY + entity2.getEyeHeight();
-        float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eeEyeY - centerY), (float)(eePosZ - centerZ) });
-        float[] appliedRot = portal.getQuaternionFormula().applyRotationalRotation(new float[] { entity2.rotationYaw, entity2.rotationPitch, 0.0F });
-
-        EntityTransformationStack ets = new EntityTransformationStack(entity2);
-        ets.translate(destX - eePosX + appliedOffset[0], destY - eePosY - entity2.getEyeHeight() + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
-        ets.rotate(appliedRot[0], appliedRot[1], appliedRot[2]);
-        try {
-          renderPortalCutEntityStatic(entity2, partialTicks);
-        }
-        finally {
-          ets.pop();
-        }
+      if (portalCopyEntities.add(entity2))
+      {
+        renderPortalTransformedEntityCopy(entity2, partialTicks, portal, pair);
       }
       return true;
+    }
+
+    private void renderPortalTransformedEntityCopy(Entity entity2, float partialTicks, WorldPortal portal, WorldPortal pair) {
+      double eePosX = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * partialTicks;
+      double eePosY = entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * partialTicks;
+      double eePosZ = entity2.lastTickPosZ + (entity2.posZ - entity2.lastTickPosZ) * partialTicks;
+
+      float portalOffset = getPortalRenderOffset(entity2, portal);
+      AxisAlignedBB flatPlane = portal.getTeleportPlane(portalOffset);
+      double centerX = (flatPlane.maxX + flatPlane.minX) / 2.0D;
+      double centerY = (flatPlane.maxY + flatPlane.minY) / 2.0D;
+      double centerZ = (flatPlane.maxZ + flatPlane.minZ) / 2.0D;
+
+      AxisAlignedBB pairFlatPlane = pair.getTeleportPlane(portalOffset);
+      double destX = (pairFlatPlane.maxX + pairFlatPlane.minX) / 2.0D;
+      double destY = (pairFlatPlane.maxY + pairFlatPlane.minY) / 2.0D;
+      double destZ = (pairFlatPlane.maxZ + pairFlatPlane.minZ) / 2.0D;
+
+      double eeEyeY = eePosY + entity2.getEyeHeight();
+      float[] appliedOffset = portal.getQuaternionFormula().applyPositionalRotation(new float[] { (float)(eePosX - centerX), (float)(eeEyeY - centerY), (float)(eePosZ - centerZ) });
+      float[] appliedRot = portal.getQuaternionFormula().applyRotationalRotation(new float[] { entity2.rotationYaw, entity2.rotationPitch, 0.0F });
+
+      EntityTransformationStack ets = new EntityTransformationStack(entity2);
+      ets.translate(destX - eePosX + appliedOffset[0], destY - eePosY - entity2.getEyeHeight() + appliedOffset[1], destZ - eePosZ + appliedOffset[2]);
+      ets.rotate(appliedRot[0], appliedRot[1], appliedRot[2]);
+      try {
+        markThirdPersonPortalPlayerCopy(entity2, pair);
+        renderPortalCutEntityStatic(entity2, partialTicks);
+      }
+      finally {
+        ets.pop();
+      }
+    }
+
+    private float getPortalRenderOffset(Entity entity, WorldPortal portal) {
+      if (portal.isAgainstWall() && entity instanceof EntityPlayer) {
+
+        EnumFacing faceOn = portal.getFaceOn();
+        AxisAlignedBB flatPlane = portal.getFlatPlane();
+        return Math.min(0.05F, (float)Math.abs((flatPlane.minX - entity.posX) * faceOn.getFrontOffsetX() + (flatPlane.minY - entity.posY) * faceOn.getFrontOffsetY() + (flatPlane.minZ - entity.posZ) * faceOn.getFrontOffsetZ()));
+      }
+      return 0.0F;
     }
 
     private void renderPortalCutEntityStatic(Entity entity, float partialTicks) {
@@ -603,7 +628,8 @@ public class RenderGlobalProxy extends RenderGlobal {
     if (flag && (entity2.posY < 0.0D || entity2.posY >= 256.0D || this.world.isBlockLoaded(new BlockPos(entity2)))) {
 
       this.countEntitiesRendered++;
-      boolean disableStencil = shouldDisableStencilForPairCutEntity(entity2, pair);
+      boolean pairCutEntity = isPairCutEntity(entity2, pair);
+      boolean disableStencil = shouldDisableStencilForPairCutEntity(entity2, pair, pairCutEntity);
       if (disableStencil)
       {
         GL11.glDisable(2960);
@@ -612,6 +638,10 @@ public class RenderGlobalProxy extends RenderGlobal {
         renderPortalCutEntityStatic(entity2, partialTicks);
       }
       else {
+        if (disableStencil)
+        {
+          markThirdPersonPortalPlayerCopy(entity2, pair);
+        }
         this.renderManager.renderEntityStatic(entity2, partialTicks, false);
       }
       if (disableStencil)
@@ -635,12 +665,27 @@ public class RenderGlobalProxy extends RenderGlobal {
       return pair != null && entity == this.mc.player && this.mc.gameSettings.thirdPersonView == 0;
     }
 
-    private boolean isNestedThirdPersonPortalPlayer(Entity entity) {
-      return entity == this.mc.player && this.mc.gameSettings.thirdPersonView != 0 && WorldPortalRenderer.renderLevel > 1;
+    private boolean isThirdPersonPortalPlayer(Entity entity) {
+      return entity == this.mc.player && this.mc.gameSettings.thirdPersonView != 0;
     }
 
-    private boolean shouldDisableStencilForPairCutEntity(Entity entity, @Nullable WorldPortal pair) {
-      return pair != null && !isNestedThirdPersonPortalPlayer(entity) && pair.lastScanEntities.contains(entity) && pair.getPortalInsides(entity).intersects(entity.getEntityBoundingBox());
+    private boolean shouldSkipThirdPersonPortalPlayerCopy(Entity entity, @Nullable WorldPortal destination) {
+      return isThirdPersonPortalPlayer(entity) && destination != null && WorldPortalRenderer.hasAncestorThirdPersonPlayerCopyDestination(destination);
+    }
+
+    private void markThirdPersonPortalPlayerCopy(Entity entity, @Nullable WorldPortal destination) {
+      if (isThirdPersonPortalPlayer(entity))
+      {
+        WorldPortalRenderer.markThirdPersonPlayerCopyDestination(destination);
+      }
+    }
+
+    private boolean isPairCutEntity(Entity entity, @Nullable WorldPortal pair) {
+      return pair != null && pair.lastScanEntities.contains(entity) && pair.getPortalInsides(entity).intersects(getEntityRenderBounds(entity));
+    }
+
+    private boolean shouldDisableStencilForPairCutEntity(Entity entity, @Nullable WorldPortal pair, boolean pairCutEntity) {
+      return pairCutEntity && !shouldSkipThirdPersonPortalPlayerCopy(entity, pair);
     }
 
 

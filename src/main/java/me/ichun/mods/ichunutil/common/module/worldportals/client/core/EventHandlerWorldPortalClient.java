@@ -73,6 +73,7 @@ public class EventHandlerWorldPortalClient
       } 
       WorldPortalRenderer.renderLevel = 0;
       WorldPortalRenderer.renderCount = 0;
+      WorldPortalRenderer.clearThirdPersonPlayerCopyDestinations();
     } 
   }
 
@@ -101,5 +102,6 @@ public class EventHandlerWorldPortalClient
     ((HashMap)WorldPortals.eventHandler.monitoredEntities.get(Side.CLIENT)).clear();
     WorldPortalRenderer.renderLevel = 0;
     WorldPortalRenderer.rollFactor.clear();
+    WorldPortalRenderer.clearThirdPersonPlayerCopyDestinations();
   }
 }
