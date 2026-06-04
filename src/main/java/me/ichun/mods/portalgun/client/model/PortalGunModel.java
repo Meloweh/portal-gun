@@ -327,14 +327,14 @@ public class PortalGunModel {
     this.core.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
   }
 
-  public void renderIndicator(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay) {
+  public void renderIndicator(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
     poseStack.pushPose();
     poseStack.translate(-0.6775F, 0.396875F, 0.0F);
     poseStack.scale(0.8F, 0.99F, 0.8F);
     poseStack.translate(0.6775F, -0.396875F, 0.0F);
-    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay);
+    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
     poseStack.popPose();
-    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay);
+    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
   }
 
   public void renderClaw(float progress, boolean firingPortal, PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay) {

@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class PortalLinkManager {
@@ -83,6 +84,28 @@ public final class PortalLinkManager {
 
   public static void clear() {
     ENDPOINTS.clear();
+  }
+
+  public static void tickPortalTriggers(Level level) {
+    if (level.isClientSide()) {
+      return;
+    }
+
+    Map<String, PortalEndpoint> byKey = ENDPOINTS.get(level.dimension());
+    if (byKey == null || byKey.isEmpty()) {
+      return;
+    }
+
+    for (PortalEndpoint endpoint : List.copyOf(byKey.values())) {
+      if (getEndpoint(level, pairedKey(endpoint.portalKey())) == null) {
+        continue;
+      }
+
+      AABB triggerBounds = triggerBounds(endpoint);
+      for (Entity entity : level.getEntities((Entity) null, triggerBounds, PortalLinkManager::canTriggerPortal)) {
+        handleEntityInside(level, BlockPos.containing(endpoint.center()), entity, endpoint.portalKey());
+      }
+    }
   }
 
   public static void handleEntityInside(Level level, BlockPos portalPos, Entity entity, String portalKey) {
@@ -200,6 +223,37 @@ public final class PortalLinkManager {
 
   private static Vec3 directionVector(Direction direction) {
     return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
+  }
+
+  private static boolean canTriggerPortal(Entity entity) {
+    return !entity.isRemoved() && !entity.isPassenger() && !entity.isVehicle();
+  }
+
+  private static AABB triggerBounds(PortalEndpoint endpoint) {
+    double minX = Double.POSITIVE_INFINITY;
+    double minY = Double.POSITIVE_INFINITY;
+    double minZ = Double.POSITIVE_INFINITY;
+    double maxX = Double.NEGATIVE_INFINITY;
+    double maxY = Double.NEGATIVE_INFINITY;
+    double maxZ = Double.NEGATIVE_INFINITY;
+    for (BlockPos pos : endpoint.positions()) {
+      minX = Math.min(minX, pos.getX());
+      minY = Math.min(minY, pos.getY());
+      minZ = Math.min(minZ, pos.getZ());
+      maxX = Math.max(maxX, pos.getX() + 1.0D);
+      maxY = Math.max(maxY, pos.getY() + 1.0D);
+      maxZ = Math.max(maxZ, pos.getZ() + 1.0D);
+    }
+    if (endpoint.positions().isEmpty()) {
+      Vec3 center = endpoint.center();
+      minX = center.x - 0.5D;
+      minY = center.y - 0.5D;
+      minZ = center.z - 0.5D;
+      maxX = center.x + 0.5D;
+      maxY = center.y + 0.5D;
+      maxZ = center.z + 0.5D;
+    }
+    return new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(0.15D);
   }
 
   public record PortalEndpoint(ResourceKey<Level> dimension, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,

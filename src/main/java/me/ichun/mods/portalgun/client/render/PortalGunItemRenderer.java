@@ -36,12 +36,12 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     this.model.renderBase(poseStack, base, packedLight, overlay);
     this.model.renderBarrel(poseStack, base, packedLight, overlay);
     this.model.renderClaw(0.0F, true, poseStack, base, packedLight, overlay);
-    this.model.renderIndicator(poseStack, base, packedLight, overlay);
     this.model.renderTube(poseStack, base, packedLight, overlay);
 
     float[] color = getCoreColor(stack);
     VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderCore(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+    this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
 
     poseStack.popPose();
   }
