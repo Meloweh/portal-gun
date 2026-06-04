@@ -1,0 +1,118 @@
+package me.ichun.mods.portalgun.client.input;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import me.ichun.mods.portalgun.PortalGunMod;
+import me.ichun.mods.portalgun.client.PortalGunClientState;
+import me.ichun.mods.portalgun.item.PortalGunItem;
+import me.ichun.mods.portalgun.network.PortalGunActionPacket;
+import me.ichun.mods.portalgun.network.PortalGunNetwork;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class PortalGunClientInputEvents {
+  private static boolean holdingResetKey;
+  private static boolean resetUsedForSpecificPortal;
+  private static ItemStack lastPortalGunStack = ItemStack.EMPTY;
+
+  private PortalGunClientInputEvents() {}
+
+  @SubscribeEvent
+  public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!canHandleInput(minecraft) || !isHoldingPortalGun(minecraft.player)) {
+      return;
+    }
+
+    if (event.isAttack()) {
+      send(holdingResetKey ? PortalGunActionPacket.Action.RESET_BLUE : PortalGunActionPacket.Action.SHOOT_BLUE);
+      resetUsedForSpecificPortal |= holdingResetKey;
+      event.setSwingHand(false);
+      event.setCanceled(true);
+    }
+    else if (event.isUseItem()) {
+      send(holdingResetKey ? PortalGunActionPacket.Action.RESET_ORANGE : PortalGunActionPacket.Action.SHOOT_ORANGE);
+      resetUsedForSpecificPortal |= holdingResetKey;
+      event.setSwingHand(false);
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onKey(InputEvent.Key event) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!canHandleInput(minecraft)) {
+      clearResetState();
+      return;
+    }
+
+    LocalPlayer player = minecraft.player;
+    boolean holdingPortalGun = isHoldingPortalGun(player);
+    if (event.getAction() == InputConstants.PRESS && PortalGunKeyMappings.RESET.matches(event.getKey(), event.getScanCode())) {
+      holdingResetKey = holdingPortalGun;
+      resetUsedForSpecificPortal = false;
+    }
+    else if (event.getAction() == InputConstants.RELEASE && PortalGunKeyMappings.RESET.matches(event.getKey(), event.getScanCode())) {
+      if (holdingResetKey && holdingPortalGun && !resetUsedForSpecificPortal) {
+        send(PortalGunActionPacket.Action.RESET_BOTH);
+      }
+      clearResetState();
+    }
+
+    if (event.getAction() == InputConstants.PRESS && holdingPortalGun && PortalGunKeyMappings.GRAB.matches(event.getKey(), event.getScanCode())) {
+      send(PortalGunActionPacket.Action.GRAB);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onMouseButton(InputEvent.MouseButton event) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!canHandleInput(minecraft) || !isHoldingPortalGun(minecraft.player)) {
+      return;
+    }
+
+    if (event.getAction() == InputConstants.PRESS && PortalGunKeyMappings.ZOOM.matchesMouse(event.getButton())) {
+      // The original zoom visuals are not ported yet; consuming the configured key here reserves the binding path.
+    }
+  }
+
+  private static boolean canHandleInput(Minecraft minecraft) {
+    return minecraft.player != null && minecraft.screen == null && minecraft.level != null;
+  }
+
+  private static boolean isHoldingPortalGun(LocalPlayer player) {
+    lastPortalGunStack = ItemStack.EMPTY;
+    if (player == null) {
+      return false;
+    }
+
+    ItemStack mainHand = player.getMainHandItem();
+    if (PortalGunItem.isPortalGun(mainHand)) {
+      lastPortalGunStack = mainHand;
+      return true;
+    }
+
+    ItemStack offHand = player.getOffhandItem();
+    if (PortalGunItem.isPortalGun(offHand)) {
+      lastPortalGunStack = offHand;
+      return true;
+    }
+
+    return false;
+  }
+
+  private static void send(PortalGunActionPacket.Action action) {
+    PortalGunClientState.applyLocalAction(lastPortalGunStack, action);
+    PortalGunNetwork.sendToServer(new PortalGunActionPacket(action));
+  }
+
+  private static void clearResetState() {
+    holdingResetKey = false;
+    resetUsedForSpecificPortal = false;
+  }
+}

@@ -1,0 +1,183 @@
+package me.ichun.mods.portalgun.server;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+
+public final class PortalLinkManager {
+  private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> ENDPOINTS = new HashMap<>();
+  private static final String TAG_LAST_PORTAL_TICK = "portalgunLastPortalTick";
+  private static final int TELEPORT_COOLDOWN_TICKS = 10;
+
+  private PortalLinkManager() {}
+
+  public static void registerPlaceholderPortal(Level level, String portalKey, boolean typeA, int colour, Direction facing, Direction extension, List<BlockPos> positions) {
+    PortalEndpoint endpoint = new PortalEndpoint(level.dimension(), portalKey, typeA, colour, facing, extension, List.copyOf(positions), averageCenter(positions));
+    ENDPOINTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
+  }
+
+  public static boolean removePlaceholderPortal(Level level, String portalKey) {
+    PortalEndpoint endpoint = removeEndpoint(level, portalKey);
+    if (endpoint == null) {
+      return false;
+    }
+
+    boolean removed = false;
+    for (BlockPos pos : endpoint.positions()) {
+      if (level.getBlockState(pos).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
+        level.removeBlock(pos, false);
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
+  public static void forgetIfEndpointContains(Level level, String portalKey, BlockPos pos) {
+    Map<String, PortalEndpoint> byKey = ENDPOINTS.get(level.dimension());
+    if (byKey == null) {
+      return;
+    }
+
+    PortalEndpoint endpoint = byKey.get(portalKey);
+    if (endpoint != null && endpoint.positions().contains(pos)) {
+      byKey.remove(portalKey);
+      if (byKey.isEmpty()) {
+        ENDPOINTS.remove(level.dimension());
+      }
+    }
+  }
+
+  public static void handleEntityInside(Level level, BlockPos portalPos, Entity entity, String portalKey) {
+    if (level.isClientSide() || entity.isPassenger() || entity.isVehicle() || entity.isRemoved() || entity.isOnPortalCooldown()) {
+      return;
+    }
+    if (entity.tickCount - entity.getPersistentData().getInt(TAG_LAST_PORTAL_TICK) < TELEPORT_COOLDOWN_TICKS) {
+      return;
+    }
+
+    PortalEndpoint source = getEndpoint(level, portalKey);
+    PortalEndpoint destination = getEndpoint(level, pairedKey(portalKey));
+    if (source == null || destination == null) {
+      return;
+    }
+
+    Vec3 transformedOffset = transformOffset(entity.position().subtract(source.center()), source, destination);
+    double exitDistance = Math.max(0.65D, entity.getBbWidth() + 0.25D);
+    Vec3 target = destination.center()
+        .add(transformedOffset)
+        .add(directionVector(destination.facing()).scale(exitDistance));
+
+    Vec3 transformedMotion = transformVector(entity.getDeltaMovement(), source, destination);
+    if (transformedMotion.lengthSqr() < 0.0025D) {
+      transformedMotion = directionVector(destination.facing()).scale(0.08D);
+    }
+
+    Vec3 transformedLook = transformVector(entity.getLookAngle(), source, destination).normalize();
+    float newYaw = (float) (Mth.atan2(transformedLook.x, transformedLook.z) * Mth.RAD_TO_DEG);
+    float newPitch = (float) (Mth.atan2(-transformedLook.y, transformedLook.horizontalDistance()) * Mth.RAD_TO_DEG);
+
+    entity.teleportTo(target.x, target.y, target.z);
+    entity.setYRot(newYaw);
+    entity.setXRot(Mth.clamp(newPitch, -90.0F, 90.0F));
+    entity.setDeltaMovement(transformedMotion);
+    entity.resetFallDistance();
+    entity.setPortalCooldown(TELEPORT_COOLDOWN_TICKS);
+    entity.getPersistentData().putInt(TAG_LAST_PORTAL_TICK, entity.tickCount);
+    entity.hasImpulse = true;
+
+    level.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
+  }
+
+  private static PortalEndpoint getEndpoint(Level level, String portalKey) {
+    Map<String, PortalEndpoint> byKey = ENDPOINTS.get(level.dimension());
+    return byKey == null ? null : byKey.get(portalKey);
+  }
+
+  private static PortalEndpoint removeEndpoint(Level level, String portalKey) {
+    Map<String, PortalEndpoint> byKey = ENDPOINTS.get(level.dimension());
+    if (byKey == null) {
+      return null;
+    }
+
+    PortalEndpoint removed = byKey.remove(portalKey);
+    if (byKey.isEmpty()) {
+      ENDPOINTS.remove(level.dimension());
+    }
+    return removed;
+  }
+
+  private static String pairedKey(String portalKey) {
+    if (portalKey.endsWith(":a")) {
+      return portalKey.substring(0, portalKey.length() - 2) + ":b";
+    }
+    if (portalKey.endsWith(":b")) {
+      return portalKey.substring(0, portalKey.length() - 2) + ":a";
+    }
+    return portalKey;
+  }
+
+  private static Vec3 averageCenter(List<BlockPos> positions) {
+    double x = 0.0D;
+    double y = 0.0D;
+    double z = 0.0D;
+    for (BlockPos pos : positions) {
+      x += pos.getX() + 0.5D;
+      y += pos.getY() + 0.5D;
+      z += pos.getZ() + 0.5D;
+    }
+    double count = Math.max(1, positions.size());
+    return new Vec3(x / count, y / count, z / count);
+  }
+
+  private static Vec3 transformOffset(Vec3 offset, PortalEndpoint source, PortalEndpoint destination) {
+    PortalBasis sourceBasis = PortalBasis.from(source);
+    PortalBasis destinationBasis = PortalBasis.from(destination);
+    double right = offset.dot(sourceBasis.right());
+    double up = offset.dot(sourceBasis.up());
+    return destinationBasis.right().scale(right).add(destinationBasis.up().scale(up));
+  }
+
+  private static Vec3 transformVector(Vec3 vector, PortalEndpoint source, PortalEndpoint destination) {
+    PortalBasis sourceBasis = PortalBasis.from(source);
+    PortalBasis destinationBasis = PortalBasis.from(destination);
+    double right = vector.dot(sourceBasis.right());
+    double up = vector.dot(sourceBasis.up());
+    double normal = vector.dot(sourceBasis.normal());
+    return destinationBasis.right().scale(right)
+        .add(destinationBasis.up().scale(up))
+        .add(destinationBasis.normal().scale(-normal));
+  }
+
+  private static Vec3 directionVector(Direction direction) {
+    return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
+  }
+
+  public record PortalEndpoint(ResourceKey<Level> dimension, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,
+                               List<BlockPos> positions, Vec3 center) {}
+
+  private record PortalBasis(Vec3 right, Vec3 up, Vec3 normal) {
+    static PortalBasis from(PortalEndpoint endpoint) {
+      Vec3 normal = directionVector(endpoint.facing()).normalize();
+      Vec3 up = directionVector(endpoint.extension()).normalize();
+      Vec3 right = up.cross(normal).normalize();
+      if (right.lengthSqr() < 1.0E-6D) {
+        right = normal.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+      }
+      if (right.lengthSqr() < 1.0E-6D) {
+        right = normal.cross(new Vec3(1.0D, 0.0D, 0.0D)).normalize();
+      }
+      up = normal.cross(right).normalize();
+      return new PortalBasis(right, up, normal);
+    }
+  }
+}
