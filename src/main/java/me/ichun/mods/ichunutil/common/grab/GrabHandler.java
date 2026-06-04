@@ -72,7 +72,24 @@ public class GrabHandler
       this.grabbed.move(MoverType.SELF, this.grabbed.motionX, this.grabbed.motionY, this.grabbed.motionZ);
       this.grabbed.setLocationAndAngles(this.grabbed.posX, this.grabbed.posY, this.grabbed.posZ, this.grabbed.rotationYaw, this.grabbed.rotationPitch);
     } 
-    EntityHelper.setVelocity(this.grabbed, grabPos.x - this.grabbed.posX, grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D, grabPos.z - this.grabbed.posZ);
+    double motionX = grabPos.x - this.grabbed.posX;
+    double motionY = grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D;
+    double motionZ = grabPos.z - this.grabbed.posZ;
+    double immediateMoveFactor = immediateGrabMoveFactor();
+    if (immediateMoveFactor > 0.0D) {
+
+      if (immediateMoveFactor > 1.0D)
+      {
+        immediateMoveFactor = 1.0D;
+      }
+      this.grabbed.move(MoverType.SELF, motionX * immediateMoveFactor, motionY * immediateMoveFactor, motionZ * immediateMoveFactor);
+
+      motionX = grabPos.x - this.grabbed.posX;
+      motionY = grabPos.y - ((this.grabbed.getEntityBoundingBox()).minY + (this.grabbed.getEntityBoundingBox()).maxY) / 2.0D;
+      motionZ = grabPos.z - this.grabbed.posZ;
+    }
+    EntityHelper.setVelocity(this.grabbed, motionX, motionY, motionZ);
+    this.grabbed.velocityChanged = true;
     this.grabbed.fallDistance = -((float)(this.grabbed.motionY * this.grabbed.motionY));
     this.grabbed.onGround = false;
     this.grabbed.isAirBorne = true;
@@ -89,6 +106,11 @@ public class GrabHandler
 
   public void transfer(GrabHandler transfer) {
     transfer.grabDistance = this.grabDistance;
+  }
+
+
+  protected double immediateGrabMoveFactor() {
+    return 0.0D;
   }
 
 

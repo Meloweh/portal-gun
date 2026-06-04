@@ -99,33 +99,34 @@ public class PortalGunHelper {
         return false;
       }
 
-      entityBlock = EntityBlock.createEntityBlock(living.getEntityWorld(), living, new HashSet<BlockPos>()
-          {
-
-          });
+      HashSet<BlockPos> poses = new HashSet<>();
+      poses.add(pos);
+      entityBlock = EntityBlock.createEntityBlock(living.getEntityWorld(), living, poses);
       if (entityBlock != null)
       {
         living.getEntityWorld().spawnEntity((Entity)entityBlock);
       }
     } 
-    if (entityBlock != null) {
+    Entity grabbed = entityBlock != null ? entityBlock : grabbedEnt;
+    if (grabbed != null) {
 
       ArrayList<GrabHandler> handlers = (ArrayList<GrabHandler>)GrabHandler.grabbedEntities.get(Side.SERVER);
-      for (GrabHandler grabHandler : handlers) {
+      for (int i = handlers.size() - 1; i >= 0; i--) {
+        GrabHandler grabHandler = handlers.get(i);
 
-        if (grabHandler.grabbed == entityBlock) {
+        if (grabHandler.grabbed == grabbed) {
 
           grabHandler.terminate();
-          handlers.remove(grabHandler);
+          handlers.remove(i);
         } 
       } 
       float dist = 3.5F;
-      float width = ((Entity)entityBlock).width;
+      float width = grabbed.width;
       if (width > 2.0D)
       {
         dist = MathHelper.clamp(dist + width - 2.0F, 3.5F, 6.0F);
       }
-      PortalGunGrabHandler handler = new PortalGunGrabHandler(living, (Entity)entityBlock, dist);
+      PortalGunGrabHandler handler = new PortalGunGrabHandler(living, grabbed, dist);
       GrabHandler.grab(handler, Side.SERVER);
       PortalGun.channel.sendToAll((AbstractPacket)new PacketGrabEvent(handler.identifier, handler.grabberId, handler.grabbedId, handler.grabDistance, true));
       return true;

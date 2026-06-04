@@ -52,6 +52,11 @@ public class PortalGunGrabHandler extends GrabHandler {
   }
 
 
+  protected double immediateGrabMoveFactor() {
+    return this.grabbed instanceof EntityBlock ? 0.0D : 0.75D;
+  }
+
+
   public boolean shouldTerminate() {
     setup();
 

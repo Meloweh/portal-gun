@@ -6,6 +6,7 @@ import java.util.UUID;
 import me.ichun.mods.ichunutil.client.keybind.KeyBind;
 import me.ichun.mods.ichunutil.common.core.config.ConfigBase;
 import me.ichun.mods.ichunutil.common.core.config.ConfigHandler;
+import me.ichun.mods.ichunutil.common.core.event.EventHandlerServer;
 import me.ichun.mods.ichunutil.common.core.network.PacketChannel;
 import me.ichun.mods.ichunutil.common.core.util.EntityHelper;
 import me.ichun.mods.ichunutil.common.entity.EntityBlock;
@@ -28,6 +29,7 @@ public class ProxyCommon {
   public void preInit() {
     EntityRegistry.registerModEntity(new ResourceLocation("ichunutil", "entity_block"), EntityBlock.class, "EntityBlock", 500, iChunUtil.instance, 160, 20, true);
     iChunUtil.channel = new PacketChannel("ichunutil", PacketBlockEntityData.class, PacketRequestBlockEntityData.class);
+    MinecraftForge.EVENT_BUS.register(new EventHandlerServer());
   }
 
   public void init() {

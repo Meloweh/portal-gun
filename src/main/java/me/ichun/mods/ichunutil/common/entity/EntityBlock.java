@@ -1,6 +1,7 @@
 package me.ichun.mods.ichunutil.common.entity;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 import javax.annotation.Nullable;
 import me.ichun.mods.ichunutil.api.event.BlockEntityEvent;
@@ -322,7 +323,8 @@ public class EntityBlock extends Entity {
     this.prevPosY = this.posY;
     this.prevPosZ = this.posZ;
 
-    if (!GrabHandler.isGrabbed(this, FMLCommonHandler.instance().getEffectiveSide())) {
+    boolean grabbed = GrabHandler.isGrabbed(this, FMLCommonHandler.instance().getEffectiveSide());
+    if (!grabbed) {
 
       this.rotYaw += getRotFacYaw();
       this.rotPitch += getRotFacPitch();
@@ -332,13 +334,16 @@ public class EntityBlock extends Entity {
     this.prevMotionY = this.motionY;
     this.prevMotionZ = this.motionZ;
 
-    this.motionY -= 0.06D;
+    if (!grabbed)
+    {
+      this.motionY -= 0.06D;
+    }
 
     move(MoverType.SELF, this.motionX, this.motionY, this.motionZ);
 
     boolean setBlock = false;
 
-    if (!GrabHandler.isGrabbed(this, FMLCommonHandler.instance().getEffectiveSide())) {
+    if (!grabbed) {
 
       if (this.onGround && this.ticksExisted > 2) {
 
@@ -405,7 +410,7 @@ public class EntityBlock extends Entity {
 
             if (this.mobSpawners[i][j][k] != null) {
 
-              BlockPos pos = new BlockPos(this.posX - ((getEntityBoundingBox()).maxX - (getEntityBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getEntityBoundingBox()).maxZ - (getEntityBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
+              BlockPos pos = getRestoredBlockPos(i, j, k);
               TileEntityMobSpawner spawner = this.mobSpawners[i][j][k];
               spawner.setWorld(this.world);
               spawner.setPos(pos);
@@ -430,7 +435,7 @@ public class EntityBlock extends Entity {
 
             if (this.blocks[i][j][k] != null) {
 
-              BlockPos pos = new BlockPos(this.posX - ((getEntityBoundingBox()).maxX - (getEntityBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getEntityBoundingBox()).maxZ - (getEntityBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
+              BlockPos pos = getRestoredBlockPos(i, j, k);
               if (MinecraftForge.EVENT_BUS.post((Event)new BlockEntityEvent.Place(this.world, this, this.creator, this.blocks[i][j][k], pos)) || (!this.world.setBlockState(pos, this.blocks[i][j][k], 2) && this.canDropItems)) {
 
                 this.blocks[i][j][k].getBlock().dropBlockAsItem(this.world, pos, this.blocks[i][j][k], 0);
@@ -479,6 +484,7 @@ public class EntityBlock extends Entity {
           } 
         } 
       } 
+      pushEntitiesOutOfRestoredBlocks();
       for (i = 0; i < this.blocks.length; i++) {
 
         for (int j = (this.blocks[i]).length - 1; j >= 0; j--) {
@@ -487,7 +493,7 @@ public class EntityBlock extends Entity {
 
             if (this.blocks[i][j][k] != null) {
 
-              BlockPos pos = new BlockPos(this.posX - ((getEntityBoundingBox()).maxX - (getEntityBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getEntityBoundingBox()).maxZ - (getEntityBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
+              BlockPos pos = getRestoredBlockPos(i, j, k);
               this.world.notifyNeighborsRespectDebug(pos, Blocks.AIR, false);
             } 
           } 
@@ -498,6 +504,51 @@ public class EntityBlock extends Entity {
     this.motionX *= 0.95D;
     this.motionY *= 0.95D;
     this.motionZ *= 0.95D;
+  }
+
+
+  private BlockPos getRestoredBlockPos(int i, int j, int k) {
+    return new BlockPos(this.posX - ((getEntityBoundingBox()).maxX - (getEntityBoundingBox()).minX + 0.05D) / 2.0D + this.blocks.length - i - 0.5D, this.posY + (this.blocks[i]).length - j - 0.5D, this.posZ - ((getEntityBoundingBox()).maxZ - (getEntityBoundingBox()).minZ + 0.05D) / 2.0D + (this.blocks[i][j]).length - k - 0.5D);
+  }
+
+
+  private void pushEntitiesOutOfRestoredBlocks() {
+    for (int i = 0; i < this.blocks.length; i++) {
+
+      for (int j = (this.blocks[i]).length - 1; j >= 0; j--) {
+
+        for (int k = 0; k < (this.blocks[i][j]).length; k++) {
+
+          if (this.blocks[i][j][k] != null) {
+
+            BlockPos pos = getRestoredBlockPos(i, j, k);
+            IBlockState state = this.world.getBlockState(pos);
+            AxisAlignedBB collisionBox = state.getCollisionBoundingBox(this.world, pos);
+            if (collisionBox != null && collisionBox != Block.NULL_AABB) {
+
+              AxisAlignedBB blockBox = collisionBox.offset(pos);
+              List<Entity> entities = this.world.getEntitiesWithinAABBExcludingEntity(this, blockBox.grow(0.0D, 0.001D, 0.0D));
+              for (Entity entity : entities) {
+
+                if (entity instanceof EntityLivingBase && !entity.isDead && !entity.noClip) {
+
+                  AxisAlignedBB entityBox = entity.getEntityBoundingBox();
+                  if (entityBox.maxY > blockBox.minY && entityBox.minY < blockBox.maxY) {
+
+                    double pushY = blockBox.maxY - entityBox.minY + 0.001D;
+                    if (pushY > 0.0D && pushY < 1.25D) {
+
+                      entity.setPositionAndUpdate(entity.posX, entity.posY + pushY, entity.posZ);
+                      entity.fallDistance = 0.0F;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
 
