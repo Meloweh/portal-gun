@@ -1,0 +1,50 @@
+package me.ichun.mods.portalgun.client.render;
+
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import java.io.IOException;
+import javax.annotation.Nullable;
+import me.ichun.mods.portalgun.PortalGunMod;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class PortalRenderTypes extends RenderStateShard {
+  @Nullable
+  private static ShaderInstance portalShader;
+  private static final ShaderStateShard PORTAL_SHADER = new ShaderStateShard(() -> portalShader);
+  private static final RenderType PORTAL = RenderType.create("portalgun_portal",
+      DefaultVertexFormat.NEW_ENTITY,
+      VertexFormat.Mode.QUADS,
+      256,
+      false,
+      true,
+      RenderType.CompositeState.builder()
+          .setShaderState(PORTAL_SHADER)
+          .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+          .setCullState(NO_CULL)
+          .setLightmapState(NO_LIGHTMAP)
+          .setOverlayState(NO_OVERLAY)
+          .setWriteMaskState(COLOR_DEPTH_WRITE)
+          .createCompositeState(false));
+
+  private PortalRenderTypes(String name, Runnable setupState, Runnable clearState) {
+    super(name, setupState, clearState);
+  }
+
+  public static RenderType portal() {
+    return portalShader == null ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
+  }
+
+  @SubscribeEvent
+  public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
+    event.registerShader(new ShaderInstance(event.getResourceProvider(), new ResourceLocation(PortalGunMod.MOD_ID, "portal"), DefaultVertexFormat.NEW_ENTITY),
+        shader -> portalShader = shader);
+  }
+}

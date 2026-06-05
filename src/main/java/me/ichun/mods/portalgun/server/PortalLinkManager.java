@@ -30,6 +30,7 @@ public final class PortalLinkManager {
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> SERVER_MOON_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> CLIENT_MOON_ENDPOINTS = new HashMap<>();
   private static final Map<Entity, Map<String, Integer>> MONITORED_ENTITIES = new WeakHashMap<>();
+  private static final Map<Entity, Integer> LAST_PORTAL_TICKS = new WeakHashMap<>();
   private static final String TAG_LAST_PORTAL_TICK = "portalgunLastPortalTick";
   private static final int TELEPORT_COOLDOWN_TICKS = 10;
   private static final int PORTAL_MONITOR_GRACE_TICKS = 3;
@@ -191,6 +192,7 @@ public final class PortalLinkManager {
     SERVER_MOON_ENDPOINTS.clear();
     CLIENT_MOON_ENDPOINTS.clear();
     MONITORED_ENTITIES.clear();
+    LAST_PORTAL_TICKS.clear();
   }
 
   public static void clearClient() {
@@ -303,9 +305,11 @@ public final class PortalLinkManager {
     if (level.isClientSide() || entity.isPassenger() || entity.isVehicle() || entity.isRemoved() || entity.isOnPortalCooldown()) {
       return;
     }
-    if (entity.tickCount - entity.getPersistentData().getInt(TAG_LAST_PORTAL_TICK) < TELEPORT_COOLDOWN_TICKS) {
+    Integer lastPortalTick = LAST_PORTAL_TICKS.get(entity);
+    if (lastPortalTick != null && entity.tickCount - lastPortalTick < TELEPORT_COOLDOWN_TICKS) {
       return;
     }
+    entity.getPersistentData().remove(TAG_LAST_PORTAL_TICK);
 
     PortalEndpoint source = getEndpoint(level, portalKey);
     PortalEndpoint destination = getEndpoint(level, pairedKey(portalKey));
@@ -344,16 +348,20 @@ public final class PortalLinkManager {
     entity.setDeltaMovement(transformedMotion);
     entity.resetFallDistance();
     entity.setPortalCooldown(TELEPORT_COOLDOWN_TICKS);
-    entity.getPersistentData().putInt(TAG_LAST_PORTAL_TICK, entity.tickCount);
+    LAST_PORTAL_TICKS.put(entity, entity.tickCount);
     entity.hasImpulse = true;
     monitorEntity(entity, destination);
 
     level.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
   }
 
-  private static PortalEndpoint getEndpoint(Level level, String portalKey) {
+  public static PortalEndpoint getEndpoint(Level level, String portalKey) {
     Map<String, PortalEndpoint> byKey = endpoints(level).get(level.dimension());
     return byKey == null ? null : byKey.get(portalKey);
+  }
+
+  public static PortalEndpoint getPairedEndpoint(Level level, String portalKey) {
+    return getEndpoint(level, pairedKey(portalKey));
   }
 
   private static PortalEndpoint removeEndpoint(Level level, String portalKey) {

@@ -35,8 +35,10 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     int heightIndex = Math.max(0, Math.min(height - 1, portal.getHeightIndex()));
     Direction widthDirection = portalWidthDirection(portal.getFacing(), portal.getExtension());
 
-    VertexConsumer open = buffer.getBuffer(PortalRenderTypes.portal());
-    drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
+    if (!PortalPeekRenderer.renderPortalView(portal, partialTick, poseStack, buffer)) {
+      VertexConsumer open = buffer.getBuffer(PortalRenderTypes.portal());
+      drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
+    }
 
     VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(OUTLINE_TEXTURE));
     drawPlane(outline, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, 0.0F, red, green, blue, 1.0F);
