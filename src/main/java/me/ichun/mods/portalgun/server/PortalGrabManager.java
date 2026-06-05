@@ -1,7 +1,9 @@
 package me.ichun.mods.portalgun.server;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +13,7 @@ import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.network.PortalGrabStatusPacket;
 import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalLinkManager.PortalCrossing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +41,8 @@ public final class PortalGrabManager {
   private static final double GRAB_TOLERANCE = 5.0D;
   private static final double IMMEDIATE_MOVE_FACTOR = 0.75D;
   private static final double BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD = 0.075D;
+  private static final double PORTAL_EXIT_TRACE_NUDGE = 0.05D;
+  private static final int MAX_PORTAL_TRACE_DEPTH = 5;
 
   private PortalGrabManager() {}
 
@@ -99,30 +104,83 @@ public final class PortalGrabManager {
       return null;
     }
 
-    Level level = player.level();
-    Vec3 eye = player.getEyePosition();
-    Vec3 look = player.getLookAngle().normalize();
-    Vec3 traceEnd = eye.add(look.scale(TRACE_DISTANCE));
-    BlockHitResult blockHit = level.clip(new ClipContext(eye, traceEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-    Vec3 effectiveEnd = blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : traceEnd;
-
-    Entity entity = findEntityTarget(level, player, eye, effectiveEnd, strength);
-    if (entity != null) {
-      return new GrabTarget(entity, false);
+    PortalTrace trace = tracePortalAware(player, TRACE_DISTANCE, true);
+    for (TraceSegment segment : trace.segments()) {
+      Entity entity = findEntityTarget(segment.level(), player, segment.start(), segment.end(), strength);
+      if (entity != null) {
+        return new GrabTarget(entity, false);
+      }
     }
 
-    if (blockHit.getType() != HitResult.Type.BLOCK || strength <= 1) {
+    if (trace.blockHit() == null || !(trace.blockLevel() instanceof ServerLevel blockLevel) || strength <= 1) {
       return null;
     }
 
-    FallingBlockEntity blockEntity = createGrabbedBlock(player, blockHit.getBlockPos(), strength);
+    FallingBlockEntity blockEntity = createGrabbedBlock(blockLevel, trace.blockHit().getBlockPos(), strength);
     return blockEntity == null ? null : new GrabTarget(blockEntity, true);
+  }
+
+  private static PortalTrace tracePortalAware(ServerPlayer player, double distance, boolean stopAtBlocks) {
+    Level level = player.level();
+    Vec3 start = player.getEyePosition();
+    Vec3 direction = player.getLookAngle().normalize();
+    double remainingDistance = distance;
+    List<TraceSegment> segments = new ArrayList<>();
+
+    for (int depth = 0; depth <= MAX_PORTAL_TRACE_DEPTH && remainingDistance > 1.0E-4D; depth++) {
+      Vec3 end = start.add(direction.scale(remainingDistance));
+      BlockHitResult blockHit = stopAtBlocks
+          ? level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+          : null;
+      Vec3 blockedEnd = blockHit != null && blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : end;
+      PortalCrossing portalCrossing = PortalLinkManager.findFirstPortalCrossing(level, start, blockedEnd, null);
+      if (portalCrossing != null) {
+        segments.add(new TraceSegment(level, start, portalCrossing.hitPosition()));
+        double consumedDistance = start.distanceTo(portalCrossing.hitPosition());
+        remainingDistance -= consumedDistance;
+
+        PortalTransform transform = PortalTransform.between(portalCrossing.source(), portalCrossing.destination());
+        Vec3 transformedDirection = transform.transformVector(direction);
+        if (transformedDirection.lengthSqr() < 1.0E-7D) {
+          return new PortalTrace(segments, null, null, portalCrossing.hitPosition());
+        }
+
+        Level destinationLevel = destinationLevel(level, portalCrossing.destination());
+        if (destinationLevel == null) {
+          return new PortalTrace(segments, null, null, portalCrossing.hitPosition());
+        }
+
+        direction = transformedDirection.normalize();
+        level = destinationLevel;
+        start = transform.transformPoint(portalCrossing.hitPosition()).add(direction.scale(PORTAL_EXIT_TRACE_NUDGE));
+        remainingDistance = Math.max(0.0D, remainingDistance - PORTAL_EXIT_TRACE_NUDGE);
+        continue;
+      }
+
+      segments.add(new TraceSegment(level, start, blockedEnd));
+      if (blockHit != null && blockHit.getType() == HitResult.Type.BLOCK) {
+        return new PortalTrace(segments, blockHit, level, blockHit.getLocation());
+      }
+      return new PortalTrace(segments, null, null, end);
+    }
+
+    return new PortalTrace(segments, null, null, start);
+  }
+
+  private static Level destinationLevel(Level level, PortalLinkManager.PortalEndpoint destination) {
+    if (destination.dimension().equals(level.dimension())) {
+      return level;
+    }
+    if (level instanceof ServerLevel serverLevel) {
+      return serverLevel.getServer().getLevel(destination.dimension());
+    }
+    return null;
   }
 
   private static Entity findEntityTarget(Level level, ServerPlayer player, Vec3 start, Vec3 end, int strength) {
     Entity nearest = null;
     double nearestDistance = start.distanceToSqr(end);
-    AABB searchBounds = player.getBoundingBox().expandTowards(end.subtract(start)).inflate(1.0D);
+    AABB searchBounds = new AABB(start, end).inflate(1.0D);
     for (Entity candidate : level.getEntities(player, searchBounds, entity -> canGrabEntity(entity, strength))) {
       AABB pickBox = candidate.getBoundingBox().inflate(candidate.getPickRadius() + 0.35D);
       Optional<Vec3> clip = pickBox.clip(start, end);
@@ -162,8 +220,7 @@ public final class PortalGrabManager {
     return volumeScale < maxScale * configuredWeightScale;
   }
 
-  private static FallingBlockEntity createGrabbedBlock(ServerPlayer player, BlockPos pos, int strength) {
-    ServerLevel level = player.serverLevel();
+  private static FallingBlockEntity createGrabbedBlock(ServerLevel level, BlockPos pos, int strength) {
     BlockState state = level.getBlockState(pos);
     if (state.isAir() || state.is(PortalGunRegistries.PORTAL_BLOCK.get()) || state.liquid() || state.getDestroySpeed(level, pos) < 0.0F) {
       return null;
@@ -199,9 +256,9 @@ public final class PortalGrabManager {
         || !player.isAlive()
         || target.isRemoved()
         || !target.isAlive()
-        || player.level() != target.level()
         || !PortalGunItem.isPortalGun(getHeldPortalGun(player))
-        || target.distanceTo(player) > grab.distance() + GRAB_TOLERANCE * 1.25D;
+        || target.level() != player.level()
+        || target.getBoundingBox().getCenter().distanceTo(getGrabFocus(player, grab.distance())) > GRAB_TOLERANCE * 1.25D;
   }
 
   private static void updateGrab(GrabState grab) {
@@ -232,7 +289,7 @@ public final class PortalGrabManager {
   }
 
   private static Vec3 getGrabFocus(ServerPlayer player, double distance) {
-    return player.getEyePosition().add(player.getLookAngle().normalize().scale(distance));
+    return tracePortalAware(player, distance, false).end();
   }
 
   private static Vec3 motionToFocus(Entity target, Vec3 focus) {
@@ -281,6 +338,10 @@ public final class PortalGrabManager {
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         sound, SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
   }
+
+  private record PortalTrace(List<TraceSegment> segments, BlockHitResult blockHit, Level blockLevel, Vec3 end) {}
+
+  private record TraceSegment(Level level, Vec3 start, Vec3 end) {}
 
   private record GrabTarget(Entity entity, boolean blockEntity) {}
 

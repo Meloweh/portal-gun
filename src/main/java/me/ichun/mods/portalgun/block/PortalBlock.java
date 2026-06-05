@@ -30,13 +30,6 @@ public class PortalBlock extends BaseEntityBlock {
   public static final DirectionProperty FACING = BlockStateProperties.FACING;
   public static final BooleanProperty TYPE_A = BooleanProperty.create("type_a");
 
-  private static final VoxelShape DOWN_SHAPE = Block.box(0.0D, 15.0D, 0.0D, 16.0D, 16.0D, 16.0D);
-  private static final VoxelShape UP_SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D);
-  private static final VoxelShape NORTH_SHAPE = Block.box(0.0D, 0.0D, 15.0D, 16.0D, 16.0D, 16.0D);
-  private static final VoxelShape SOUTH_SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 16.0D, 1.0D);
-  private static final VoxelShape WEST_SHAPE = Block.box(15.0D, 0.0D, 0.0D, 16.0D, 16.0D, 16.0D);
-  private static final VoxelShape EAST_SHAPE = Block.box(0.0D, 0.0D, 0.0D, 1.0D, 16.0D, 16.0D);
-
   public PortalBlock(Properties properties) {
     super(properties);
     registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TYPE_A, true));
@@ -60,11 +53,16 @@ public class PortalBlock extends BaseEntityBlock {
 
   @Override
   public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-    return shapeFor(state.getValue(FACING));
+    return Shapes.empty();
   }
 
   @Override
   public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    return Shapes.empty();
+  }
+
+  @Override
+  public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
     return Shapes.empty();
   }
 
@@ -102,16 +100,5 @@ public class PortalBlock extends BaseEntityBlock {
   @Override
   protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
     builder.add(FACING, TYPE_A);
-  }
-
-  private static VoxelShape shapeFor(Direction facing) {
-    return switch (facing) {
-      case DOWN -> DOWN_SHAPE;
-      case UP -> UP_SHAPE;
-      case NORTH -> NORTH_SHAPE;
-      case SOUTH -> SOUTH_SHAPE;
-      case WEST -> WEST_SHAPE;
-      case EAST -> EAST_SHAPE;
-    };
   }
 }

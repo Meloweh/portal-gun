@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.client;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.input.PortalGunKeyMappings;
 import me.ichun.mods.portalgun.client.render.PortalBlockEntityRenderer;
+import me.ichun.mods.portalgun.client.render.PortalGunPortalRenderer;
 import me.ichun.mods.portalgun.client.render.PortalRenderStageEvents;
 import me.ichun.mods.portalgun.client.render.PortalProjectileRenderer;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
@@ -23,6 +24,7 @@ public final class PortalGunClientEvents {
   @SubscribeEvent
   public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
     event.registerEntityRenderer(PortalGunRegistries.PORTAL_PROJECTILE.get(), PortalProjectileRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.PORTAL_GUN_PORTAL.get(), PortalGunPortalRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
   }
 

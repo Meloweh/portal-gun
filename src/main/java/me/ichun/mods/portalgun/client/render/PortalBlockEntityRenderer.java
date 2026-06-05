@@ -58,7 +58,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     return 96;
   }
 
-  private static void drawPlane(VertexConsumer vertices, PoseStack.Pose pose, Direction facing, Direction extension, Direction widthDirection,
+  static void drawPlane(VertexConsumer vertices, PoseStack.Pose pose, Direction facing, Direction extension, Direction widthDirection,
       int widthIndex, int heightIndex, int width, int height, float inset, float red, float green, float blue, float alpha) {
     float min = inset;
     float max = 1.0F - inset;
@@ -128,7 +128,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     };
   }
 
-  private static Direction portalWidthDirection(Direction facing, Direction extension) {
+  static Direction portalWidthDirection(Direction facing, Direction extension) {
     if (facing == Direction.NORTH || facing == Direction.SOUTH) {
       return Direction.EAST;
     }

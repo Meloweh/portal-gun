@@ -7,6 +7,7 @@ import java.util.Map;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
+import me.ichun.mods.portalgun.entity.PortalGunPortal;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
 import me.ichun.mods.portalgun.server.PortalTransform;
@@ -25,12 +26,32 @@ final class PortalPeekRenderer {
   private PortalPeekRenderer() {}
 
   static boolean renderPortalView(PortalBlockEntity portal, float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
+    Level level = portal.getLevel();
+    if (level == null) {
+      return false;
+    }
+
+    PortalLinkManager.registerFromBlockEntity(level, portal);
+    return renderPortalView(level, portal.getPortalKey(), PortalLinkManager.getEndpoint(level, portal.getPortalKey()), partialTick, true);
+  }
+
+  static boolean renderPortalView(PortalGunPortal portal, float partialTick) {
+    if (!portal.isPortalVisible()) {
+      return false;
+    }
+
+    Level level = portal.level();
+    PortalLinkManager.registerFromEntity(level, portal);
+    return renderPortalView(level, portal.getPortalKey(), portal.asEndpoint(), partialTick, false);
+  }
+
+  private static boolean renderPortalView(Level level, String portalKey, PortalEndpoint source, float partialTick, boolean requirePhysicalEndpoints) {
     int maxRecursions = PortalGunConfig.PORTAL_RECURSION_LEVELS.get();
     if (!PortalGunConfig.SEE_THROUGH_PORTALS.get() || maxRecursions <= 0) {
       return false;
     }
     int recursionDepth = PortalRenderHooks.portalRenderDepth();
-    if (portal.getPortalKey().equals(PortalRenderState.suppressedPortalKey())) {
+    if (portalKey.equals(PortalRenderState.suppressedPortalKey())) {
       return true;
     }
     if (recursionDepth > 0) {
@@ -41,22 +62,19 @@ final class PortalPeekRenderer {
     }
 
     Minecraft minecraft = Minecraft.getInstance();
-    Level level = portal.getLevel();
     if (minecraft.level == null || level == null || minecraft.level != level) {
       return false;
     }
 
-    PortalLinkManager.registerFromBlockEntity(level, portal);
-    PortalEndpoint source = PortalLinkManager.getEndpoint(level, portal.getPortalKey());
-    PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(level, portal.getPortalKey());
+    PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(level, portalKey);
     if (source == null || destination == null) {
-      debug("Portal view not queued for {}: source={}, destination={}", portal.getPortalKey(), source != null, destination != null);
+      debug("Portal view not queued for {}: source={}, destination={}", portalKey, source != null, destination != null);
       return false;
     }
     if (source.portalKey().equals(destination.portalKey())
-        || !PortalLinkManager.isPhysicalEndpointPresent(level, source)
-        || !PortalLinkManager.isPhysicalEndpointPresent(level, destination)) {
-      debug("Portal view not queued for {}: source/destination endpoint is stale or not physical", portal.getPortalKey());
+        || requirePhysicalEndpoints && (!PortalLinkManager.isPhysicalEndpointPresent(level, source)
+        || !PortalLinkManager.isPhysicalEndpointPresent(level, destination))) {
+      debug("Portal view not queued for {}: source/destination endpoint is stale or not physical", portalKey);
       return false;
     }
 
@@ -71,7 +89,7 @@ final class PortalPeekRenderer {
     Vec3 cameraUp = toVec3(camera.getUpVector());
     PortalViewRequest request = new PortalViewRequest(
         recursionDepth,
-        portal.getPortalKey(),
+        portalKey,
         source,
         destination,
         cameraPosition,
@@ -82,10 +100,10 @@ final class PortalPeekRenderer {
         transform.transformVector(cameraUp).normalize(),
         partialTick,
         maxRecursions);
-    if (!QUEUED_VIEWS.containsKey(recursionDepth + ":" + portal.getPortalKey())) {
+    if (!QUEUED_VIEWS.containsKey(recursionDepth + ":" + portalKey)) {
       debug("Queued portal view key={} recursion={} sourceBlocks={} destinationBlocks={} sourceFacing={} destinationFacing={}",
-          portal.getPortalKey(), recursionDepth, source.positions().size(), destination.positions().size(), source.facing(), destination.facing());
-      QUEUED_VIEWS.put(recursionDepth + ":" + portal.getPortalKey(), request);
+          portalKey, recursionDepth, source.positions().size(), destination.positions().size(), source.facing(), destination.facing());
+      QUEUED_VIEWS.put(recursionDepth + ":" + portalKey, request);
     }
 
     return true;

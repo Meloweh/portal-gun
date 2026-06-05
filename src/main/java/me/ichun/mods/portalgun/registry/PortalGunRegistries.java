@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.registry;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.block.PortalBlock;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
+import me.ichun.mods.portalgun.entity.PortalGunPortal;
 import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,7 +37,7 @@ public final class PortalGunRegistries {
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
       .mapColor(MapColor.NONE)
-      .sound(SoundType.GLASS)
+      .sound(SoundType.EMPTY)
       .strength(-1.0F, 3600000.0F)
       .noCollission()
       .noOcclusion()
@@ -54,6 +55,13 @@ public final class PortalGunRegistries {
           .clientTrackingRange(64)
           .updateInterval(1)
           .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal_projectile").toString()));
+
+  public static final DeferredHolder<EntityType<?>, EntityType<PortalGunPortal>> PORTAL_GUN_PORTAL = ENTITY_TYPES.register("portal", () ->
+      EntityType.Builder.<PortalGunPortal>of(PortalGunPortal::new, MobCategory.MISC)
+          .sized(0.01F, 0.01F)
+          .clientTrackingRange(128)
+          .updateInterval(1)
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal").toString()));
 
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_ENTER = registerSound("portal.portal_enter");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_EXIT = registerSound("portal.portal_exit");
