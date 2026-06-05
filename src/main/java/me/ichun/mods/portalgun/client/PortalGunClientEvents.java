@@ -3,10 +3,12 @@ package me.ichun.mods.portalgun.client;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.input.PortalGunKeyMappings;
 import me.ichun.mods.portalgun.client.render.PortalBlockEntityRenderer;
+import me.ichun.mods.portalgun.client.render.PortalRenderStageEvents;
 import me.ichun.mods.portalgun.client.render.PortalProjectileRenderer;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -33,6 +35,9 @@ public final class PortalGunClientEvents {
 
   @SubscribeEvent
   public static void setupClient(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent()));
+    event.enqueueWork(() -> {
+      ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent());
+      MinecraftForge.EVENT_BUS.addListener(PortalRenderStageEvents::onRenderLevelStage);
+    });
   }
 }

@@ -19,7 +19,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
   static final ResourceLocation OPEN_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
   private static final ResourceLocation OUTLINE_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
   private static final float EDGE_INSET = 0.02F;
-  private static final float SURFACE_EPSILON = 0.004F;
+  private static final float SURFACE_EPSILON = 0.02F;
 
   public PortalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {}
 

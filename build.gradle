@@ -38,6 +38,9 @@ minecraft {
 
         client {
             property 'forge.enabledGameTestNamespaces', mod_id
+            if (project.hasProperty('quickPlayWorld')) {
+                args '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
+            }
         }
 
         server {
@@ -83,6 +86,8 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalPeekRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalProjectileRenderer.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalRenderStageEvents.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalRenderState.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalRenderTypes.java'
                 include 'me/ichun/mods/portalgun/client/sound/PortalGunGrabSound.java'
                 include 'me/ichun/mods/portalgun/config/**/*.java'
