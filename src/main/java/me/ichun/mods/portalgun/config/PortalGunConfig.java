@@ -6,6 +6,7 @@ public final class PortalGunConfig {
   public static final ModConfigSpec COMMON_SPEC;
   public static final ModConfigSpec.BooleanValue SEE_THROUGH_PORTALS;
   public static final ModConfigSpec.IntValue PORTAL_RECURSION_LEVELS;
+  public static final ModConfigSpec.BooleanValue DEBUG_PORTAL_STENCIL_MASK;
   public static final ModConfigSpec.BooleanValue FANCY_PORTALS;
   public static final ModConfigSpec.IntValue PORTAL_GUN_INDICATOR_SIZE;
   public static final ModConfigSpec.BooleanValue EQUIP_ITEM_SOUND;
@@ -30,6 +31,9 @@ public final class PortalGunConfig {
     PORTAL_RECURSION_LEVELS = builder
         .comment("Maximum portal recursion levels for see-through portal rendering.")
         .defineInRange("portalRecursionLevels", 2, 0, 16);
+    DEBUG_PORTAL_STENCIL_MASK = builder
+        .comment("Debug-only: draw a flat colored fill through the portal stencil instead of rendering the linked world.")
+        .define("debugPortalStencilMask", false);
     FANCY_PORTALS = builder
         .comment("Enable fancy portal shader/outline rendering where supported.")
         .define("fancyPortals", true);

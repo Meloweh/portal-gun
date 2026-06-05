@@ -67,7 +67,7 @@ public final class PortalTransform {
   public Vec3 transformPoint(Vec3 point) {
     Vec3 local = localPosition(point, sourcePlaneCenter, sourceBasis);
     return destinationPlaneCenter
-        .add(destinationBasis.right().scale(local.x))
+        .add(destinationBasis.right().scale(-local.x))
         .add(destinationBasis.up().scale(local.y))
         .add(destinationBasis.normal().scale(-local.z));
   }
@@ -75,14 +75,14 @@ public final class PortalTransform {
   public Vec3 transformPlanarOffset(Vec3 offset) {
     double right = offset.dot(sourceBasis.right());
     double up = offset.dot(sourceBasis.up());
-    return destinationBasis.right().scale(right).add(destinationBasis.up().scale(up));
+    return destinationBasis.right().scale(-right).add(destinationBasis.up().scale(up));
   }
 
   public Vec3 transformVector(Vec3 vector) {
     double right = vector.dot(sourceBasis.right());
     double up = vector.dot(sourceBasis.up());
     double normal = vector.dot(sourceBasis.normal());
-    return destinationBasis.right().scale(right)
+    return destinationBasis.right().scale(-right)
         .add(destinationBasis.up().scale(up))
         .add(destinationBasis.normal().scale(-normal));
   }

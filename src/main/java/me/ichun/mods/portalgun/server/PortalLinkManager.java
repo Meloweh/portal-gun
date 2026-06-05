@@ -365,6 +365,33 @@ public final class PortalLinkManager {
     return getEndpoint(level, pairedKey(portalKey));
   }
 
+  public static boolean isPhysicalEndpointPresent(Level level, PortalEndpoint endpoint) {
+    if (level == null || endpoint == null || endpoint.positions().isEmpty() || !endpoint.dimension().equals(level.dimension())) {
+      return false;
+    }
+
+    for (BlockPos pos : endpoint.positions()) {
+      if (!level.isLoaded(pos)) {
+        return false;
+      }
+
+      BlockState state = level.getBlockState(pos);
+      if (!state.is(PortalGunRegistries.PORTAL_BLOCK.get())) {
+        return false;
+      }
+
+      if (!(level.getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity)) {
+        return false;
+      }
+      if (!endpoint.portalKey().equals(portalBlockEntity.getPortalKey())
+          || portalBlockEntity.getFacing() != endpoint.facing()
+          || portalBlockEntity.getExtension() != endpoint.extension()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private static PortalEndpoint removeEndpoint(Level level, String portalKey) {
     Map<ResourceKey<Level>, Map<String, PortalEndpoint>> endpoints = endpoints(level);
     Map<String, PortalEndpoint> byKey = endpoints.get(level.dimension());

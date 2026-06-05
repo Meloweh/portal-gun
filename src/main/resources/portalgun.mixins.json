@@ -6,8 +6,12 @@
   "mixins": [
     "BlockCollisionsMixin",
     "CameraAccessor",
+    "GameRendererAccessor",
     "GameRendererMixin",
-    "MinecraftAccessor"
+    "LevelRendererMixin",
+    "MinecraftAccessor",
+    "PortalCameraMixin",
+    "PortalLevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

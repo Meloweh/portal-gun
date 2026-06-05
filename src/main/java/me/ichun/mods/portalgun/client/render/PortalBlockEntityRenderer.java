@@ -17,7 +17,7 @@ import org.joml.Matrix4f;
 
 public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBlockEntity> {
   static final ResourceLocation OPEN_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
-  private static final ResourceLocation OUTLINE_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
+  static final ResourceLocation OUTLINE_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
   private static final float EDGE_INSET = 0.02F;
   private static final float SURFACE_EPSILON = 0.02F;
 
@@ -25,6 +25,10 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
 
   @Override
   public void render(PortalBlockEntity portal, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+    if (PortalRenderHooks.isRenderingPortalView()) {
+      return;
+    }
+
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
     float green = ((colour >> 8) & 0xFF) / 255.0F;

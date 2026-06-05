@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
@@ -19,6 +20,7 @@ import org.joml.Vector3f;
 
 final class PortalPeekRenderer {
   private static final Map<String, PortalViewRequest> QUEUED_VIEWS = new LinkedHashMap<>();
+  private static int debugReports;
 
   private PortalPeekRenderer() {}
 
@@ -48,6 +50,13 @@ final class PortalPeekRenderer {
     PortalEndpoint source = PortalLinkManager.getEndpoint(level, portal.getPortalKey());
     PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(level, portal.getPortalKey());
     if (source == null || destination == null) {
+      debug("Portal view not queued for {}: source={}, destination={}", portal.getPortalKey(), source != null, destination != null);
+      return false;
+    }
+    if (source.portalKey().equals(destination.portalKey())
+        || !PortalLinkManager.isPhysicalEndpointPresent(level, source)
+        || !PortalLinkManager.isPhysicalEndpointPresent(level, destination)) {
+      debug("Portal view not queued for {}: source/destination endpoint is stale or not physical", portal.getPortalKey());
       return false;
     }
 
@@ -60,7 +69,7 @@ final class PortalPeekRenderer {
     Vec3 cameraPosition = camera.getPosition();
     Vec3 cameraLook = toVec3(camera.getLookVector());
     Vec3 cameraUp = toVec3(camera.getUpVector());
-    QUEUED_VIEWS.putIfAbsent(recursionDepth + ":" + portal.getPortalKey(), new PortalViewRequest(
+    PortalViewRequest request = new PortalViewRequest(
         recursionDepth,
         portal.getPortalKey(),
         source,
@@ -72,22 +81,38 @@ final class PortalPeekRenderer {
         cameraUp,
         transform.transformVector(cameraUp).normalize(),
         partialTick,
-        maxRecursions));
+        maxRecursions);
+    if (!QUEUED_VIEWS.containsKey(recursionDepth + ":" + portal.getPortalKey())) {
+      debug("Queued portal view key={} recursion={} sourceBlocks={} destinationBlocks={} sourceFacing={} destinationFacing={}",
+          portal.getPortalKey(), recursionDepth, source.positions().size(), destination.positions().size(), source.facing(), destination.facing());
+      QUEUED_VIEWS.put(recursionDepth + ":" + portal.getPortalKey(), request);
+    }
 
     return true;
   }
 
   static void renderQueuedPortalViews(RenderLevelStageEvent event) {
-    if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-      PortalRenderHooks.submitPortalViews(List.copyOf(QUEUED_VIEWS.values()), event);
-      QUEUED_VIEWS.clear();
+    if (PortalRenderHooks.portalRenderDepth() > 0) {
+      return;
     }
-    else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+    if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+      if (!QUEUED_VIEWS.isEmpty()) {
+        debug("Submitting {} queued portal view(s) at {}", QUEUED_VIEWS.size(), event.getStage());
+      }
+      PortalRenderHooks.submitPortalViews(List.copyOf(QUEUED_VIEWS.values()), event);
       QUEUED_VIEWS.clear();
     }
   }
 
   private static Vec3 toVec3(Vector3f vector) {
     return new Vec3(vector.x, vector.y, vector.z);
+  }
+
+  private static void debug(String message, Object... args) {
+    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get() || debugReports >= 80) {
+      return;
+    }
+    debugReports++;
+    PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 }

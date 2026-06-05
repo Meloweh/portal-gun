@@ -9,6 +9,7 @@ public final class PortalRenderState {
   private static final ThreadLocal<Float> PROJECTION_ASPECT = new ThreadLocal<>();
   private static final ThreadLocal<String> SUPPRESSED_PORTAL_KEY = new ThreadLocal<>();
   private static final ThreadLocal<RenderTarget> PORTAL_RENDER_TARGET = new ThreadLocal<>();
+  private static final ThreadLocal<ClipPlane> CLIP_PLANE = new ThreadLocal<>();
 
   private PortalRenderState() {}
 
@@ -36,6 +37,19 @@ public final class PortalRenderState {
   @Nullable
   public static RenderTarget portalRenderTarget() {
     return PORTAL_RENDER_TARGET.get();
+  }
+
+  public static void setClipPlane(Vec3 point, Vec3 normal) {
+    CLIP_PLANE.set(new ClipPlane(point, normal.normalize()));
+  }
+
+  public static void clearClipPlane() {
+    CLIP_PLANE.remove();
+  }
+
+  @Nullable
+  public static ClipPlane clipPlane() {
+    return CLIP_PLANE.get();
   }
 
   public static void setProjectionAspect(float aspect) {
@@ -72,5 +86,8 @@ public final class PortalRenderState {
   @Nullable
   public static String suppressedPortalKey() {
     return SUPPRESSED_PORTAL_KEY.get();
+  }
+
+  public record ClipPlane(Vec3 point, Vec3 normal) {
   }
 }

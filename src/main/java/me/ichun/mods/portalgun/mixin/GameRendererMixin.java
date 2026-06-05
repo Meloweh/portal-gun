@@ -2,12 +2,15 @@ package me.ichun.mods.portalgun.mixin;
 
 import me.ichun.mods.portalgun.client.render.PortalRenderState;
 import me.ichun.mods.portalgun.client.render.PortalRenderHooks;
+import me.ichun.mods.portalgun.client.render.PortalWorldRenderInfo;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
+import org.joml.Quaternionfc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -32,5 +35,16 @@ public abstract class GameRendererMixin {
 
     callback.setReturnValue(new Matrix4f().setPerspective((float)(fov * Math.PI / 180.0D), aspect, 0.05F,
         ((GameRenderer)(Object)this).getDepthFar()));
+  }
+
+  @Redirect(
+      method = "renderLevel",
+      at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;rotation(Lorg/joml/Quaternionfc;)Lorg/joml/Matrix4f;", remap = false))
+  private Matrix4f portalgun$applyPortalCameraTransform(Matrix4f matrix, Quaternionfc quaternion) {
+    Matrix4f result = matrix.rotation(quaternion);
+    if (PortalWorldRenderInfo.isRendering()) {
+      PortalWorldRenderInfo.applyAdditionalTransformations(result);
+    }
+    return result;
   }
 }

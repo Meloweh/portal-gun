@@ -1,6 +1,8 @@
 package me.ichun.mods.portalgun.client.render;
 
 import java.util.List;
+import me.ichun.mods.portalgun.PortalGunMod;
+import me.ichun.mods.portalgun.config.PortalGunConfig;
 import net.minecraft.client.DeltaTracker;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
@@ -10,6 +12,7 @@ public final class PortalRenderHooks {
   private static DeltaTracker activeDeltaTracker = DeltaTracker.ZERO;
   private static List<PortalViewRequest> activePortalViews = List.of();
   private static int lastSubmittedPortalViewCount;
+  private static int debugReports;
 
   private PortalRenderHooks() {}
 
@@ -17,6 +20,7 @@ public final class PortalRenderHooks {
     if (renderLevelDepth++ == 0) {
       activePortalViews = List.of();
       lastSubmittedPortalViewCount = 0;
+      PortalStencilRenderer.prepareFrame();
     }
     activeDeltaTracker = deltaTracker;
   }
@@ -26,6 +30,7 @@ public final class PortalRenderHooks {
     renderLevelDepth = Math.max(0, renderLevelDepth - 1);
     if (renderLevelDepth == 0) {
       activePortalViews = List.of();
+      PortalStencilRenderer.finishFrame();
     }
   }
 
@@ -37,10 +42,11 @@ public final class PortalRenderHooks {
     activeDeltaTracker = event.getPartialTick();
     activePortalViews = List.copyOf(portalViews);
     lastSubmittedPortalViewCount = activePortalViews.size();
+    debug("PortalRenderHooks.submitPortalViews count={} depth={} stage={}", activePortalViews.size(), portalRenderDepth, event.getStage());
     if (portalRenderDepth > 0) {
       return;
     }
-    PortalOffscreenRenderer.renderPortalViews(activePortalViews, event);
+    PortalStencilRenderer.renderPortalViews(activePortalViews, event);
   }
 
   static DeltaTracker activeDeltaTracker() {
@@ -68,6 +74,14 @@ public final class PortalRenderHooks {
   }
 
   public static boolean isRenderingPortalView() {
-    return portalRenderDepth > 0 || PortalRenderState.portalRenderTarget() != null;
+    return portalRenderDepth > 0;
+  }
+
+  private static void debug(String message, Object... args) {
+    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get() || debugReports >= 40) {
+      return;
+    }
+    debugReports++;
+    PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 }
