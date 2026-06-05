@@ -84,6 +84,6 @@ public class PortalProjectileRenderer extends EntityRenderer<PortalProjectile> {
   }
 
   private static void vertex(VertexConsumer vertices, Matrix4f matrix, float x, float y, float z, float red, float green, float blue, float alpha) {
-    vertices.vertex(matrix, x, y, z).color(red, green, blue, alpha).endVertex();
+    vertices.addVertex(matrix, x, y, z).setColor(red, green, blue, alpha);
   }
 }

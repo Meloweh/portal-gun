@@ -8,20 +8,24 @@ import me.ichun.mods.portalgun.client.render.PortalGunClientItemExtensions;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 public class PortalGunItem extends Item {
   private static final String TAG_UUID = "uuid";
@@ -44,8 +48,8 @@ public class PortalGunItem extends Item {
   }
 
   @Override
-  public boolean onBlockStartBreak(ItemStack itemstack, BlockPos pos, Player player) {
-    return true;
+  public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+    return false;
   }
 
   @Override
@@ -69,13 +73,13 @@ public class PortalGunItem extends Item {
   }
 
   @Override
-  public int getUseDuration(ItemStack stack) {
+  public int getUseDuration(ItemStack stack, LivingEntity entity) {
     return 72000;
   }
 
   @Override
-  public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-    CompoundTag tag = stack.getTag();
+  public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    CompoundTag tag = getPortalGunTag(stack);
     if (tag == null) {
       tooltip.add(Component.translatable("portalgun.info.newPortalGun").withStyle(ChatFormatting.GRAY));
       return;
@@ -100,8 +104,8 @@ public class PortalGunItem extends Item {
       return true;
     }
 
-    CompoundTag oldTag = oldStack.getTag();
-    CompoundTag newTag = newStack.getTag();
+    CompoundTag oldTag = getPortalGunTag(oldStack);
+    CompoundTag newTag = getPortalGunTag(newStack);
     if (oldTag == null || newTag == null) {
       return oldTag != newTag;
     }
@@ -113,8 +117,7 @@ public class PortalGunItem extends Item {
 
   public static ItemStack createGlobalStack(Item item, String channelName) {
     ItemStack stack = new ItemStack(item);
-    CompoundTag tag = createBaseTag("Global", "Global", channelName);
-    stack.setTag(tag);
+    setPortalGunTag(stack, createBaseTag("Global", "Global", channelName));
     return stack;
   }
 
@@ -125,35 +128,35 @@ public class PortalGunItem extends Item {
   public static void setRandomTags(ItemStack stack, Player player) {
     UUID uuid = player.getGameProfile().getId();
     String uuidString = uuid == null ? "Unknown" : uuid.toString().replace("-", "");
-    stack.setTag(createBaseTag(uuidString, player.getName().getString(), "Random Channel #" + stack.hashCode()));
+    setPortalGunTag(stack, createBaseTag(uuidString, player.getName().getString(), "Random Channel #" + stack.hashCode()));
   }
 
   public static CompoundTag ensureTags(ItemStack stack, Player player) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     if (tag == null) {
       setRandomTags(stack, player);
-      tag = stack.getOrCreateTag();
+      tag = getPortalGunTag(stack);
     }
     return tag;
   }
 
   public static int getPortalWidth(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     return tag == null ? 1 : Math.max(1, tag.getInt(TAG_WIDTH));
   }
 
   public static int getPortalHeight(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     return tag == null ? 2 : Math.max(2, tag.getInt(TAG_HEIGHT));
   }
 
   public static int getGrabStrength(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     return tag == null ? 4 : Math.max(1, Math.min(4, tag.getInt(TAG_GRAB_STRENGTH)));
   }
 
   public static int getPortalColour(ItemStack stack, boolean typeA) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     String channel = tag == null ? "" : tag.getString(TAG_CHANNEL_NAME);
     if ("Atlas".equals(channel)) {
       return typeA ? 0x53A710 : 0x3E05D1;
@@ -165,7 +168,7 @@ public class PortalGunItem extends Item {
   }
 
   public static String getPortalKey(ItemStack stack, boolean typeA) {
-    CompoundTag tag = stack.getTag();
+    CompoundTag tag = getPortalGunTag(stack);
     if (tag == null) {
       return "unknown:" + (typeA ? "a" : "b");
     }
@@ -173,7 +176,29 @@ public class PortalGunItem extends Item {
   }
 
   public static void setLastFired(ItemStack stack, boolean typeA) {
-    stack.getOrCreateTag().putBoolean(TAG_LAST_FIRED, typeA);
+    CompoundTag tag = getOrCreatePortalGunTag(stack);
+    tag.putBoolean(TAG_LAST_FIRED, typeA);
+    setPortalGunTag(stack, tag);
+  }
+
+  public static boolean lastFiredBlue(ItemStack stack) {
+    CompoundTag tag = getPortalGunTag(stack);
+    return tag == null || tag.getBoolean(TAG_LAST_FIRED);
+  }
+
+  @Nullable
+  private static CompoundTag getPortalGunTag(ItemStack stack) {
+    CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+    return customData == null || customData.isEmpty() ? null : customData.copyTag();
+  }
+
+  private static CompoundTag getOrCreatePortalGunTag(ItemStack stack) {
+    CompoundTag tag = getPortalGunTag(stack);
+    return tag == null ? new CompoundTag() : tag;
+  }
+
+  private static void setPortalGunTag(ItemStack stack, CompoundTag tag) {
+    stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
   }
 
   private static CompoundTag createBaseTag(String uuid, String username, String channelName) {

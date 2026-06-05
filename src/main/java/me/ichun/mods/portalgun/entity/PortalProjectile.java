@@ -11,9 +11,7 @@ import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -32,10 +30,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
-public class PortalProjectile extends Entity implements IEntityAdditionalSpawnData {
+public class PortalProjectile extends Entity implements IEntityWithComplexSpawn {
   private static final EntityDataAccessor<Integer> COLOUR = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> TYPE_A = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.BOOLEAN);
   private static final double SPEED = 4.99D;
@@ -97,9 +94,9 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   }
 
   @Override
-  protected void defineSynchedData() {
-    entityData.define(COLOUR, 0x37A6FF);
-    entityData.define(TYPE_A, true);
+  protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    builder.define(COLOUR, 0x37A6FF);
+    builder.define(TYPE_A, true);
   }
 
   @Override
@@ -165,12 +162,7 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   }
 
   @Override
-  public Packet<ClientGamePacketListener> getAddEntityPacket() {
-    return NetworkHooks.getEntitySpawningPacket(this);
-  }
-
-  @Override
-  public void writeSpawnData(FriendlyByteBuf buffer) {
+  public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
     Vec3 movement = getDeltaMovement();
     buffer.writeDouble(spawnPosition.x);
     buffer.writeDouble(spawnPosition.y);
@@ -187,7 +179,7 @@ public class PortalProjectile extends Entity implements IEntityAdditionalSpawnDa
   }
 
   @Override
-  public void readSpawnData(FriendlyByteBuf buffer) {
+  public void readSpawnData(RegistryFriendlyByteBuf buffer) {
     spawnPosition = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
     setDeltaMovement(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
     renderOffset = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());

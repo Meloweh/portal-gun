@@ -9,12 +9,12 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PortalRenderTypes extends RenderStateShard {
   @Nullable
   private static ShaderInstance portalShader;
@@ -44,7 +44,7 @@ public final class PortalRenderTypes extends RenderStateShard {
 
   @SubscribeEvent
   public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
-    event.registerShader(new ShaderInstance(event.getResourceProvider(), new ResourceLocation(PortalGunMod.MOD_ID, "portal"), DefaultVertexFormat.NEW_ENTITY),
+    event.registerShader(new ShaderInstance(event.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal"), DefaultVertexFormat.NEW_ENTITY),
         shader -> portalShader = shader);
   }
 }

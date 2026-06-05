@@ -8,15 +8,15 @@ import me.ichun.mods.portalgun.client.render.PortalProjectileRenderer;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PortalGunClientEvents {
   private PortalGunClientEvents() {}
 
@@ -37,7 +37,7 @@ public final class PortalGunClientEvents {
   public static void setupClient(FMLClientSetupEvent event) {
     event.enqueueWork(() -> {
       ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent());
-      MinecraftForge.EVENT_BUS.addListener(PortalRenderStageEvents::onRenderLevelStage);
+      NeoForge.EVENT_BUS.addListener(PortalRenderStageEvents::onRenderLevelStage);
     });
   }
 }

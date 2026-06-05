@@ -10,25 +10,25 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class PortalGunHudOverlay {
-  private static final ResourceLocation EMPTY_LEFT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/lempty.png");
-  private static final ResourceLocation EMPTY_RIGHT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/rempty.png");
-  private static final ResourceLocation FULL_LEFT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/lfull.png");
-  private static final ResourceLocation FULL_RIGHT = new ResourceLocation(PortalGunMod.MOD_ID, "textures/overlay/rfull.png");
+  private static final ResourceLocation EMPTY_LEFT = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/overlay/lempty.png");
+  private static final ResourceLocation EMPTY_RIGHT = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/overlay/rempty.png");
+  private static final ResourceLocation FULL_LEFT = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/overlay/lfull.png");
+  private static final ResourceLocation FULL_RIGHT = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/overlay/rfull.png");
   private static final int TEXTURE_SIZE = 256;
 
   private PortalGunHudOverlay() {}
 
   @SubscribeEvent
-  public static void onRenderGuiOverlay(RenderGuiOverlayEvent.Post event) {
-    if (!event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+  public static void onRenderGuiOverlay(RenderGuiLayerEvent.Post event) {
+    if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR)) {
       return;
     }
 

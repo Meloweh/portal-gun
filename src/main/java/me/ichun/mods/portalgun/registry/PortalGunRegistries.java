@@ -5,6 +5,7 @@ import me.ichun.mods.portalgun.block.PortalBlock;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.item.PortalGunItem;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
@@ -17,24 +18,23 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class PortalGunRegistries {
-  public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, PortalGunMod.MOD_ID);
-  public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, PortalGunMod.MOD_ID);
-  public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, PortalGunMod.MOD_ID);
-  public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, PortalGunMod.MOD_ID);
-  public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(BuiltInRegistries.ITEM, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(BuiltInRegistries.BLOCK, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, PortalGunMod.MOD_ID);
 
-  public static final RegistryObject<Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
-  public static final RegistryObject<Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
-  public static final RegistryObject<PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
+  public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
+  public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
+  public static final DeferredHolder<Item, PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
 
-  public static final RegistryObject<PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
+  public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
       .mapColor(MapColor.NONE)
       .sound(SoundType.GLASS)
       .strength(-1.0F, 3600000.0F)
@@ -45,32 +45,32 @@ public final class PortalGunRegistries {
       .isSuffocating((state, getter, pos) -> false)
       .isViewBlocking((state, getter, pos) -> false)));
 
-  public static final RegistryObject<BlockEntityType<PortalBlockEntity>> PORTAL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("portal", () ->
+  public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortalBlockEntity>> PORTAL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("portal", () ->
       BlockEntityType.Builder.of(PortalBlockEntity::new, PORTAL_BLOCK.get()).build(null));
 
-  public static final RegistryObject<EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
+  public static final DeferredHolder<EntityType<?>, EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)
           .sized(0.3F, 0.3F)
           .clientTrackingRange(64)
           .updateInterval(1)
-          .build(new ResourceLocation(PortalGunMod.MOD_ID, "portal_projectile").toString()));
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal_projectile").toString()));
 
-  public static final RegistryObject<SoundEvent> PORTAL_ENTER = registerSound("portal.portal_enter");
-  public static final RegistryObject<SoundEvent> PORTAL_EXIT = registerSound("portal.portal_exit");
-  public static final RegistryObject<SoundEvent> PORTAL_FIZZLE = registerSound("portal.portal_fizzle");
-  public static final RegistryObject<SoundEvent> PORTAL_INVALID_SURFACE = registerSound("portal.portal_invalid_surface");
-  public static final RegistryObject<SoundEvent> PORTAL_OPEN_BLUE = registerSound("portal.portal_open_blue");
-  public static final RegistryObject<SoundEvent> PORTAL_OPEN_RED = registerSound("portal.portal_open_red");
-  public static final RegistryObject<SoundEvent> PORTAL_AMBIENCE = registerSound("portal.wpn_portal_ambient_lp");
-  public static final RegistryObject<SoundEvent> OBJECT_USE_FAILURE = registerSound("portalgun.object_use_failure");
-  public static final RegistryObject<SoundEvent> OBJECT_USE_LOOP = registerSound("portalgun.object_use_lp_loop");
-  public static final RegistryObject<SoundEvent> OBJECT_USE_START = registerSound("portalgun.object_use_lp_start");
-  public static final RegistryObject<SoundEvent> OBJECT_USE_STOP = registerSound("portalgun.object_use_stop");
-  public static final RegistryObject<SoundEvent> PORTAL_INVALID_SURFACE_SWITCH = registerSound("portalgun.portal_invalid_surface_swt");
-  public static final RegistryObject<SoundEvent> PORTAL_FIZZLER_SHIMMY = registerSound("portalgun.wpn_portal_fizzler_shimmy");
-  public static final RegistryObject<SoundEvent> PORTAL_GUN_FIRE_BLUE = registerSound("portalgun.wpn_portal_gun_fire_blue");
-  public static final RegistryObject<SoundEvent> PORTAL_GUN_FIRE_RED = registerSound("portalgun.wpn_portal_gun_fire_red");
-  public static final RegistryObject<SoundEvent> PORTAL_GUN_ACTIVATION = registerSound("portalgun.wpn_portalgun_activation");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_ENTER = registerSound("portal.portal_enter");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_EXIT = registerSound("portal.portal_exit");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_FIZZLE = registerSound("portal.portal_fizzle");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_INVALID_SURFACE = registerSound("portal.portal_invalid_surface");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_OPEN_BLUE = registerSound("portal.portal_open_blue");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_OPEN_RED = registerSound("portal.portal_open_red");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_AMBIENCE = registerSound("portal.wpn_portal_ambient_lp");
+  public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_FAILURE = registerSound("portalgun.object_use_failure");
+  public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_LOOP = registerSound("portalgun.object_use_lp_loop");
+  public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_START = registerSound("portalgun.object_use_lp_start");
+  public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_STOP = registerSound("portalgun.object_use_stop");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_INVALID_SURFACE_SWITCH = registerSound("portalgun.portal_invalid_surface_swt");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_FIZZLER_SHIMMY = registerSound("portalgun.wpn_portal_fizzler_shimmy");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_BLUE = registerSound("portalgun.wpn_portal_gun_fire_blue");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_RED = registerSound("portalgun.wpn_portal_gun_fire_red");
+  public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_ACTIVATION = registerSound("portalgun.wpn_portalgun_activation");
 
   private PortalGunRegistries() {}
 
@@ -83,8 +83,8 @@ public final class PortalGunRegistries {
     modEventBus.addListener(PortalGunRegistries::addCreativeTabContents);
   }
 
-  private static RegistryObject<SoundEvent> registerSound(String name) {
-    return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(PortalGunMod.MOD_ID, name)));
+  private static DeferredHolder<SoundEvent, SoundEvent> registerSound(String name) {
+    return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, name)));
   }
 
   private static void addCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
@@ -94,8 +94,8 @@ public final class PortalGunRegistries {
       event.accept(PortalGunItem.createGlobalStack(PORTAL_GUN.get(), "P-body"));
     }
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-      event.accept(ENDER_PEARL_DUST);
-      event.accept(MINIATURE_BLACK_HOLE);
+      event.accept(ENDER_PEARL_DUST.get());
+      event.accept(MINIATURE_BLACK_HOLE.get());
     }
   }
 }

@@ -1,25 +1,25 @@
 package me.ichun.mods.portalgun.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class PortalGunConfig {
-  public static final ForgeConfigSpec COMMON_SPEC;
-  public static final ForgeConfigSpec.BooleanValue SEE_THROUGH_PORTALS;
-  public static final ForgeConfigSpec.IntValue PORTAL_RECURSION_LEVELS;
-  public static final ForgeConfigSpec.BooleanValue FANCY_PORTALS;
-  public static final ForgeConfigSpec.IntValue PORTAL_GUN_INDICATOR_SIZE;
-  public static final ForgeConfigSpec.BooleanValue EQUIP_ITEM_SOUND;
-  public static final ForgeConfigSpec.IntValue ENTITY_GRAB_WEIGHT_BASE;
-  public static final ForgeConfigSpec.IntValue MAX_SHOOT_DISTANCE;
-  public static final ForgeConfigSpec.BooleanValue CAN_FIRE_THROUGH_GLASS;
-  public static final ForgeConfigSpec.BooleanValue CAN_FIRE_THROUGH_LIQUID;
-  public static final ForgeConfigSpec.BooleanValue CAN_PORTALS_RESIZE_WHEN_CREATED;
-  public static final ForgeConfigSpec.BooleanValue CAN_PORTAL_PROJECTILES_CHUNKLOAD;
-  public static final ForgeConfigSpec.BooleanValue MOON_PORTALS;
-  public static final ForgeConfigSpec.IntValue MOON_PORTAL_RANGE;
+  public static final ModConfigSpec COMMON_SPEC;
+  public static final ModConfigSpec.BooleanValue SEE_THROUGH_PORTALS;
+  public static final ModConfigSpec.IntValue PORTAL_RECURSION_LEVELS;
+  public static final ModConfigSpec.BooleanValue FANCY_PORTALS;
+  public static final ModConfigSpec.IntValue PORTAL_GUN_INDICATOR_SIZE;
+  public static final ModConfigSpec.BooleanValue EQUIP_ITEM_SOUND;
+  public static final ModConfigSpec.IntValue ENTITY_GRAB_WEIGHT_BASE;
+  public static final ModConfigSpec.IntValue MAX_SHOOT_DISTANCE;
+  public static final ModConfigSpec.BooleanValue CAN_FIRE_THROUGH_GLASS;
+  public static final ModConfigSpec.BooleanValue CAN_FIRE_THROUGH_LIQUID;
+  public static final ModConfigSpec.BooleanValue CAN_PORTALS_RESIZE_WHEN_CREATED;
+  public static final ModConfigSpec.BooleanValue CAN_PORTAL_PROJECTILES_CHUNKLOAD;
+  public static final ModConfigSpec.BooleanValue MOON_PORTALS;
+  public static final ModConfigSpec.IntValue MOON_PORTAL_RANGE;
 
   static {
-    ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+    ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
     builder.push("portalgun");
     PORTAL_GUN_INDICATOR_SIZE = builder
         .comment("The size of the indicator around the crosshair when holding the Portal Gun. Value is a percentage; 0 disables it.")

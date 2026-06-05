@@ -12,14 +12,13 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
-  private static final ResourceLocation PORTAL_GUN_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/model/pg.png");
-  private static final ResourceLocation PORTAL_GUN_GLOW_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/model/pg_glow.png");
+  private static final ResourceLocation PORTAL_GUN_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg.png");
+  private static final ResourceLocation PORTAL_GUN_GLOW_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg_glow.png");
 
   private final PortalGunModel model = new PortalGunModel();
 
@@ -102,9 +101,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   }
 
   private static float[] getCoreColor(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
-    boolean lastFiredBlue = tag == null || tag.getBoolean("lastFired");
-    int color = PortalGunItem.getPortalColour(stack, lastFiredBlue);
+    int color = PortalGunItem.getPortalColour(stack, PortalGunItem.lastFiredBlue(stack));
     return new float[] {
         ((color >> 16) & 0xFF) / 255.0F,
         ((color >> 8) & 0xFF) / 255.0F,

@@ -5,15 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.level.ChunkEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
 public final class PortalGunServerEvents {
   private PortalGunServerEvents() {}
 
@@ -25,13 +25,11 @@ public final class PortalGunServerEvents {
   }
 
   @SubscribeEvent
-  public static void onLevelTick(TickEvent.LevelTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
-      PortalLinkManager.tickPortalTriggers(event.level);
-      if (event.level instanceof ServerLevel serverLevel) {
-        PortalGrabManager.tick(serverLevel);
-        PortalMoonManager.tick(serverLevel);
-      }
+  public static void onLevelTick(LevelTickEvent.Post event) {
+    PortalLinkManager.tickPortalTriggers(event.getLevel());
+    if (event.getLevel() instanceof ServerLevel serverLevel) {
+      PortalGrabManager.tick(serverLevel);
+      PortalMoonManager.tick(serverLevel);
     }
   }
 
@@ -43,7 +41,7 @@ public final class PortalGunServerEvents {
   }
 
   @SubscribeEvent
-  public static void onLivingAttack(LivingAttackEvent event) {
+  public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
     if (event.getSource().is(DamageTypes.IN_WALL) && PortalLinkManager.isEntityInPortalCollisionPassage(event.getEntity())) {
       event.setCanceled(true);
     }

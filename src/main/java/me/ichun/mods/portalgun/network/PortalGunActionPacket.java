@@ -1,30 +1,34 @@
 package me.ichun.mods.portalgun.network;
 
+import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.server.PortalGunServerActions;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.function.Supplier;
+public record PortalGunActionPacket(Action action) implements CustomPacketPayload {
+  public static final Type<PortalGunActionPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "action"));
+  public static final StreamCodec<RegistryFriendlyByteBuf, PortalGunActionPacket> STREAM_CODEC = StreamCodec.composite(
+      ByteBufCodecs.BYTE,
+      packet -> (byte) packet.action.id,
+      id -> new PortalGunActionPacket(Action.byId(id)));
 
-public record PortalGunActionPacket(Action action) {
-  public static PortalGunActionPacket decode(FriendlyByteBuf buffer) {
-    return new PortalGunActionPacket(Action.byId(buffer.readByte()));
+  @Override
+  public Type<? extends CustomPacketPayload> type() {
+    return TYPE;
   }
 
-  public static void encode(PortalGunActionPacket packet, FriendlyByteBuf buffer) {
-    buffer.writeByte(packet.action.id);
-  }
-
-  public static void handle(PortalGunActionPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
-    NetworkEvent.Context context = contextSupplier.get();
+  public static void handle(PortalGunActionPacket packet, IPayloadContext context) {
     context.enqueueWork(() -> {
-      ServerPlayer player = context.getSender();
+      ServerPlayer player = context.player() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
       if (player != null && packet.action != Action.UNKNOWN) {
         PortalGunServerActions.handle(player, packet.action);
       }
     });
-    context.setPacketHandled(true);
   }
 
   public enum Action {

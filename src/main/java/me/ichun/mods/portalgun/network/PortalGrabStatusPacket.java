@@ -1,22 +1,27 @@
 package me.ichun.mods.portalgun.network;
 
-import java.util.function.Supplier;
+import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.PortalGunClientState;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record PortalGrabStatusPacket(boolean active) {
-  public static void encode(PortalGrabStatusPacket packet, FriendlyByteBuf buffer) {
-    buffer.writeBoolean(packet.active);
+public record PortalGrabStatusPacket(boolean active) implements CustomPacketPayload {
+  public static final Type<PortalGrabStatusPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "grab_status"));
+  public static final StreamCodec<RegistryFriendlyByteBuf, PortalGrabStatusPacket> STREAM_CODEC = StreamCodec.composite(
+      ByteBufCodecs.BOOL,
+      PortalGrabStatusPacket::active,
+      PortalGrabStatusPacket::new);
+
+  @Override
+  public Type<? extends CustomPacketPayload> type() {
+    return TYPE;
   }
 
-  public static PortalGrabStatusPacket decode(FriendlyByteBuf buffer) {
-    return new PortalGrabStatusPacket(buffer.readBoolean());
-  }
-
-  public static void handle(PortalGrabStatusPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
-    NetworkEvent.Context context = contextSupplier.get();
+  public static void handle(PortalGrabStatusPacket packet, IPayloadContext context) {
     context.enqueueWork(() -> PortalGunClientState.setGrabLoopActive(packet.active));
-    context.setPacketHandled(true);
   }
 }

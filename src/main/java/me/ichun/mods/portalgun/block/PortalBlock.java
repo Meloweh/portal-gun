@@ -1,5 +1,6 @@
 package me.ichun.mods.portalgun.block;
 
+import com.mojang.serialization.MapCodec;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class PortalBlock extends BaseEntityBlock {
+  public static final MapCodec<PortalBlock> CODEC = simpleCodec(PortalBlock::new);
   public static final DirectionProperty FACING = BlockStateProperties.FACING;
   public static final BooleanProperty TYPE_A = BooleanProperty.create("type_a");
 
@@ -38,6 +40,11 @@ public class PortalBlock extends BaseEntityBlock {
   public PortalBlock(Properties properties) {
     super(properties);
     registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TYPE_A, true));
+  }
+
+  @Override
+  protected MapCodec<? extends BaseEntityBlock> codec() {
+    return CODEC;
   }
 
   @Nullable

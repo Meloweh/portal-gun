@@ -9,6 +9,7 @@ import me.ichun.mods.portalgun.server.PortalLinkManager.MoonEndpoint;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -22,14 +23,15 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PortalSavedData extends SavedData {
   private static final String DATA_ID = "portalgun_portals";
+  private static final SavedData.Factory<PortalSavedData> FACTORY = new SavedData.Factory<>(PortalSavedData::new, PortalSavedData::load);
   private final Map<String, PortalEndpoint> portals = new HashMap<>();
   private final Map<String, MoonEndpoint> moonPortals = new HashMap<>();
 
   public static PortalSavedData get(ServerLevel level) {
-    return level.getDataStorage().computeIfAbsent(PortalSavedData::load, PortalSavedData::new, DATA_ID);
+    return level.getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
   }
 
-  private static PortalSavedData load(CompoundTag tag) {
+  private static PortalSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
     PortalSavedData data = new PortalSavedData();
     ListTag portalList = tag.getList("portals", Tag.TAG_COMPOUND);
     for (int i = 0; i < portalList.size(); i++) {
@@ -78,7 +80,7 @@ public final class PortalSavedData extends SavedData {
   }
 
   @Override
-  public CompoundTag save(CompoundTag tag) {
+  public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
     ListTag portalList = new ListTag();
     for (PortalEndpoint endpoint : portals.values()) {
       portalList.add(writePortal(endpoint));

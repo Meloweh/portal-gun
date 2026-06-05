@@ -5,6 +5,7 @@ import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -94,8 +95,8 @@ public class PortalBlockEntity extends BlockEntity {
   }
 
   @Override
-  public void load(CompoundTag tag) {
-    super.load(tag);
+  protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    super.loadAdditional(tag, registries);
     portalKey = tag.getString("portalKey");
     typeA = tag.getBoolean("typeA");
     colour = tag.getInt("colour");
@@ -110,8 +111,8 @@ public class PortalBlockEntity extends BlockEntity {
   }
 
   @Override
-  protected void saveAdditional(CompoundTag tag) {
-    super.saveAdditional(tag);
+  protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    super.saveAdditional(tag, registries);
     tag.putString("portalKey", portalKey);
     tag.putBoolean("typeA", typeA);
     tag.putInt("colour", colour);
@@ -125,8 +126,8 @@ public class PortalBlockEntity extends BlockEntity {
   }
 
   @Override
-  public CompoundTag getUpdateTag() {
-    return saveWithoutMetadata();
+  public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    return saveWithoutMetadata(registries);
   }
 
   @Override

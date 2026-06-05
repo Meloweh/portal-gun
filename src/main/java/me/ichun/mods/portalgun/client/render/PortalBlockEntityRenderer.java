@@ -16,8 +16,8 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBlockEntity> {
-  static final ResourceLocation OPEN_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
-  private static final ResourceLocation OUTLINE_TEXTURE = new ResourceLocation(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
+  static final ResourceLocation OPEN_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
+  private static final ResourceLocation OUTLINE_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
   private static final float EDGE_INSET = 0.02F;
   private static final float SURFACE_EPSILON = 0.02F;
 
@@ -102,13 +102,12 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
 
   private static void vertex(VertexConsumer vertices, Matrix4f matrix, Matrix3f normalMatrix, float x, float y, float z, float u, float v,
       float nx, float ny, float nz, float red, float green, float blue, float alpha) {
-    vertices.vertex(matrix, x, y, z)
-        .color(red, green, blue, alpha)
-        .uv(u, v)
-        .overlayCoords(OverlayTexture.NO_OVERLAY)
-        .uv2(LightTexture.FULL_BRIGHT)
-        .normal(normalMatrix, nx, ny, nz)
-        .endVertex();
+    vertices.addVertex(matrix, x, y, z)
+        .setColor(red, green, blue, alpha)
+        .setUv(u, v)
+        .setOverlay(OverlayTexture.NO_OVERLAY)
+        .setLight(LightTexture.FULL_BRIGHT)
+        .setNormal(nx, ny, nz);
   }
 
   private static float projectedCoordinate(float x, float y, float z, Direction direction, float inset) {

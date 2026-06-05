@@ -1,8 +1,10 @@
 plugins {
+    id 'java-library'
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.neoforged.gradle.userdev' version '7.0.165'
+    id 'net.neoforged.gradle.mixin' version '7.0.165'
 }
 
 version = mod_version
@@ -12,51 +14,44 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 
 def includeLegacySources = providers.gradleProperty('includeLegacySources').map { it.toBoolean() }.orElse(false)
 
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
+runs {
+    configureEach {
+        workingDirectory project.file('run')
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'debug'
+        modSource project.sourceSets.main
+    }
 
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            args '--mixin.config', "${mod_id}.mixins.json"
-
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
-                }
-            }
-        }
-
-        client {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            if (project.hasProperty('quickPlayWorld')) {
-                args '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
-            }
-        }
-
-        server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
-        }
-
-        gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
-        }
-
-        data {
-            workingDirectory project.file('run-data')
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+    client {
+        systemProperty 'forge.enabledGameTestNamespaces', mod_id
+        if (project.hasProperty('quickPlayWorld')) {
+            getArguments().addAll '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
         }
     }
+
+    server {
+        systemProperty 'forge.enabledGameTestNamespaces', mod_id
+        getArguments().add '--nogui'
+    }
+
+    gameTestServer {
+        systemProperty 'forge.enabledGameTestNamespaces', mod_id
+    }
+
+    data {
+        workingDirectory project.file('run-data')
+        getArguments().addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+    }
+}
+
+mixin {
+    configs.add("${mod_id}.mixins.json")
 }
 
 sourceSets {
@@ -94,6 +89,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/entity/**/*.java'
                 include 'me/ichun/mods/portalgun/item/**/*.java'
                 include 'me/ichun/mods/portalgun/mixin/**/*.java'
+                exclude 'me/ichun/mods/portalgun/mixin/LevelRendererMixin.java'
                 include 'me/ichun/mods/portalgun/network/**/*.java'
                 include 'me/ichun/mods/portalgun/registry/**/*.java'
                 include 'me/ichun/mods/portalgun/server/**/*.java'
@@ -116,8 +112,7 @@ repositories {
 }
 
 dependencies {
-    // NeoForge 1.20.1 publishes under the historical Forge artifact name.
-    minecraft "net.neoforged:forge:${minecraft_version}-${neo_version}"
+    implementation "net.neoforged:neoforge:${neo_version}"
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -133,10 +128,11 @@ tasks.named('processResources', ProcessResources).configure {
             mod_version: mod_version,
             mod_authors: mod_authors,
             mod_description: mod_description,
+            pack_format_number: pack_format_number,
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
 }
@@ -155,7 +151,6 @@ tasks.named('jar', Jar).configure {
         ])
     }
 
-    finalizedBy 'reobfJar'
 }
 
 publishing {

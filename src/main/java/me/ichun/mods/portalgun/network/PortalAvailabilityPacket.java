@@ -1,23 +1,29 @@
 package me.ichun.mods.portalgun.network;
 
-import java.util.function.Supplier;
+import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.PortalGunClientState;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record PortalAvailabilityPacket(String portalKey, boolean available) {
-  public static void encode(PortalAvailabilityPacket packet, FriendlyByteBuf buffer) {
-    buffer.writeUtf(packet.portalKey);
-    buffer.writeBoolean(packet.available);
+public record PortalAvailabilityPacket(String portalKey, boolean available) implements CustomPacketPayload {
+  public static final Type<PortalAvailabilityPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal_availability"));
+  public static final StreamCodec<RegistryFriendlyByteBuf, PortalAvailabilityPacket> STREAM_CODEC = StreamCodec.composite(
+      ByteBufCodecs.stringUtf8(32767),
+      PortalAvailabilityPacket::portalKey,
+      ByteBufCodecs.BOOL,
+      PortalAvailabilityPacket::available,
+      PortalAvailabilityPacket::new);
+
+  @Override
+  public Type<? extends CustomPacketPayload> type() {
+    return TYPE;
   }
 
-  public static PortalAvailabilityPacket decode(FriendlyByteBuf buffer) {
-    return new PortalAvailabilityPacket(buffer.readUtf(32767), buffer.readBoolean());
-  }
-
-  public static void handle(PortalAvailabilityPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
-    NetworkEvent.Context context = contextSupplier.get();
+  public static void handle(PortalAvailabilityPacket packet, IPayloadContext context) {
     context.enqueueWork(() -> PortalGunClientState.setPortalAvailable(packet.portalKey, packet.available));
-    context.setPacketHandled(true);
   }
 }

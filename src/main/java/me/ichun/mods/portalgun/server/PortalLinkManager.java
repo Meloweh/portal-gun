@@ -320,18 +320,19 @@ public final class PortalLinkManager {
       return;
     }
 
-    Vec3 transformedOffset = transformOffset(entity.position().subtract(portalPlaneCenter(source)), source, destination);
+    PortalTransform transform = PortalTransform.between(source, destination);
+    Vec3 transformedOffset = transform.transformPlanarOffset(entity.position().subtract(transform.sourcePlaneCenter()));
     double exitDistance = exitDistanceFromPlane(entity, destination.facing());
-    Vec3 target = portalPlaneCenter(destination)
+    Vec3 target = transform.destinationPlaneCenter()
         .add(transformedOffset)
-        .add(directionVector(destination.facing()).scale(exitDistance));
+        .add(transform.destinationNormal().scale(exitDistance));
 
-    Vec3 transformedMotion = transformVector(entity.getDeltaMovement(), source, destination);
+    Vec3 transformedMotion = transform.transformVector(entity.getDeltaMovement());
     if (transformedMotion.lengthSqr() < 0.0025D) {
       transformedMotion = directionVector(destination.facing()).scale(0.08D);
     }
 
-    Vec3 transformedLook = transformVector(entity.getLookAngle(), source, destination).normalize();
+    Vec3 transformedLook = transform.transformVector(entity.getLookAngle()).normalize();
     float newYaw = (float) (Mth.atan2(transformedLook.x, transformedLook.z) * Mth.RAD_TO_DEG);
     float newPitch = (float) (Mth.atan2(-transformedLook.y, transformedLook.horizontalDistance()) * Mth.RAD_TO_DEG);
 
@@ -524,25 +525,6 @@ public final class PortalLinkManager {
     return new Vec3(x / count, y / count, z / count);
   }
 
-  private static Vec3 transformOffset(Vec3 offset, PortalEndpoint source, PortalEndpoint destination) {
-    PortalBasis sourceBasis = PortalBasis.from(source);
-    PortalBasis destinationBasis = PortalBasis.from(destination);
-    double right = offset.dot(sourceBasis.right());
-    double up = offset.dot(sourceBasis.up());
-    return destinationBasis.right().scale(right).add(destinationBasis.up().scale(up));
-  }
-
-  private static Vec3 transformVector(Vec3 vector, PortalEndpoint source, PortalEndpoint destination) {
-    PortalBasis sourceBasis = PortalBasis.from(source);
-    PortalBasis destinationBasis = PortalBasis.from(destination);
-    double right = vector.dot(sourceBasis.right());
-    double up = vector.dot(sourceBasis.up());
-    double normal = vector.dot(sourceBasis.normal());
-    return destinationBasis.right().scale(right)
-        .add(destinationBasis.up().scale(up))
-        .add(destinationBasis.normal().scale(-normal));
-  }
-
   private static Vec3 directionVector(Direction direction) {
     return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
   }
@@ -554,6 +536,9 @@ public final class PortalLinkManager {
   private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint) {
     PortalBasis basis = PortalBasis.from(endpoint);
     Vec3 center = portalPlaneCenter(endpoint);
+    if (PortalTransform.crossesPortal(endpoint, entity, PORTAL_BOUND_MARGIN)) {
+      return true;
+    }
     if (shouldTriggerPlayerPortal(entity, endpoint, basis, center)) {
       return true;
     }

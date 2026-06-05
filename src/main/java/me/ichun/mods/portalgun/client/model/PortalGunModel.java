@@ -9,6 +9,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.util.FastColor;
 
 public class PortalGunModel {
   private final ModelPart root;
@@ -318,23 +319,25 @@ public class PortalGunModel {
   }
 
   public void renderCore(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    int color = FastColor.ARGB32.colorFromFloat(alpha, red, green, blue);
     poseStack.pushPose();
     poseStack.translate(0.6875F, 0.875F, 0.0F);
     poseStack.scale(0.99F, 0.7F, 0.7F);
     poseStack.translate(-0.6875F, -0.875F, 0.0F);
-    this.core.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+    this.core.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
     poseStack.popPose();
-    this.core.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+    this.core.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
   }
 
   public void renderIndicator(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    int color = FastColor.ARGB32.colorFromFloat(alpha, red, green, blue);
     poseStack.pushPose();
     poseStack.translate(-0.6775F, 0.396875F, 0.0F);
     poseStack.scale(0.8F, 0.99F, 0.8F);
     poseStack.translate(0.6775F, -0.396875F, 0.0F);
-    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
     poseStack.popPose();
-    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+    this.indicator.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
   }
 
   public void renderClaw(float progress, boolean firingPortal, PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay) {

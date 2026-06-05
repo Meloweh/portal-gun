@@ -2,7 +2,7 @@ package me.ichun.mods.portalgun.client.render;
 
 import java.util.function.Consumer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 public final class PortalGunClientItemExtensions {
   private PortalGunClientItemExtensions() {}

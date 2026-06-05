@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.Set;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.network.PortalGunActionPacket;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
 public final class PortalGunClientState {
@@ -53,7 +52,6 @@ public final class PortalGunClientState {
   }
 
   public static boolean lastFiredBlue(ItemStack stack) {
-    CompoundTag tag = stack.getTag();
-    return tag == null || tag.getBoolean("lastFired");
+    return PortalGunItem.lastFiredBlue(stack);
   }
 }
