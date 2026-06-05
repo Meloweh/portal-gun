@@ -6,7 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-final class PortalTransform {
+public final class PortalTransform {
   private static final double EPSILON = 1.0E-7D;
 
   private final PortalEndpoint source;
@@ -25,7 +25,7 @@ final class PortalTransform {
     this.destinationPlaneCenter = planeCenter(destination);
   }
 
-  static PortalTransform between(PortalEndpoint source, PortalEndpoint destination) {
+  public static PortalTransform between(PortalEndpoint source, PortalEndpoint destination) {
     return new PortalTransform(source, destination);
   }
 
@@ -64,7 +64,7 @@ final class PortalTransform {
         && hit.y >= span.minUp() - leniency && hit.y <= span.maxUp() + leniency;
   }
 
-  Vec3 transformPoint(Vec3 point) {
+  public Vec3 transformPoint(Vec3 point) {
     Vec3 local = localPosition(point, sourcePlaneCenter, sourceBasis);
     return destinationPlaneCenter
         .add(destinationBasis.right().scale(local.x))
@@ -72,13 +72,13 @@ final class PortalTransform {
         .add(destinationBasis.normal().scale(-local.z));
   }
 
-  Vec3 transformPlanarOffset(Vec3 offset) {
+  public Vec3 transformPlanarOffset(Vec3 offset) {
     double right = offset.dot(sourceBasis.right());
     double up = offset.dot(sourceBasis.up());
     return destinationBasis.right().scale(right).add(destinationBasis.up().scale(up));
   }
 
-  Vec3 transformVector(Vec3 vector) {
+  public Vec3 transformVector(Vec3 vector) {
     double right = vector.dot(sourceBasis.right());
     double up = vector.dot(sourceBasis.up());
     double normal = vector.dot(sourceBasis.normal());
@@ -87,15 +87,15 @@ final class PortalTransform {
         .add(destinationBasis.normal().scale(-normal));
   }
 
-  Vec3 sourcePlaneCenter() {
+  public Vec3 sourcePlaneCenter() {
     return sourcePlaneCenter;
   }
 
-  Vec3 destinationPlaneCenter() {
+  public Vec3 destinationPlaneCenter() {
     return destinationPlaneCenter;
   }
 
-  Vec3 destinationNormal() {
+  public Vec3 destinationNormal() {
     return destinationBasis.normal();
   }
 

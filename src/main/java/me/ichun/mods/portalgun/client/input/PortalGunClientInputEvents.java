@@ -70,7 +70,7 @@ public final class PortalGunClientInputEvents {
   }
 
   @SubscribeEvent
-  public static void onMouseButton(InputEvent.MouseButton event) {
+  public static void onMouseButton(InputEvent.MouseButton.Pre event) {
     Minecraft minecraft = Minecraft.getInstance();
     if (!canHandleInput(minecraft) || !isHoldingPortalGun(minecraft.player)) {
       return;

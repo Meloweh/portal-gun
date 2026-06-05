@@ -7,7 +7,6 @@
     "BlockCollisionsMixin",
     "CameraAccessor",
     "GameRendererMixin",
-    "LevelRendererAccessor",
     "MinecraftAccessor"
   ],
   "injectors": {
