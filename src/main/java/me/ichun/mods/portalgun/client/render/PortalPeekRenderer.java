@@ -31,6 +31,9 @@ final class PortalPeekRenderer {
     if (portal.getPortalKey().equals(PortalRenderState.suppressedPortalKey())) {
       return true;
     }
+    if (recursionDepth > 0) {
+      return true;
+    }
     if (recursionDepth >= maxRecursions) {
       return recursionDepth > 0;
     }

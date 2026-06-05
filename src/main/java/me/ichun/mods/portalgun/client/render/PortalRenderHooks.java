@@ -37,6 +37,9 @@ public final class PortalRenderHooks {
     activeDeltaTracker = event.getPartialTick();
     activePortalViews = List.copyOf(portalViews);
     lastSubmittedPortalViewCount = activePortalViews.size();
+    if (portalRenderDepth > 0) {
+      return;
+    }
     PortalOffscreenRenderer.renderPortalViews(activePortalViews, event);
   }
 
