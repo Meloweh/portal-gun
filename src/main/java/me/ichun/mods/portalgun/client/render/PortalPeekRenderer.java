@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
+import me.ichun.mods.portalgun.mixin.CameraAccessor;
 import me.ichun.mods.portalgun.mixin.LevelRendererAccessor;
 import me.ichun.mods.portalgun.mixin.MinecraftAccessor;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
@@ -93,12 +94,9 @@ final class PortalPeekRenderer {
       return true;
     }
 
-    if (portal.getWidthIndex() != 0 || portal.getHeightIndex() != 0) {
-      return true;
-    }
-
     QUEUED_VIEWS.add(new QueuedPortalView(renderDepth, new Matrix4f(poseStack.last().pose()), portal.getFacing(), portal.getExtension(),
-        Math.max(1, portal.getPortalWidth()), Math.max(1, portal.getPortalHeight()), source, destination));
+        Math.max(0, portal.getWidthIndex()), Math.max(0, portal.getHeightIndex()), Math.max(1, portal.getPortalWidth()),
+        Math.max(1, portal.getPortalHeight()), source, destination));
     if (queuedReports < 8) {
       queuedReports++;
       PortalGunMod.LOGGER.info("Portal peek queued: depth={}, source={}, facing={}, destination={}, queued={}",
@@ -149,18 +147,38 @@ final class PortalPeekRenderer {
       PortalGunMod.LOGGER.info("Portal peek processing: depth={}, batch={}, queuedRemaining={}", renderDepth, batch.size(), QUEUED_VIEWS.size());
     }
 
+    Map<String, RenderedPortalTexture> renderedTextures = new HashMap<>();
     for (QueuedPortalView queued : batch) {
       CachedView view = VIEWS.computeIfAbsent(queued.source().portalKey() + "#" + renderDepth, ignored -> new CachedView());
-      renderPortalTexture(minecraft, view, queued.source(), queued.destination(), queued.facing(), queued.extension(), queued.width(), queued.height(),
-          queued.portalMatrix(), event.getProjectionMatrix(), sourceCamera, partialTick);
+      String viewKey = queued.source().portalKey() + "#" + renderDepth;
+      RenderedPortalTexture renderedTexture = renderedTextures.get(viewKey);
+      if (renderedTexture == null) {
+        renderedTexture = renderPortalTexture(minecraft, view, queued.source(), queued.destination(), queued.width(), queued.height(),
+            sourceCamera, partialTick);
+        if (renderedTexture != null) {
+          renderedTextures.put(viewKey, renderedTexture);
+        }
+      }
+      if (renderedTexture != null) {
+        minecraft.getMainRenderTarget().bindWrite(false);
+        drawPortalTexture(renderedTexture.textureId(), queued.facing(), queued.extension(), queued.widthIndex(), queued.heightIndex(),
+            queued.width(), queued.height(), queued.portalMatrix(), event.getProjectionMatrix(), renderedTexture.targetView().u0(),
+            renderedTexture.targetView().u1(), renderedTexture.targetView().v0(), renderedTexture.targetView().v1());
+        if (textureReports < 8) {
+          textureReports++;
+          PortalGunMod.LOGGER.info("Portal peek texture: depth={}, facing={}, extension={}, tile=({}, {}), size={}x{}, target={}x{}, uv=({}, {})-({}, {})",
+              renderDepth, queued.facing(), queued.extension(), queued.widthIndex(), queued.heightIndex(), queued.width(), queued.height(),
+              view.target.width, view.target.height, renderedTexture.targetView().u0(), renderedTexture.targetView().v0(),
+              renderedTexture.targetView().u1(), renderedTexture.targetView().v1());
+        }
+      }
     }
   }
 
-  private static boolean renderPortalTexture(Minecraft minecraft, CachedView view, PortalEndpoint source, PortalEndpoint destination,
-      Direction portalFacing, Direction portalExtension, int portalWidth, int portalHeight, Matrix4f portalMatrix, Matrix4f projectionMatrix,
-      Camera sourceCamera, float partialTick) {
+  private static RenderedPortalTexture renderPortalTexture(Minecraft minecraft, CachedView view, PortalEndpoint source, PortalEndpoint destination,
+      int portalWidth, int portalHeight, Camera sourceCamera, float partialTick) {
     if (minecraft.level == null) {
-      return false;
+      return null;
     }
 
     Vec3 transformedPosition = transformCameraPosition(sourceCamera.getPosition(), source, destination);
@@ -195,6 +213,9 @@ final class PortalPeekRenderer {
     String originalSuppressedPortalKey = PortalRenderState.suppressedPortalKey();
     LevelRendererAccessor levelRendererAccessor = (LevelRendererAccessor)minecraft.levelRenderer;
     LevelRendererSnapshot rendererSnapshot = LevelRendererSnapshot.capture(levelRendererAccessor);
+    CameraAccessor cameraAccessor = (CameraAccessor)minecraft.gameRenderer.getMainCamera();
+    float originalCameraEyeHeight = cameraAccessor.portalgun$getEyeHeight();
+    float originalCameraEyeHeightOld = cameraAccessor.portalgun$getEyeHeightOld();
     Vec3 originalChunkCameraPosition = minecraft.levelRenderer.getChunkRenderDispatcher().getCameraPosition();
     ViewArea originalViewArea = levelRendererAccessor.portalgun$getViewArea();
     ViewArea portalViewArea = view.viewArea(minecraft);
@@ -222,11 +243,13 @@ final class PortalPeekRenderer {
     try {
       view.ensureTarget(targetView.width(), targetView.height());
       if (view.target == null) {
-        return false;
+        return null;
       }
 
       accessor.portalgun$setMainRenderTarget(view.target);
       accessor.portalgun$setCameraEntityRaw(marker);
+      cameraAccessor.portalgun$setEyeHeight(0.0F);
+      cameraAccessor.portalgun$setEyeHeightOld(0.0F);
       minecraft.options.setCameraType(CameraType.FIRST_PERSON);
       minecraft.options.hideGui = true;
       minecraft.gameRenderer.setRenderHand(false);
@@ -251,6 +274,8 @@ final class PortalPeekRenderer {
         renderDepth--;
       }
       minecraft.gameRenderer.setRenderHand(renderDepth == 0);
+      cameraAccessor.portalgun$setEyeHeight(originalCameraEyeHeight);
+      cameraAccessor.portalgun$setEyeHeightOld(originalCameraEyeHeightOld);
       minecraft.options.hideGui = originalHideGui;
       minecraft.options.setCameraType(originalCameraType);
       minecraft.hitResult = originalHitResult;
@@ -274,18 +299,9 @@ final class PortalPeekRenderer {
     }
 
     if (renderedTexture && view.target != null) {
-      originalTarget.bindWrite(false);
-      drawPortalTexture(view.target.getColorTextureId(), portalFacing, portalExtension, portalWidth, portalHeight, portalMatrix, projectionMatrix,
-          targetView.u0(), targetView.u1(), targetView.v0(), targetView.v1());
-      if (textureReports < 8) {
-        textureReports++;
-        PortalGunMod.LOGGER.info("Portal peek texture: depth={}, facing={}, extension={}, size={}x{}, target={}x{}, uv=({}, {})-({}, {})",
-            renderDepth, portalFacing, portalExtension, portalWidth, portalHeight, view.target.width, view.target.height,
-            targetView.u0(), targetView.v0(), targetView.u1(), targetView.v1());
-      }
-      return true;
+      return new RenderedPortalTexture(view.target.getColorTextureId(), targetView);
     }
-    return false;
+    return null;
   }
 
   private static Object createPortalRenderChunkStorage(int storageSize) {
@@ -404,8 +420,8 @@ final class PortalPeekRenderer {
     return new Vec3(vector.x(), vector.y(), vector.z());
   }
 
-  private static void drawPortalTexture(int textureId, Direction facing, Direction extension, int width, int height, Matrix4f portalMatrix,
-      Matrix4f projectionMatrix, float u0, float u1, float v0, float v1) {
+  private static void drawPortalTexture(int textureId, Direction facing, Direction extension, int widthIndex, int heightIndex, int width, int height,
+      Matrix4f portalMatrix, Matrix4f projectionMatrix, float u0, float u1, float v0, float v1) {
     Direction widthDirection = portalWidthDirection(facing, extension);
     Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
     VertexSorting previousSorting = RenderSystem.getVertexSorting();
@@ -426,7 +442,7 @@ final class PortalPeekRenderer {
 
       BufferBuilder buffer = Tesselator.getInstance().getBuilder();
       buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-      drawTexturedPortalPlane(buffer, portalMatrix, facing, extension, widthDirection, width, height, u0, u1, v0, v1);
+      drawTexturedPortalPlane(buffer, portalMatrix, facing, extension, widthDirection, widthIndex, heightIndex, width, height, u0, u1, v0, v1);
       BufferUploader.drawWithShader(buffer.end());
     }
     finally {
@@ -440,20 +456,30 @@ final class PortalPeekRenderer {
   }
 
   private static void drawTexturedPortalPlane(BufferBuilder vertices, Matrix4f matrix, Direction facing, Direction extension,
-      Direction widthDirection, int width, int height, float u0, float u1, float v0, float v1) {
-    float minWidth = EDGE_INSET;
-    float maxWidth = width - EDGE_INSET;
-    float minHeight = EDGE_INSET;
-    float maxHeight = height - EDGE_INSET;
+      Direction widthDirection, int widthIndex, int heightIndex, int width, int height, float u0, float u1, float v0, float v1) {
+    widthIndex = Math.max(0, Math.min(width - 1, widthIndex));
+    heightIndex = Math.max(0, Math.min(height - 1, heightIndex));
+    float minWidth = widthIndex == 0 ? EDGE_INSET : 0.0F;
+    float maxWidth = widthIndex == width - 1 ? 1.0F - EDGE_INSET : 1.0F;
+    float minHeight = heightIndex == 0 ? EDGE_INSET : 0.0F;
+    float maxHeight = heightIndex == height - 1 ? 1.0F - EDGE_INSET : 1.0F;
+    float tileU0 = lerp(u0, u1, (widthIndex + minWidth) / width);
+    float tileU1 = lerp(u0, u1, (widthIndex + maxWidth) / width);
+    float tileV0 = lerp(v0, v1, (heightIndex + minHeight) / height);
+    float tileV1 = lerp(v0, v1, (heightIndex + maxHeight) / height);
 
     float[] p1 = fullPortalPoint(facing, widthDirection, extension, minWidth, minHeight);
     float[] p2 = fullPortalPoint(facing, widthDirection, extension, maxWidth, minHeight);
     float[] p3 = fullPortalPoint(facing, widthDirection, extension, maxWidth, maxHeight);
     float[] p4 = fullPortalPoint(facing, widthDirection, extension, minWidth, maxHeight);
-    textureVertex(vertices, matrix, p1, u0, v0);
-    textureVertex(vertices, matrix, p2, u1, v0);
-    textureVertex(vertices, matrix, p3, u1, v1);
-    textureVertex(vertices, matrix, p4, u0, v1);
+    textureVertex(vertices, matrix, p1, tileU0, tileV0);
+    textureVertex(vertices, matrix, p2, tileU1, tileV0);
+    textureVertex(vertices, matrix, p3, tileU1, tileV1);
+    textureVertex(vertices, matrix, p4, tileU0, tileV1);
+  }
+
+  private static float lerp(float from, float to, float delta) {
+    return from + (to - from) * delta;
   }
 
   private static float[] fullPortalPoint(Direction facing, Direction widthDirection, Direction extension, float widthDistance, float heightDistance) {
@@ -519,10 +545,12 @@ final class PortalPeekRenderer {
     }
   }
 
-  private record QueuedPortalView(int depth, Matrix4f portalMatrix, Direction facing, Direction extension, int width, int height,
-                                  PortalEndpoint source, PortalEndpoint destination) {}
+  private record QueuedPortalView(int depth, Matrix4f portalMatrix, Direction facing, Direction extension, int widthIndex, int heightIndex,
+                                  int width, int height, PortalEndpoint source, PortalEndpoint destination) {}
 
   private record TargetView(int width, int height, float u0, float u1, float v0, float v1) {}
+
+  private record RenderedPortalTexture(int textureId, TargetView targetView) {}
 
   private static final class PortalCameraEntity extends Marker {
     private PortalCameraEntity(Level level) {

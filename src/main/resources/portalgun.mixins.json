@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "BlockCollisionsMixin",
+    "CameraAccessor",
     "GameRendererMixin",
     "LevelRendererAccessor",
     "LevelRendererMixin",
