@@ -2,6 +2,7 @@ package me.ichun.mods.portalgun.mixin;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayDeque;
@@ -147,6 +148,13 @@ public abstract class LevelRendererMixin {
     }
   }
 
+  @Inject(method = "renderLevel", at = @At("HEAD"))
+  private void portalgun$bindPortalTargetForLevel(PoseStack poseStack, float partialTick, long finishTimeNano, boolean renderBlockOutline,
+      Camera camera, net.minecraft.client.renderer.GameRenderer gameRenderer, net.minecraft.client.renderer.LightTexture lightTexture,
+      Matrix4f projection, CallbackInfo callback) {
+    portalgun$bindPortalRenderTarget(false);
+  }
+
   @Inject(method = "renderChunkLayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderType;setupRenderState()V", shift = At.Shift.AFTER))
   private void portalgun$stabilizePortalChunkState(RenderType layer, PoseStack poseStack, double cameraX, double cameraY, double cameraZ,
       Matrix4f projection, CallbackInfo callback) {
@@ -157,6 +165,7 @@ public abstract class LevelRendererMixin {
       return;
     }
 
+    portalgun$bindPortalRenderTarget(false);
     RenderSystem.enableDepthTest();
     RenderSystem.depthFunc(515);
     RenderSystem.depthMask(true);
@@ -169,6 +178,13 @@ public abstract class LevelRendererMixin {
       portalgun$chunkLayerReports++;
       PortalGunMod.LOGGER.info("Portal chunk layer: layer={}, nonEmpty={}, texture0={}, camera=({}, {}, {})",
           layer, portalgun$nonEmptyChunks(layer), RenderSystem.getShaderTexture(0), cameraX, cameraY, cameraZ);
+    }
+  }
+
+  private static void portalgun$bindPortalRenderTarget(boolean setViewport) {
+    RenderTarget target = PortalRenderState.portalRenderTarget();
+    if (target != null) {
+      target.bindWrite(setViewport);
     }
   }
 

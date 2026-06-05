@@ -232,6 +232,7 @@ final class PortalPeekRenderer {
       minecraft.gameRenderer.setRenderHand(false);
       renderDepth++;
       PortalRenderState.setTerrainCameraPosition(transformedPosition);
+      PortalRenderState.setPortalRenderTarget(view.target);
       PortalRenderState.restoreProjectionAspect(originalPortalAspect);
       PortalRenderState.suppressPortalKey(destination.portalKey());
       portalRenderStarted = true;
@@ -244,6 +245,7 @@ final class PortalPeekRenderer {
     finally {
       if (portalRenderStarted) {
         PortalRenderState.clearTerrainCameraPosition();
+        PortalRenderState.clearPortalRenderTarget();
         PortalRenderState.restoreProjectionAspect(originalPortalAspect);
         PortalRenderState.restoreSuppressedPortalKey(originalSuppressedPortalKey);
         renderDepth--;

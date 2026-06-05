@@ -1,5 +1,6 @@
 package me.ichun.mods.portalgun.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import javax.annotation.Nullable;
 import net.minecraft.world.phys.Vec3;
 
@@ -7,6 +8,7 @@ public final class PortalRenderState {
   private static final ThreadLocal<Vec3> TERRAIN_CAMERA_POSITION = new ThreadLocal<>();
   private static final ThreadLocal<Float> PROJECTION_ASPECT = new ThreadLocal<>();
   private static final ThreadLocal<String> SUPPRESSED_PORTAL_KEY = new ThreadLocal<>();
+  private static final ThreadLocal<RenderTarget> PORTAL_RENDER_TARGET = new ThreadLocal<>();
 
   private PortalRenderState() {}
 
@@ -21,6 +23,19 @@ public final class PortalRenderState {
   @Nullable
   public static Vec3 terrainCameraPosition() {
     return TERRAIN_CAMERA_POSITION.get();
+  }
+
+  public static void setPortalRenderTarget(RenderTarget target) {
+    PORTAL_RENDER_TARGET.set(target);
+  }
+
+  public static void clearPortalRenderTarget() {
+    PORTAL_RENDER_TARGET.remove();
+  }
+
+  @Nullable
+  public static RenderTarget portalRenderTarget() {
+    return PORTAL_RENDER_TARGET.get();
   }
 
   public static void setProjectionAspect(float aspect) {
