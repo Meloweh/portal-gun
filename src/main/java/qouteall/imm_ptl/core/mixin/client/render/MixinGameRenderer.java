@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import me.ichun.mods.portalgun.client.render.PortalFrameOverlayRenderer;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
@@ -112,6 +113,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     ) {
         PortalRenderer.switchToCorrectRenderer();
         
+        PortalFrameOverlayRenderer.beginFrame();
         IPCGlobal.renderer.prepareRendering();
     }
     
@@ -128,6 +130,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
     ) {
         IPCGlobal.renderer.finishRendering();
+        PortalFrameOverlayRenderer.renderQueuedOverlays();
         
         RenderStates.onTotalRenderEnd();
         
@@ -179,6 +182,7 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
             instance, deltaTracker, bl, camera, gameRenderer, lightTexture, modelView, projection
         );
         
+        PortalFrameOverlayRenderer.captureFrameMatrices(modelView, projection, camera.getPosition());
         IPCGlobal.renderer.onBeforeHandRendering(modelView);
     }
     

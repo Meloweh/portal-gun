@@ -7,13 +7,16 @@ import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalGeometry.PortalBasis;
 import me.ichun.mods.portalgun.server.PortalGeometry.PortalSpan;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
@@ -22,6 +25,9 @@ import qouteall.imm_ptl.core.IPCGlobal;
 
 public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
   private static final double SURFACE_EPSILON = 0.006D;
+  private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
+  private static final double OCCLUSION_TARGET_OFFSET = 0.03D;
+  private static final double OCCLUSION_MARGIN = 0.12D;
 
   public PortalGunPortalRenderer(EntityRendererProvider.Context context) {
     super(context);
@@ -50,20 +56,27 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     float green = ((colour >> 8) & 0xFF) / 255.0F;
     float blue = (colour & 0xFF) / 255.0F;
 
-    if (!portal.isVisible()) {
-      VertexConsumer closed = buffer.getBuffer(RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE));
-      drawPortalQuad(closed, poseStack.last(), portal, red, green, blue, 0.82F);
+    boolean occluded = isOccludedFromCamera(portal);
+    if (occluded) {
+      VertexConsumer outline = buffer.getBuffer(PortalRenderTypes.occludedOutline());
+      drawPortalQuad(outline, poseStack.last(), portal, 1.0D, red, green, blue, 1.0F);
+      return;
+    }
+    if (portal.isVisible()) {
+      PortalFrameOverlayRenderer.queueVisibleFrame(portal);
+      return;
     }
 
-    VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OUTLINE_TEXTURE));
-    drawPortalQuad(outline, poseStack.last(), portal, red, green, blue, 1.0F);
+    float closeAlpha = portal.isVisible() ? 0.0F : 1.0F;
+    VertexConsumer front = buffer.getBuffer(PortalRenderTypes.portal());
+    drawPortalQuad(front, poseStack.last(), portal, SHADER_FRAME_PLANE_SCALE, red, green, blue, closeAlpha);
   }
 
-  private static void drawPortalQuad(VertexConsumer vertices, PoseStack.Pose pose, PortalGunPortal portal, float red, float green,
+  private static void drawPortalQuad(VertexConsumer vertices, PoseStack.Pose pose, PortalGunPortal portal, double planeScale, float red, float green,
       float blue, float alpha) {
     PortalEndpoint endpoint = portal.asEndpoint();
     PortalBasis basis = PortalGeometry.basis(endpoint);
-    PortalSpan span = PortalGeometry.visualSpan(endpoint, basis);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(endpoint, basis), planeScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(endpoint);
     Vec3 origin = portal.position();
     Vec3 p1 = planePoint(planeCenter, basis, span.minRight(), span.minUp()).subtract(origin);
@@ -77,11 +90,44 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     vertex(vertices, pose, p4, span.u(span.minRight()), span.v(span.maxUp()), basis.normal(), red, green, blue, alpha);
   }
 
+  private static PortalSpan scaledSpan(PortalSpan span, double scale) {
+    if (scale == 1.0D) {
+      return span;
+    }
+    double centerRight = (span.minRight() + span.maxRight()) * 0.5D;
+    double centerUp = (span.minUp() + span.maxUp()) * 0.5D;
+    double halfRight = (span.maxRight() - span.minRight()) * 0.5D * scale;
+    double halfUp = (span.maxUp() - span.minUp()) * 0.5D * scale;
+    return new PortalSpan(centerRight - halfRight, centerRight + halfRight, centerUp - halfUp, centerUp + halfUp);
+  }
+
   private static Vec3 planePoint(Vec3 planeCenter, PortalBasis basis, double right, double up) {
     return planeCenter
         .add(basis.right().scale(right))
         .add(basis.up().scale(up))
         .add(basis.normal().scale(SURFACE_EPSILON));
+  }
+
+  private static boolean isOccludedFromCamera(PortalGunPortal portal) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (minecraft.level == null) {
+      return false;
+    }
+
+    PortalEndpoint endpoint = portal.asEndpoint();
+    Vec3 camera = CHelper.getCurrentCameraPos();
+    Vec3 target = PortalGeometry.planeCenter(endpoint)
+        .add(PortalGeometry.directionVector(endpoint.facing()).normalize().scale(OCCLUSION_TARGET_OFFSET));
+    double targetDistance = camera.distanceTo(target);
+    if (targetDistance <= OCCLUSION_MARGIN) {
+      return false;
+    }
+
+    BlockHitResult hit = minecraft.level.clip(new ClipContext(camera, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
+    if (hit.getType() == HitResult.Type.MISS) {
+      return false;
+    }
+    return camera.distanceTo(hit.getLocation()) + OCCLUSION_MARGIN < targetDistance;
   }
 
   private static void vertex(VertexConsumer vertices, PoseStack.Pose pose, Vec3 point, float u, float v, Vec3 normal, float red,

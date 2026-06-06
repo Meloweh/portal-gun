@@ -28,6 +28,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
@@ -49,6 +51,7 @@ import org.lwjgl.opengl.GL30;
 
 final class PortalStencilRenderer {
   private static final double SURFACE_EPSILON = 0.001D;
+  private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
   private static final double EXIT_CAMERA_NUDGE = 0.05D;
   private static final int STENCIL_MASK = 0xFF;
   private static PortalCameraEntity cameraMarker;
@@ -308,6 +311,11 @@ final class PortalStencilRenderer {
 
   private static void renderPortalFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
       int stencilValue) {
+    if (PortalRenderTypes.hasPortalShader()) {
+      renderPortalShaderFrameOverlay(source, cameraPosition, modelViewMatrix, projectionMatrix, stencilValue);
+      return;
+    }
+
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -337,6 +345,74 @@ final class PortalStencilRenderer {
 
       BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
       drawPortalFrameGeometry(buffer, source, cameraPosition);
+      MeshData mesh = buffer.build();
+      if (mesh != null) {
+        BufferUploader.drawWithShader(mesh);
+      }
+    }
+    finally {
+      GL11.glDepthFunc(previousDepthFunc);
+      if (depthWasEnabled) {
+        RenderSystem.enableDepthTest();
+      }
+      else {
+        RenderSystem.disableDepthTest();
+      }
+      RenderSystem.depthMask(true);
+      if (blendWasEnabled) {
+        RenderSystem.enableBlend();
+      }
+      else {
+        RenderSystem.disableBlend();
+      }
+      if (cullWasEnabled) {
+        RenderSystem.enableCull();
+      }
+      else {
+        RenderSystem.disableCull();
+      }
+      if (stencilWasEnabled) {
+        GL11.glEnable(GL11.GL_STENCIL_TEST);
+        setStencilLimitation(stencilValue);
+      }
+      else {
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+      }
+      modelViewStack.popMatrix();
+      RenderSystem.applyModelViewMatrix();
+      RenderSystem.setProjectionMatrix(previousProjection, previousSorting);
+    }
+  }
+
+  private static void renderPortalShaderFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
+      Matrix4f projectionMatrix, int stencilValue) {
+    boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+    boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+    boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+    boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+    int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+    Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+    VertexSorting previousSorting = RenderSystem.getVertexSorting();
+    RenderSystem.setProjectionMatrix(new Matrix4f(projectionMatrix), previousSorting);
+
+    Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+    modelViewStack.pushMatrix();
+    modelViewStack.identity();
+    modelViewStack.mul(modelViewMatrix);
+    RenderSystem.applyModelViewMatrix();
+    try {
+      GL11.glEnable(GL11.GL_STENCIL_TEST);
+      setStencilLimitation(stencilValue);
+      RenderSystem.disableDepthTest();
+      RenderSystem.depthMask(false);
+      RenderSystem.enableBlend();
+      RenderSystem.defaultBlendFunc();
+      RenderSystem.disableCull();
+      RenderSystem.setShader(PortalRenderTypes::portalShader);
+      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+      BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+      drawPortalShaderFrameGeometry(buffer, source, cameraPosition);
       MeshData mesh = buffer.build();
       if (mesh != null) {
         BufferUploader.drawWithShader(mesh);
@@ -491,6 +567,31 @@ final class PortalStencilRenderer {
     vertex(vertices, planePoint(planeCenter, basis, span.minRight(), span.maxUp()).subtract(cameraPosition), span.u(span.minRight()), span.v(span.maxUp()), red, green, blue, alpha);
   }
 
+  private static void drawPortalShaderFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition) {
+    PortalBasis basis = PortalGeometry.basis(source);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), SHADER_FRAME_PLANE_SCALE);
+    Vec3 planeCenter = PortalGeometry.planeCenter(source);
+    int colour = source.colour();
+    float red = ((colour >> 16) & 0xFF) / 255.0F;
+    float green = ((colour >> 8) & 0xFF) / 255.0F;
+    float blue = (colour & 0xFF) / 255.0F;
+    shaderVertex(vertices, planePoint(planeCenter, basis, span.minRight(), span.minUp()).subtract(cameraPosition), span.u(span.minRight()), span.v(span.minUp()), basis.normal(), red, green, blue);
+    shaderVertex(vertices, planePoint(planeCenter, basis, span.maxRight(), span.minUp()).subtract(cameraPosition), span.u(span.maxRight()), span.v(span.minUp()), basis.normal(), red, green, blue);
+    shaderVertex(vertices, planePoint(planeCenter, basis, span.maxRight(), span.maxUp()).subtract(cameraPosition), span.u(span.maxRight()), span.v(span.maxUp()), basis.normal(), red, green, blue);
+    shaderVertex(vertices, planePoint(planeCenter, basis, span.minRight(), span.maxUp()).subtract(cameraPosition), span.u(span.minRight()), span.v(span.maxUp()), basis.normal(), red, green, blue);
+  }
+
+  private static PortalSpan scaledSpan(PortalSpan span, double scale) {
+    if (scale == 1.0D) {
+      return span;
+    }
+    double centerRight = (span.minRight() + span.maxRight()) * 0.5D;
+    double centerUp = (span.minUp() + span.maxUp()) * 0.5D;
+    double halfRight = (span.maxRight() - span.minRight()) * 0.5D * scale;
+    double halfUp = (span.maxUp() - span.minUp()) * 0.5D * scale;
+    return new PortalSpan(centerRight - halfRight, centerRight + halfRight, centerUp - halfUp, centerUp + halfUp);
+  }
+
   private static int drawProjectedPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
       Matrix4f projectionMatrix, int red, int green, int blue, int alpha) {
     PortalBasis basis = PortalGeometry.basis(source);
@@ -618,6 +719,15 @@ final class PortalStencilRenderer {
     vertices.addVertex((float)point.x, (float)point.y, (float)point.z)
         .setUv(u, v)
         .setColor(red, green, blue, alpha);
+  }
+
+  private static void shaderVertex(BufferBuilder vertices, Vec3 point, float u, float v, Vec3 normal, float red, float green, float blue) {
+    vertices.addVertex((float)point.x, (float)point.y, (float)point.z)
+        .setColor(red, green, blue, 0.0F)
+        .setUv(u, v)
+        .setOverlay(OverlayTexture.NO_OVERLAY)
+        .setLight(LightTexture.FULL_BRIGHT)
+        .setNormal((float)normal.x, (float)normal.y, (float)normal.z);
   }
 
   private static int appendClipQuad(float[] vertices, int offset, float x1, float y1, float x2, float y2, float x3, float y3, float x4,

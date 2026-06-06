@@ -102,6 +102,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/client/input/**/*.java'
                 include 'me/ichun/mods/portalgun/client/model/PortalGunModel.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalBlockEntityRenderer.java'
+                include 'me/ichun/mods/portalgun/client/render/PortalFrameOverlayRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunPortalRenderer.java'
