@@ -36,6 +36,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
   private static final EntityDataAccessor<Integer> PORTAL_HEIGHT = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> VISIBLE = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.BOOLEAN);
   private static final double VISUAL_SIZE_MULTIPLIER = 31.0D / 32.0D;
+  private static final double TUNNEL_SIZE_MULTIPLIER = VISUAL_SIZE_MULTIPLIER * 0.99D;
   private static final double PORTAL_OFFSET = 0.001D;
 
   private String portalKey = "unknown:a";
@@ -312,7 +313,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     Vec3 origin = portalOrigin(endpoint);
     setOriginPos(origin);
     setOrientationAndSize(portalRight(endpoint.facing(), endpoint.extension()), PortalGeometry.directionVector(endpoint.extension()),
-        getPortalWidth() * VISUAL_SIZE_MULTIPLIER, getPortalHeight() * VISUAL_SIZE_MULTIPLIER);
+        getPortalWidth() * TUNNEL_SIZE_MULTIPLIER, getPortalHeight() * TUNNEL_SIZE_MULTIPLIER);
     setThickness(0.0D);
 
     if (!level().isClientSide()) {
@@ -331,7 +332,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     disableDefaultPortalAnimation();
     if (axisW == null || axisH == null || width <= 0.0D || height <= 0.0D) {
       setOrientationAndSize(new Vec3(-1.0D, 0.0D, 0.0D), new Vec3(0.0D, 1.0D, 0.0D),
-          VISUAL_SIZE_MULTIPLIER, 2.0D * VISUAL_SIZE_MULTIPLIER);
+          TUNNEL_SIZE_MULTIPLIER, 2.0D * TUNNEL_SIZE_MULTIPLIER);
       setThickness(0.0D);
     }
     if (dimensionTo == null) {
