@@ -54,9 +54,6 @@ final class PortalPeekRenderer {
     if (portalKey.equals(PortalRenderState.suppressedPortalKey())) {
       return true;
     }
-    if (recursionDepth > 0) {
-      return true;
-    }
     if (recursionDepth >= maxRecursions) {
       return recursionDepth > 0;
     }
@@ -72,9 +69,11 @@ final class PortalPeekRenderer {
       return false;
     }
     if (source.portalKey().equals(destination.portalKey())
+        || !PortalLinkManager.isRenderableEndpointPresent(level, source)
+        || !PortalLinkManager.isRenderableEndpointPresent(level, destination)
         || requirePhysicalEndpoints && (!PortalLinkManager.isPhysicalEndpointPresent(level, source)
         || !PortalLinkManager.isPhysicalEndpointPresent(level, destination))) {
-      debug("Portal view not queued for {}: source/destination endpoint is stale or not physical", portalKey);
+      debug("Portal view not queued for {}: source/destination endpoint is stale or not renderable", portalKey);
       return false;
     }
 
@@ -109,16 +108,33 @@ final class PortalPeekRenderer {
     return true;
   }
 
-  static void renderQueuedPortalViews(RenderLevelStageEvent event) {
-    if (PortalRenderHooks.portalRenderDepth() > 0) {
+  static void queueKnownPortalViews(RenderLevelStageEvent event) {
+    if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
       return;
     }
+
+    Minecraft minecraft = Minecraft.getInstance();
+    Level level = minecraft.level;
+    if (level == null || event.getLevelRenderer() != minecraft.levelRenderer) {
+      return;
+    }
+
+    float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+    for (PortalEndpoint source : PortalLinkManager.getEndpoints(level)) {
+      if (PortalLinkManager.getPairedEndpoint(level, source.portalKey()) != null) {
+        renderPortalView(level, source.portalKey(), source, partialTick, false);
+      }
+    }
+  }
+
+  static void renderQueuedPortalViews(RenderLevelStageEvent event) {
     if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
       if (!QUEUED_VIEWS.isEmpty()) {
         debug("Submitting {} queued portal view(s) at {}", QUEUED_VIEWS.size(), event.getStage());
       }
-      PortalRenderHooks.submitPortalViews(List.copyOf(QUEUED_VIEWS.values()), event);
+      List<PortalViewRequest> queuedViews = List.copyOf(QUEUED_VIEWS.values());
       QUEUED_VIEWS.clear();
+      PortalRenderHooks.submitPortalViews(queuedViews, event);
     }
   }
 

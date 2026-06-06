@@ -8,6 +8,7 @@
     "CameraAccessor",
     "GameRendererAccessor",
     "GameRendererMixin",
+    "LevelRendererAccessor",
     "LevelRendererMixin",
     "MinecraftAccessor",
     "PortalCameraMixin",

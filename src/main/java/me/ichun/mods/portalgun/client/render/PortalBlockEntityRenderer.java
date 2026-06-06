@@ -19,7 +19,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
   static final ResourceLocation OPEN_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portalopen.png");
   static final ResourceLocation OUTLINE_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/block/portaloutlinefancy.png");
   private static final float EDGE_INSET = 0.02F;
-  private static final float SURFACE_EPSILON = 0.02F;
+  private static final float SURFACE_EPSILON = 0.001F;
 
   public PortalBlockEntityRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -40,7 +40,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     Direction widthDirection = portalWidthDirection(portal.getFacing(), portal.getExtension());
 
     if (!PortalPeekRenderer.renderPortalView(portal, partialTick, poseStack, buffer)) {
-      VertexConsumer open = buffer.getBuffer(PortalRenderTypes.portal());
+      VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(OPEN_TEXTURE));
       drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
     }
 

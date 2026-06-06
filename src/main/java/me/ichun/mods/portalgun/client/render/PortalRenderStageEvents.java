@@ -17,6 +17,7 @@ public final class PortalRenderStageEvents {
       }
       PortalStencilRenderer.drawDebugCornerMarker();
     }
+    PortalPeekRenderer.queueKnownPortalViews(event);
     PortalPeekRenderer.renderQueuedPortalViews(event);
   }
 }

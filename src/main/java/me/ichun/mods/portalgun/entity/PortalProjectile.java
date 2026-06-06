@@ -5,6 +5,7 @@ import java.util.List;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalCrossing;
 import me.ichun.mods.portalgun.server.PortalTransform;
@@ -152,7 +153,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     Vec3 transformedHit = transform.transformPoint(portalCrossing.hitPosition());
     Vec3 exitDirection = transformedMovement.lengthSqr() > 1.0E-7D
         ? transformedMovement.normalize()
-        : directionVector(portalCrossing.destination().facing());
+        : PortalGeometry.directionVector(portalCrossing.destination().facing());
     Vec3 remainingMovement = transformedMovement.scale(Math.max(0.0D, 1.0D - portalCrossing.fraction()));
     Vec3 target = transformedHit.add(exitDirection.scale(0.05D)).add(remainingMovement);
 
@@ -305,7 +306,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
           continue;
         }
 
-        Vec3 center = averageCenter(positions);
+        Vec3 center = PortalGeometry.averageCenter(positions);
         double distance = center.distanceToSqr(hitLocation);
         if (distance < bestDistance) {
           bestDistance = distance;
@@ -340,7 +341,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       return false;
     }
 
-    AABB bounds = portalBounds(positions).inflate(0.05D);
+    AABB bounds = PortalGeometry.blockBounds(positions).inflate(0.05D);
     for (PortalGunPortal portal : level().getEntitiesOfClass(PortalGunPortal.class, bounds,
         portal -> !portal.isRemoved() && !portalKey.equals(portal.getPortalKey()))) {
       for (BlockPos pos : positions) {
@@ -350,37 +351,6 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       }
     }
     return false;
-  }
-
-  private static AABB portalBounds(List<BlockPos> positions) {
-    double minX = Double.POSITIVE_INFINITY;
-    double minY = Double.POSITIVE_INFINITY;
-    double minZ = Double.POSITIVE_INFINITY;
-    double maxX = Double.NEGATIVE_INFINITY;
-    double maxY = Double.NEGATIVE_INFINITY;
-    double maxZ = Double.NEGATIVE_INFINITY;
-    for (BlockPos pos : positions) {
-      minX = Math.min(minX, pos.getX());
-      minY = Math.min(minY, pos.getY());
-      minZ = Math.min(minZ, pos.getZ());
-      maxX = Math.max(maxX, pos.getX() + 1.0D);
-      maxY = Math.max(maxY, pos.getY() + 1.0D);
-      maxZ = Math.max(maxZ, pos.getZ() + 1.0D);
-    }
-    return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-  }
-
-  private static Vec3 averageCenter(List<BlockPos> positions) {
-    double x = 0.0D;
-    double y = 0.0D;
-    double z = 0.0D;
-    for (BlockPos pos : positions) {
-      x += pos.getX() + 0.5D;
-      y += pos.getY() + 0.5D;
-      z += pos.getZ() + 0.5D;
-    }
-    double count = Math.max(1, positions.size());
-    return new Vec3(x / count, y / count, z / count);
   }
 
   private boolean canReplaceWithPortal(BlockPos pos) {
@@ -427,10 +397,6 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     double horizontal = movement.horizontalDistance();
     setYRot((float) (Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG));
     setXRot((float) (Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG));
-  }
-
-  private static Vec3 directionVector(Direction direction) {
-    return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
   }
 
   private static Vec3 getMuzzleRenderOffset(Player player, ItemStack stack, Vec3 look) {

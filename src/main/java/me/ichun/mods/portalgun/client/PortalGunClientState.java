@@ -4,6 +4,8 @@ import java.util.HashSet;
 import java.util.Set;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.network.PortalGunActionPacket;
+import me.ichun.mods.portalgun.server.PortalLinkManager;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 public final class PortalGunClientState {
@@ -18,6 +20,7 @@ public final class PortalGunClientState {
     }
     else {
       AVAILABLE_PORTALS.remove(portalKey);
+      PortalLinkManager.forgetClientEndpoint(Minecraft.getInstance().level, portalKey);
     }
   }
 

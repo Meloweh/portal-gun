@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.List;
@@ -16,14 +17,19 @@ import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.mixin.CameraAccessor;
 import me.ichun.mods.portalgun.mixin.GameRendererAccessor;
+import me.ichun.mods.portalgun.mixin.LevelRendererAccessor;
 import me.ichun.mods.portalgun.mixin.MinecraftAccessor;
+import me.ichun.mods.portalgun.server.PortalGeometry;
+import me.ichun.mods.portalgun.server.PortalGeometry.PortalBasis;
+import me.ichun.mods.portalgun.server.PortalGeometry.PortalSpan;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -42,7 +48,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 final class PortalStencilRenderer {
-  private static final double SURFACE_EPSILON = 0.006D;
+  private static final double SURFACE_EPSILON = 0.001D;
   private static final double EXIT_CAMERA_NUDGE = 0.05D;
   private static final int STENCIL_MASK = 0xFF;
   private static PortalCameraEntity cameraMarker;
@@ -79,6 +85,12 @@ final class PortalStencilRenderer {
     RenderSystem.colorMask(true, true, true, true);
   }
 
+  static void applyPortalViewStencil(int stencilValue) {
+    GL11.glEnable(GL11.GL_STENCIL_TEST);
+    setStencilLimitation(stencilValue);
+    RenderSystem.colorMask(true, true, true, true);
+  }
+
   static void renderPortalViews(List<PortalViewRequest> requests, RenderLevelStageEvent event) {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.level == null || minecraft.player == null || event.getLevelRenderer() != minecraft.levelRenderer) {
@@ -92,14 +104,15 @@ final class PortalStencilRenderer {
         requests.size(), minecraft.getMainRenderTarget().frameBufferId, minecraft.getMainRenderTarget().isStencilEnabled(),
         stencilAttachmentSize(), GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER));
 
+    int activeDepth = PortalRenderHooks.portalRenderDepth();
     for (PortalViewRequest request : requests) {
-      if (request.recursionDepth() != 0) {
+      if (request.recursionDepth() != activeDepth) {
         continue;
       }
       renderPortal(request, event);
     }
 
-    setStencilLimitation(0);
+    setStencilLimitation(activeDepth);
   }
 
   private static void ensureStencilTarget(RenderTarget target) {
@@ -109,8 +122,8 @@ final class PortalStencilRenderer {
   }
 
   private static void renderPortal(PortalViewRequest request, RenderLevelStageEvent event) {
-    int outerStencilValue = 0;
-    int portalStencilValue = 1;
+    int outerStencilValue = request.recursionDepth();
+    int portalStencilValue = request.recursionDepth() + 1;
 
     int stencilQuads = renderPortalAreaToStencil(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
         outerStencilValue);
@@ -123,12 +136,13 @@ final class PortalStencilRenderer {
       drawStencilDebugFill();
     }
     else {
-      renderPortalWorld(request, event);
+      renderPortalWorld(request, event, portalStencilValue);
     }
     restorePortalAreaDepth(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
         portalStencilValue);
     clampStencilValue(outerStencilValue);
-    renderPortalFrameOverlay(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix());
+    renderPortalFrameOverlay(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
+        outerStencilValue);
   }
 
   private static int renderPortalAreaToStencil(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
@@ -189,9 +203,9 @@ final class PortalStencilRenderer {
     RenderSystem.colorMask(true, true, true, true);
   }
 
-  private static void renderPortalWorld(PortalViewRequest request, RenderLevelStageEvent event) {
+  private static void renderPortalWorld(PortalViewRequest request, RenderLevelStageEvent event, int stencilValue) {
     Minecraft minecraft = Minecraft.getInstance();
-    Vec3 destinationNormal = directionVector(request.destination().facing()).normalize();
+    Vec3 destinationNormal = PortalGeometry.directionVector(request.destination().facing()).normalize();
     Vec3 transformedPosition = request.destinationCameraPosition().subtract(destinationNormal.scale(EXIT_CAMERA_NUDGE));
     Vec3 transformedLook = request.destinationLook();
     if (transformedLook.lengthSqr() < 1.0E-6D) {
@@ -213,6 +227,7 @@ final class PortalStencilRenderer {
     boolean originalHideGui = minecraft.options.hideGui;
     Matrix4f originalProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
     VertexSorting originalSorting = RenderSystem.getVertexSorting();
+    boolean originalRenderHand = gameRendererAccessor.portalgun$getRenderHandRaw();
     Float originalPortalAspect = PortalRenderState.projectionAspect();
     String originalSuppressedPortalKey = PortalRenderState.suppressedPortalKey();
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -222,6 +237,7 @@ final class PortalStencilRenderer {
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     int previousCullFaceMode = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
     int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+    LevelRenderSnapshot levelRenderSnapshot = LevelRenderSnapshot.capture(minecraft.levelRenderer);
     boolean beganPortalView = false;
     boolean pushedWorldRenderInfo = false;
 
@@ -236,10 +252,10 @@ final class PortalStencilRenderer {
       pushedWorldRenderInfo = true;
       PortalRenderState.setPortalRenderTarget(minecraft.getMainRenderTarget());
       PortalRenderState.setTerrainCameraPosition(transformedPosition);
-      PortalRenderState.setClipPlane(planeCenter(request.destination()).add(destinationNormal.scale(SURFACE_EPSILON)), destinationNormal);
+      PortalRenderState.setClipPlane(PortalGeometry.planeCenter(request.destination()).add(destinationNormal.scale(SURFACE_EPSILON)), destinationNormal);
       PortalRenderState.suppressPortalKey(request.destination().portalKey());
       Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-      setStencilLimitation(1);
+      setStencilLimitation(stencilValue);
       minecraft.gameRenderer.renderLevel(event.getPartialTick());
     }
     finally {
@@ -254,7 +270,7 @@ final class PortalStencilRenderer {
       if (beganPortalView) {
         PortalRenderHooks.endPortalView();
       }
-      minecraft.gameRenderer.setRenderHand(PortalRenderHooks.portalRenderDepth() == 0);
+      minecraft.gameRenderer.setRenderHand(originalRenderHand);
       minecraft.options.hideGui = originalHideGui;
       minecraft.options.setCameraType(originalCameraType);
       minecraft.hitResult = originalHitResult;
@@ -263,8 +279,9 @@ final class PortalStencilRenderer {
       minecraft.gameRenderer.resetProjectionMatrix(originalProjection);
       RenderSystem.setProjectionMatrix(originalProjection, originalSorting);
       minecraft.getMainRenderTarget().bindWrite(false);
+      levelRenderSnapshot.restore(minecraft.levelRenderer);
       restorePortalWorldGlState(cullWasEnabled, previousCullFaceMode, depthWasEnabled, previousDepthFunc, blendWasEnabled, scissorWasEnabled,
-          stencilWasEnabled);
+          stencilWasEnabled, stencilValue);
       restoreMainCamera(minecraft, originalCameraEntity, originalCameraType, event.getPartialTick().getGameTimeDeltaPartialTick(true));
       if (minecraft.level != null) {
         minecraft.getEntityRenderDispatcher().prepare(minecraft.level, originalCamera, originalCrosshairPickEntity);
@@ -286,7 +303,8 @@ final class PortalStencilRenderer {
     RenderSystem.colorMask(true, true, true, true);
   }
 
-  private static void renderPortalFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
+  private static void renderPortalFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
+      int stencilValue) {
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -302,7 +320,8 @@ final class PortalStencilRenderer {
     modelViewStack.mul(modelViewMatrix);
     RenderSystem.applyModelViewMatrix();
     try {
-      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glEnable(GL11.GL_STENCIL_TEST);
+      setStencilLimitation(stencilValue);
       RenderSystem.enableDepthTest();
       GL11.glDepthFunc(GL11.GL_LEQUAL);
       RenderSystem.depthMask(false);
@@ -343,6 +362,7 @@ final class PortalStencilRenderer {
       }
       if (stencilWasEnabled) {
         GL11.glEnable(GL11.GL_STENCIL_TEST);
+        setStencilLimitation(stencilValue);
       }
       else {
         GL11.glDisable(GL11.GL_STENCIL_TEST);
@@ -355,7 +375,7 @@ final class PortalStencilRenderer {
 
   private static void clampStencilValue(int maximumValue) {
     GL11.glStencilMask(STENCIL_MASK);
-    GL11.glStencilFunc(GL11.GL_LESS, maximumValue, STENCIL_MASK);
+    GL11.glStencilFunc(GL11.GL_GREATER, maximumValue, STENCIL_MASK);
     GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_REPLACE, GL11.GL_REPLACE);
     RenderSystem.depthMask(false);
     RenderSystem.colorMask(false, false, false, false);
@@ -370,7 +390,7 @@ final class PortalStencilRenderer {
   }
 
   private static void restorePortalWorldGlState(boolean cullWasEnabled, int previousCullFaceMode, boolean depthWasEnabled, int previousDepthFunc,
-      boolean blendWasEnabled, boolean scissorWasEnabled, boolean stencilWasEnabled) {
+      boolean blendWasEnabled, boolean scissorWasEnabled, boolean stencilWasEnabled, int stencilValue) {
     if (cullWasEnabled) {
       RenderSystem.enableCull();
     }
@@ -403,7 +423,7 @@ final class PortalStencilRenderer {
     }
     if (stencilWasEnabled) {
       GL11.glEnable(GL11.GL_STENCIL_TEST);
-      setStencilLimitation(1);
+      setStencilLimitation(stencilValue);
     }
     else {
       GL11.glDisable(GL11.GL_STENCIL_TEST);
@@ -441,97 +461,70 @@ final class PortalStencilRenderer {
 
   private static void drawPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, int red, int green, int blue,
       int alpha) {
-    PortalBasis basis = PortalBasis.from(source);
-    Vec3 planeCenter = planeCenter(source);
-    for (BlockPos pos : source.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(planeCenter);
-      double minRight = blockCenter.dot(basis.right()) - 0.5D;
-      double maxRight = blockCenter.dot(basis.right()) + 0.5D;
-      double minUp = blockCenter.dot(basis.up()) - 0.5D;
-      double maxUp = blockCenter.dot(basis.up()) + 0.5D;
-
-      quad(vertices, planePoint(planeCenter, basis, minRight, minUp).subtract(cameraPosition),
-          planePoint(planeCenter, basis, maxRight, minUp).subtract(cameraPosition),
-          planePoint(planeCenter, basis, maxRight, maxUp).subtract(cameraPosition),
-          planePoint(planeCenter, basis, minRight, maxUp).subtract(cameraPosition), red, green, blue, alpha);
-    }
+    PortalBasis basis = PortalGeometry.basis(source);
+    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    Vec3 planeCenter = PortalGeometry.planeCenter(source);
+    quad(vertices, planePoint(planeCenter, basis, span.minRight(), span.minUp()).subtract(cameraPosition),
+        planePoint(planeCenter, basis, span.maxRight(), span.minUp()).subtract(cameraPosition),
+        planePoint(planeCenter, basis, span.maxRight(), span.maxUp()).subtract(cameraPosition),
+        planePoint(planeCenter, basis, span.minRight(), span.maxUp()).subtract(cameraPosition), red, green, blue, alpha);
   }
 
   private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition) {
-    PortalBasis basis = PortalBasis.from(source);
-    PortalSpan span = PortalSpan.from(source, basis);
-    Vec3 planeCenter = planeCenter(source);
+    drawPortalFrameGeometry(vertices, source, cameraPosition, 255);
+  }
+
+  private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, int alpha) {
+    PortalBasis basis = PortalGeometry.basis(source);
+    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    Vec3 planeCenter = PortalGeometry.planeCenter(source);
     int colour = source.colour();
     int red = (colour >> 16) & 0xFF;
     int green = (colour >> 8) & 0xFF;
     int blue = colour & 0xFF;
-    for (BlockPos pos : source.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(planeCenter);
-      double minRight = blockCenter.dot(basis.right()) - 0.5D;
-      double maxRight = blockCenter.dot(basis.right()) + 0.5D;
-      double minUp = blockCenter.dot(basis.up()) - 0.5D;
-      double maxUp = blockCenter.dot(basis.up()) + 0.5D;
-
-      vertex(vertices, planePoint(planeCenter, basis, minRight, minUp).subtract(cameraPosition), span.u(minRight), span.v(minUp), red, green, blue);
-      vertex(vertices, planePoint(planeCenter, basis, maxRight, minUp).subtract(cameraPosition), span.u(maxRight), span.v(minUp), red, green, blue);
-      vertex(vertices, planePoint(planeCenter, basis, maxRight, maxUp).subtract(cameraPosition), span.u(maxRight), span.v(maxUp), red, green, blue);
-      vertex(vertices, planePoint(planeCenter, basis, minRight, maxUp).subtract(cameraPosition), span.u(minRight), span.v(maxUp), red, green, blue);
-    }
+    vertex(vertices, planePoint(planeCenter, basis, span.minRight(), span.minUp()).subtract(cameraPosition), span.u(span.minRight()), span.v(span.minUp()), red, green, blue, alpha);
+    vertex(vertices, planePoint(planeCenter, basis, span.maxRight(), span.minUp()).subtract(cameraPosition), span.u(span.maxRight()), span.v(span.minUp()), red, green, blue, alpha);
+    vertex(vertices, planePoint(planeCenter, basis, span.maxRight(), span.maxUp()).subtract(cameraPosition), span.u(span.maxRight()), span.v(span.maxUp()), red, green, blue, alpha);
+    vertex(vertices, planePoint(planeCenter, basis, span.minRight(), span.maxUp()).subtract(cameraPosition), span.u(span.minRight()), span.v(span.maxUp()), red, green, blue, alpha);
   }
 
   private static int drawProjectedPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
       Matrix4f projectionMatrix, int red, int green, int blue, int alpha) {
-    PortalBasis basis = PortalBasis.from(source);
-    Vec3 planeCenter = planeCenter(source);
-    int quads = 0;
-    for (BlockPos pos : source.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(planeCenter);
-      double minRight = blockCenter.dot(basis.right()) - 0.5D;
-      double maxRight = blockCenter.dot(basis.right()) + 0.5D;
-      double minUp = blockCenter.dot(basis.up()) - 0.5D;
-      double maxUp = blockCenter.dot(basis.up()) + 0.5D;
-
-      Vector4f p1 = projectToNdc(planePoint(planeCenter, basis, minRight, minUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      Vector4f p2 = projectToNdc(planePoint(planeCenter, basis, maxRight, minUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      Vector4f p3 = projectToNdc(planePoint(planeCenter, basis, maxRight, maxUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      Vector4f p4 = projectToNdc(planePoint(planeCenter, basis, minRight, maxUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      if (!isProjectedPointUsable(p1) || !isProjectedPointUsable(p2) || !isProjectedPointUsable(p3) || !isProjectedPointUsable(p4)) {
-        continue;
-      }
-
-      quad(vertices, new Vec3(p1.x(), p1.y(), 0.0D), new Vec3(p2.x(), p2.y(), 0.0D), new Vec3(p3.x(), p3.y(), 0.0D),
-          new Vec3(p4.x(), p4.y(), 0.0D), red, green, blue, alpha);
-      quads++;
+    PortalBasis basis = PortalGeometry.basis(source);
+    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    Vec3 planeCenter = PortalGeometry.planeCenter(source);
+    Vector4f p1 = projectToNdc(planePoint(planeCenter, basis, span.minRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    Vector4f p2 = projectToNdc(planePoint(planeCenter, basis, span.maxRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    Vector4f p3 = projectToNdc(planePoint(planeCenter, basis, span.maxRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    Vector4f p4 = projectToNdc(planePoint(planeCenter, basis, span.minRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    if (!isProjectedPointUsable(p1) || !isProjectedPointUsable(p2) || !isProjectedPointUsable(p3) || !isProjectedPointUsable(p4)) {
+      return 0;
     }
-    return quads;
+
+    quad(vertices, new Vec3(p1.x(), p1.y(), 0.0D), new Vec3(p2.x(), p2.y(), 0.0D), new Vec3(p3.x(), p3.y(), 0.0D),
+        new Vec3(p4.x(), p4.y(), 0.0D), red, green, blue, alpha);
+    return 1;
   }
 
   private static int drawProjectedPortalGeometry(float[] vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
       Matrix4f projectionMatrix) {
-    PortalBasis basis = PortalBasis.from(source);
-    Vec3 planeCenter = planeCenter(source);
-    int floatCount = 0;
+    PortalBasis basis = PortalGeometry.basis(source);
+    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    Vec3 planeCenter = PortalGeometry.planeCenter(source);
     Vector4f[] input = new Vector4f[4];
     Vector4f[] clipped = new Vector4f[6];
-    for (BlockPos pos : source.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(planeCenter);
-      double minRight = blockCenter.dot(basis.right()) - 0.5D;
-      double maxRight = blockCenter.dot(basis.right()) + 0.5D;
-      double minUp = blockCenter.dot(basis.up()) - 0.5D;
-      double maxUp = blockCenter.dot(basis.up()) + 0.5D;
+    input[0] = projectToClip(planePoint(planeCenter, basis, span.minRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    input[1] = projectToClip(planePoint(planeCenter, basis, span.maxRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    input[2] = projectToClip(planePoint(planeCenter, basis, span.maxRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    input[3] = projectToClip(planePoint(planeCenter, basis, span.minRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
+    int clippedCount = clipAgainstNearPlane(input, 4, clipped);
+    if (clippedCount < 3) {
+      return 0;
+    }
 
-      input[0] = projectToClip(planePoint(planeCenter, basis, minRight, minUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      input[1] = projectToClip(planePoint(planeCenter, basis, maxRight, minUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      input[2] = projectToClip(planePoint(planeCenter, basis, maxRight, maxUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      input[3] = projectToClip(planePoint(planeCenter, basis, minRight, maxUp), cameraPosition, modelViewMatrix, projectionMatrix);
-      int clippedCount = clipAgainstNearPlane(input, 4, clipped);
-      if (clippedCount < 3) {
-        continue;
-      }
-
-      for (int i = 1; i < clippedCount - 1; i++) {
-        floatCount = appendProjectedClipTriangle(vertices, floatCount, clipped[0], clipped[i], clipped[i + 1]);
-      }
+    int floatCount = 0;
+    for (int i = 1; i < clippedCount - 1; i++) {
+      floatCount = appendProjectedClipTriangle(vertices, floatCount, clipped[0], clipped[i], clipped[i + 1]);
     }
     return floatCount;
   }
@@ -615,9 +608,13 @@ final class PortalStencilRenderer {
   }
 
   private static void vertex(BufferBuilder vertices, Vec3 point, float u, float v, int red, int green, int blue) {
+    vertex(vertices, point, u, v, red, green, blue, 255);
+  }
+
+  private static void vertex(BufferBuilder vertices, Vec3 point, float u, float v, int red, int green, int blue, int alpha) {
     vertices.addVertex((float)point.x, (float)point.y, (float)point.z)
         .setUv(u, v)
-        .setColor(red, green, blue, 255);
+        .setColor(red, green, blue, alpha);
   }
 
   private static int appendClipQuad(float[] vertices, int offset, float x1, float y1, float x2, float y2, float x3, float y3, float x4,
@@ -736,22 +733,13 @@ final class PortalStencilRenderer {
   }
 
   private static Matrix4f inversePortalRotation(PortalEndpoint source, PortalEndpoint destination) {
-    PortalBasis sourceBasis = PortalBasis.from(source);
-    PortalBasis destinationBasis = PortalBasis.from(destination);
+    PortalBasis sourceBasis = PortalGeometry.basis(source);
+    PortalBasis destinationBasis = PortalGeometry.basis(destination);
     Matrix4f rotation = new Matrix4f().identity();
-    setColumn(rotation, 0, transformVector(new Vec3(1.0D, 0.0D, 0.0D), sourceBasis, destinationBasis));
-    setColumn(rotation, 1, transformVector(new Vec3(0.0D, 1.0D, 0.0D), sourceBasis, destinationBasis));
-    setColumn(rotation, 2, transformVector(new Vec3(0.0D, 0.0D, 1.0D), sourceBasis, destinationBasis));
+    setColumn(rotation, 0, PortalGeometry.transformVector(new Vec3(1.0D, 0.0D, 0.0D), sourceBasis, destinationBasis));
+    setColumn(rotation, 1, PortalGeometry.transformVector(new Vec3(0.0D, 1.0D, 0.0D), sourceBasis, destinationBasis));
+    setColumn(rotation, 2, PortalGeometry.transformVector(new Vec3(0.0D, 0.0D, 1.0D), sourceBasis, destinationBasis));
     return rotation.invert();
-  }
-
-  private static Vec3 transformVector(Vec3 vector, PortalBasis sourceBasis, PortalBasis destinationBasis) {
-    double right = vector.dot(sourceBasis.right());
-    double up = vector.dot(sourceBasis.up());
-    double normal = vector.dot(sourceBasis.normal());
-    return destinationBasis.right().scale(-right)
-        .add(destinationBasis.up().scale(up))
-        .add(destinationBasis.normal().scale(-normal));
   }
 
   private static void setColumn(Matrix4f matrix, int column, Vec3 vector) {
@@ -850,14 +838,6 @@ final class PortalStencilRenderer {
     return cameraMarker;
   }
 
-  private static Vec3 planeCenter(PortalEndpoint endpoint) {
-    return endpoint.center().subtract(directionVector(endpoint.facing()).scale(0.5D));
-  }
-
-  private static Vec3 directionVector(Direction direction) {
-    return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
-  }
-
   private static int stencilAttachmentSize() {
     int objectType = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT,
         GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
@@ -873,7 +853,7 @@ final class PortalStencilRenderer {
       return;
     }
 
-    Vec3 relativeCenter = planeCenter(source).subtract(cameraPosition);
+    Vec3 relativeCenter = PortalGeometry.planeCenter(source).subtract(cameraPosition);
     Vector4f projected = new Vector4f((float)relativeCenter.x, (float)relativeCenter.y, (float)relativeCenter.z, 1.0F);
     projected.mul(modelViewMatrix);
     projected.mul(projectionMatrix);
@@ -966,53 +946,64 @@ final class PortalStencilRenderer {
     PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 
-  private record PortalBasis(Vec3 right, Vec3 up, Vec3 normal) {
-    static PortalBasis from(PortalEndpoint endpoint) {
-      Vec3 normal = directionVector(endpoint.facing()).normalize();
-      Vec3 up = directionVector(endpoint.extension()).normalize();
-      Vec3 right = up.cross(normal).normalize();
-      if (right.lengthSqr() < 1.0E-6D) {
-        right = normal.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-      }
-      if (right.lengthSqr() < 1.0E-6D) {
-        right = normal.cross(new Vec3(1.0D, 0.0D, 0.0D)).normalize();
-      }
-      up = normal.cross(right).normalize();
-      return new PortalBasis(right, up, normal);
-    }
-  }
+  private static final class LevelRenderSnapshot {
+    private final ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
+    private final int lastCameraSectionX;
+    private final int lastCameraSectionY;
+    private final int lastCameraSectionZ;
+    private final double prevCamX;
+    private final double prevCamY;
+    private final double prevCamZ;
+    private final double prevCamRotX;
+    private final double prevCamRotY;
+    private final Frustum cullingFrustum;
+    private final Frustum capturedFrustum;
+    private final boolean captureFrustum;
+    private final double xTransparentOld;
+    private final double yTransparentOld;
+    private final double zTransparentOld;
 
-  private record PortalSpan(double minRight, double maxRight, double minUp, double maxUp) {
-    static PortalSpan from(PortalEndpoint endpoint, PortalBasis basis) {
-      double minRight = Double.POSITIVE_INFINITY;
-      double maxRight = Double.NEGATIVE_INFINITY;
-      double minUp = Double.POSITIVE_INFINITY;
-      double maxUp = Double.NEGATIVE_INFINITY;
-      Vec3 center = planeCenter(endpoint);
-      for (BlockPos pos : endpoint.positions()) {
-        Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(center);
-        double blockRight = blockCenter.dot(basis.right());
-        double blockUp = blockCenter.dot(basis.up());
-        minRight = Math.min(minRight, blockRight - 0.5D);
-        maxRight = Math.max(maxRight, blockRight + 0.5D);
-        minUp = Math.min(minUp, blockUp - 0.5D);
-        maxUp = Math.max(maxUp, blockUp + 0.5D);
-      }
-      if (endpoint.positions().isEmpty()) {
-        minRight = -0.5D;
-        maxRight = 0.5D;
-        minUp = -0.5D;
-        maxUp = 0.5D;
-      }
-      return new PortalSpan(minRight, maxRight, minUp, maxUp);
+    private LevelRenderSnapshot(LevelRendererAccessor renderer) {
+      visibleSections = new ObjectArrayList<>(renderer.portalgun$getVisibleSections());
+      lastCameraSectionX = renderer.portalgun$getLastCameraSectionX();
+      lastCameraSectionY = renderer.portalgun$getLastCameraSectionY();
+      lastCameraSectionZ = renderer.portalgun$getLastCameraSectionZ();
+      prevCamX = renderer.portalgun$getPrevCamX();
+      prevCamY = renderer.portalgun$getPrevCamY();
+      prevCamZ = renderer.portalgun$getPrevCamZ();
+      prevCamRotX = renderer.portalgun$getPrevCamRotX();
+      prevCamRotY = renderer.portalgun$getPrevCamRotY();
+      cullingFrustum = renderer.portalgun$getCullingFrustum();
+      capturedFrustum = renderer.portalgun$getCapturedFrustum();
+      captureFrustum = renderer.portalgun$getCaptureFrustum();
+      xTransparentOld = renderer.portalgun$getXTransparentOld();
+      yTransparentOld = renderer.portalgun$getYTransparentOld();
+      zTransparentOld = renderer.portalgun$getZTransparentOld();
     }
 
-    float u(double right) {
-      return (float)((right - minRight) / Math.max(1.0E-6D, maxRight - minRight));
+    private static LevelRenderSnapshot capture(LevelRenderer levelRenderer) {
+      return new LevelRenderSnapshot((LevelRendererAccessor)levelRenderer);
     }
 
-    float v(double up) {
-      return 1.0F - (float)((up - minUp) / Math.max(1.0E-6D, maxUp - minUp));
+    private void restore(LevelRenderer levelRenderer) {
+      LevelRendererAccessor renderer = (LevelRendererAccessor)levelRenderer;
+      ObjectArrayList<SectionRenderDispatcher.RenderSection> targetSections = renderer.portalgun$getVisibleSections();
+      targetSections.clear();
+      targetSections.addAll(visibleSections);
+      renderer.portalgun$setLastCameraSectionX(lastCameraSectionX);
+      renderer.portalgun$setLastCameraSectionY(lastCameraSectionY);
+      renderer.portalgun$setLastCameraSectionZ(lastCameraSectionZ);
+      renderer.portalgun$setPrevCamX(prevCamX);
+      renderer.portalgun$setPrevCamY(prevCamY);
+      renderer.portalgun$setPrevCamZ(prevCamZ);
+      renderer.portalgun$setPrevCamRotX(prevCamRotX);
+      renderer.portalgun$setPrevCamRotY(prevCamRotY);
+      renderer.portalgun$setCullingFrustum(cullingFrustum);
+      renderer.portalgun$setCapturedFrustum(capturedFrustum);
+      renderer.portalgun$setCaptureFrustum(captureFrustum);
+      renderer.portalgun$setXTransparentOld(xTransparentOld);
+      renderer.portalgun$setYTransparentOld(yTransparentOld);
+      renderer.portalgun$setZTransparentOld(zTransparentOld);
     }
   }
 

@@ -12,6 +12,8 @@ import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.network.PortalAvailabilityPacket;
 import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalGeometry.PortalBasis;
+import me.ichun.mods.portalgun.server.PortalGeometry.PortalSpan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -53,7 +55,8 @@ public final class PortalLinkManager {
       return;
     }
 
-    PortalEndpoint endpoint = new PortalEndpoint(level.dimension(), portalKey, typeA, colour, facing, extension, List.copyOf(positions), averageCenter(positions));
+    PortalEndpoint endpoint = new PortalEndpoint(level.dimension(), portalKey, typeA, colour, facing, extension, List.copyOf(positions),
+        PortalGeometry.averageCenter(positions), false);
     moonEndpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).remove(portalKey);
     PortalEndpoint previous = endpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
     storePhysicalEndpoint(level, endpoint);
@@ -187,7 +190,7 @@ public final class PortalLinkManager {
     }
 
     if (endpoint != null) {
-      AABB searchBounds = portalBounds(endpoint).inflate(8.0D);
+      AABB searchBounds = PortalGeometry.endpointBounds(endpoint).inflate(8.0D);
       for (PortalGunPortal portal : serverLevel.getEntitiesOfClass(PortalGunPortal.class, searchBounds, portal -> portalKey.equals(portal.getPortalKey()))) {
         portal.discard();
         removed = true;
@@ -239,23 +242,29 @@ public final class PortalLinkManager {
     Map<ResourceKey<Level>, Map<String, PortalEndpoint>> endpoints = endpoints(level);
     Map<String, PortalEndpoint> byKey = endpoints.get(level.dimension());
     PortalEndpoint endpoint = byKey == null ? null : byKey.get(portal.getPortalKey());
+    boolean removedEndpoint = false;
     if (endpoint != null && endpointMatchesPortal(endpoint, portal)) {
       byKey.remove(portal.getPortalKey());
+      removedEndpoint = true;
       if (byKey.isEmpty()) {
         endpoints.remove(level.dimension());
       }
     }
 
     if (!level.isClientSide()) {
+      boolean removedTrackedId = false;
       Map<String, UUID> entityIds = SERVER_PORTAL_ENTITY_IDS.get(level.dimension());
       if (entityIds != null && portal.getUUID().equals(entityIds.get(portal.getPortalKey()))) {
         entityIds.remove(portal.getPortalKey());
+        removedTrackedId = true;
         if (entityIds.isEmpty()) {
           SERVER_PORTAL_ENTITY_IDS.remove(level.dimension());
         }
       }
-      removeStoredEndpoint(level, portal.getPortalKey());
-      PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portal.getPortalKey(), false));
+      if (removedEndpoint || removedTrackedId) {
+        removeStoredEndpoint(level, portal.getPortalKey());
+        PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portal.getPortalKey(), false));
+      }
     }
   }
 
@@ -288,6 +297,15 @@ public final class PortalLinkManager {
   public static void clearClient() {
     CLIENT_ENDPOINTS.clear();
     CLIENT_MOON_ENDPOINTS.clear();
+  }
+
+  public static void forgetClientEndpoint(Level level, String portalKey) {
+    if (level == null || !level.isClientSide() || portalKey == null || portalKey.isBlank()) {
+      return;
+    }
+
+    removeClientEndpoint(CLIENT_ENDPOINTS, level.dimension(), portalKey);
+    removeClientEndpoint(CLIENT_MOON_ENDPOINTS, level.dimension(), portalKey);
   }
 
   public static boolean shouldSuppressBlockCollision(Entity entity, BlockPos blockPos, BlockState state, AABB collisionBox) {
@@ -422,7 +440,7 @@ public final class PortalLinkManager {
 
     Vec3 transformedMotion = transform.transformVector(entity.getDeltaMovement());
     if (transformedMotion.lengthSqr() < 0.0025D) {
-      transformedMotion = directionVector(destination.facing()).scale(0.08D);
+      transformedMotion = PortalGeometry.directionVector(destination.facing()).scale(0.08D);
     }
 
     Vec3 transformedLook = transform.transformVector(entity.getLookAngle()).normalize();
@@ -456,6 +474,14 @@ public final class PortalLinkManager {
 
   public static PortalEndpoint getPairedEndpoint(Level level, String portalKey) {
     return getEndpoint(level, pairedKey(portalKey));
+  }
+
+  public static List<PortalEndpoint> getEndpoints(Level level) {
+    Map<String, PortalEndpoint> byKey = endpoints(level).get(level.dimension());
+    if (byKey == null || byKey.isEmpty()) {
+      return List.of();
+    }
+    return List.copyOf(byKey.values());
   }
 
   public static PortalCrossing findFirstPortalCrossing(Level level, Vec3 from, Vec3 to, String ignoredPortalKey) {
@@ -509,6 +535,39 @@ public final class PortalLinkManager {
       if (!endpoint.portalKey().equals(portalBlockEntity.getPortalKey())
           || portalBlockEntity.getFacing() != endpoint.facing()
           || portalBlockEntity.getExtension() != endpoint.extension()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public static boolean isRenderableEndpointPresent(Level level, PortalEndpoint endpoint) {
+    if (level == null || endpoint == null || !endpoint.dimension().equals(level.dimension())) {
+      return false;
+    }
+    if (endpoint.entityBacked()) {
+      return hasPortalEntity(level, endpoint);
+    }
+    return isPhysicalEndpointPresent(level, endpoint) || hasPortalEntity(level, endpoint);
+  }
+
+  public static boolean isPortalEndpointAreaValid(Level level, PortalEndpoint endpoint) {
+    if (level == null || endpoint == null || endpoint.positions().isEmpty() || !endpoint.dimension().equals(level.dimension())) {
+      return false;
+    }
+
+    for (BlockPos pos : endpoint.positions()) {
+      if (!level.isLoaded(pos)) {
+        continue;
+      }
+
+      BlockState portalCell = level.getBlockState(pos);
+      if (!portalCell.isAir() && !portalCell.is(PortalGunRegistries.PORTAL_BLOCK.get()) && !portalCell.getCollisionShape(level, pos).isEmpty()) {
+        return false;
+      }
+
+      BlockPos supportPos = pos.relative(endpoint.facing().getOpposite());
+      if (!level.getBlockState(supportPos).isFaceSturdy(level, supportPos, endpoint.facing())) {
         return false;
       }
     }
@@ -579,6 +638,10 @@ public final class PortalLinkManager {
   }
 
   private static boolean isSavedEndpointStillValid(ServerLevel level, PortalEndpoint endpoint) {
+    if (endpoint.entityBacked()) {
+      return hasPortalEntity(level, endpoint) || isPortalEndpointAreaValid(level, endpoint);
+    }
+
     if (hasPortalEntity(level, endpoint)) {
       return true;
     }
@@ -591,11 +654,12 @@ public final class PortalLinkManager {
     return true;
   }
 
-  private static boolean hasPortalEntity(ServerLevel level, PortalEndpoint endpoint) {
-    AABB searchBounds = portalBounds(endpoint).inflate(1.0D);
+  private static boolean hasPortalEntity(Level level, PortalEndpoint endpoint) {
+    AABB searchBounds = PortalGeometry.endpointBounds(endpoint).inflate(1.0D);
     return !level.getEntitiesOfClass(PortalGunPortal.class, searchBounds,
         portal -> endpoint.portalKey().equals(portal.getPortalKey()) && endpoint.facing() == portal.getFacing()
-            && endpoint.extension() == portal.getExtension()).isEmpty();
+            && endpoint.extension() == portal.getExtension()
+            && endpoint.positions().equals(portal.getPortalPositions())).isEmpty();
   }
 
   private static boolean endpointMatchesPortal(PortalEndpoint endpoint, PortalGunPortal portal) {
@@ -611,6 +675,17 @@ public final class PortalLinkManager {
 
   private static Map<ResourceKey<Level>, Map<String, MoonEndpoint>> moonEndpoints(Level level) {
     return level.isClientSide() ? CLIENT_MOON_ENDPOINTS : SERVER_MOON_ENDPOINTS;
+  }
+
+  private static <T> void removeClientEndpoint(Map<ResourceKey<Level>, Map<String, T>> endpoints, ResourceKey<Level> dimension, String portalKey) {
+    Map<String, T> byKey = endpoints.get(dimension);
+    if (byKey == null) {
+      return;
+    }
+    byKey.remove(portalKey);
+    if (byKey.isEmpty()) {
+      endpoints.remove(dimension);
+    }
   }
 
   private static MoonEndpoint removeMoonEndpoint(Level level, String portalKey) {
@@ -680,30 +755,9 @@ public final class PortalLinkManager {
     return positions;
   }
 
-  private static Vec3 averageCenter(List<BlockPos> positions) {
-    double x = 0.0D;
-    double y = 0.0D;
-    double z = 0.0D;
-    for (BlockPos pos : positions) {
-      x += pos.getX() + 0.5D;
-      y += pos.getY() + 0.5D;
-      z += pos.getZ() + 0.5D;
-    }
-    double count = Math.max(1, positions.size());
-    return new Vec3(x / count, y / count, z / count);
-  }
-
-  private static Vec3 directionVector(Direction direction) {
-    return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
-  }
-
-  private static Vec3 portalPlaneCenter(PortalEndpoint endpoint) {
-    return endpoint.center().subtract(directionVector(endpoint.facing()).scale(0.5D));
-  }
-
   private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint) {
-    PortalBasis basis = PortalBasis.from(endpoint);
-    Vec3 center = portalPlaneCenter(endpoint);
+    PortalBasis basis = PortalGeometry.basis(endpoint);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
     if (PortalTransform.crossesPortal(endpoint, entity, PORTAL_BOUND_MARGIN)) {
       return true;
     }
@@ -814,38 +868,17 @@ public final class PortalLinkManager {
   }
 
   private static boolean overlapsPortalBounds(AABB box, PortalEndpoint endpoint, PortalBasis basis, double margin) {
-    Vec3 center = portalPlaneCenter(endpoint);
-    double minRight = Double.POSITIVE_INFINITY;
-    double maxRight = Double.NEGATIVE_INFINITY;
-    double minUp = Double.POSITIVE_INFINITY;
-    double maxUp = Double.NEGATIVE_INFINITY;
-
-    for (BlockPos pos : endpoint.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(endpoint.center());
-      double blockRight = blockCenter.dot(basis.right());
-      double blockUp = blockCenter.dot(basis.up());
-      minRight = Math.min(minRight, blockRight - 0.5D);
-      maxRight = Math.max(maxRight, blockRight + 0.5D);
-      minUp = Math.min(minUp, blockUp - 0.5D);
-      maxUp = Math.max(maxUp, blockUp + 0.5D);
-    }
-
-    if (endpoint.positions().isEmpty()) {
-      minRight = -0.5D;
-      maxRight = 0.5D;
-      minUp = -0.5D;
-      maxUp = 0.5D;
-    }
-
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
+    PortalSpan span = PortalGeometry.span(endpoint, basis);
     Projection entityRight = projectAabb(box, center, basis.right());
     Projection entityUp = projectAabb(box, center, basis.up());
-    return entityRight.max() >= minRight - margin && entityRight.min() <= maxRight + margin
-        && entityUp.max() >= minUp - margin && entityUp.min() <= maxUp + margin;
+    return entityRight.max() >= span.minRight() - margin && entityRight.min() <= span.maxRight() + margin
+        && entityUp.max() >= span.minUp() - margin && entityUp.min() <= span.maxUp() + margin;
   }
 
   private static boolean isPointWithinPortalBounds(Vec3 point, PortalEndpoint endpoint, PortalBasis basis, double margin) {
-    PortalSpan span = portalSpan(endpoint, basis);
-    Vec3 center = portalPlaneCenter(endpoint);
+    PortalSpan span = PortalGeometry.span(endpoint, basis);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
     double right = point.subtract(center).dot(basis.right());
     double up = point.subtract(center).dot(basis.up());
     return right >= span.minRight() - margin && right <= span.maxRight() + margin
@@ -853,10 +886,10 @@ public final class PortalLinkManager {
   }
 
   private static Double portalSegmentIntersection(PortalEndpoint endpoint, Vec3 fromWorld, Vec3 toWorld, double margin) {
-    PortalBasis basis = PortalBasis.from(endpoint);
-    Vec3 center = portalPlaneCenter(endpoint);
-    Vec3 from = localPosition(fromWorld, center, basis);
-    Vec3 to = localPosition(toWorld, center, basis);
+    PortalBasis basis = PortalGeometry.basis(endpoint);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
+    Vec3 from = PortalGeometry.localPosition(fromWorld, center, basis);
+    Vec3 to = PortalGeometry.localPosition(toWorld, center, basis);
 
     if (from.z <= 0.0D || to.z > 0.0D) {
       return null;
@@ -873,7 +906,7 @@ public final class PortalLinkManager {
     }
 
     Vec3 hit = from.add(to.subtract(from).scale(fraction));
-    PortalSpan span = portalSpan(endpoint, basis);
+    PortalSpan span = PortalGeometry.span(endpoint, basis);
     if (hit.x < span.minRight() - margin || hit.x > span.maxRight() + margin
         || hit.y < span.minUp() - margin || hit.y > span.maxUp() + margin) {
       return null;
@@ -881,47 +914,17 @@ public final class PortalLinkManager {
     return fraction;
   }
 
-  private static Vec3 localPosition(Vec3 worldPosition, Vec3 center, PortalBasis basis) {
-    Vec3 offset = worldPosition.subtract(center);
-    return new Vec3(offset.dot(basis.right()), offset.dot(basis.up()), offset.dot(basis.normal()));
-  }
-
   private static boolean isEntityFullyWithinPortalSpan(AABB box, PortalEndpoint endpoint, PortalBasis basis) {
-    PortalSpan span = portalSpan(endpoint, basis);
-    Vec3 center = portalPlaneCenter(endpoint);
+    PortalSpan span = PortalGeometry.span(endpoint, basis);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
     Projection entityRight = projectAabb(box, center, basis.right());
     Projection entityUp = projectAabb(box, center, basis.up());
     return entityRight.min() >= span.minRight() && entityRight.max() <= span.maxRight()
         && entityUp.min() >= span.minUp() && entityUp.max() <= span.maxUp();
   }
 
-  private static PortalSpan portalSpan(PortalEndpoint endpoint, PortalBasis basis) {
-    double minRight = Double.POSITIVE_INFINITY;
-    double maxRight = Double.NEGATIVE_INFINITY;
-    double minUp = Double.POSITIVE_INFINITY;
-    double maxUp = Double.NEGATIVE_INFINITY;
-
-    for (BlockPos pos : endpoint.positions()) {
-      Vec3 blockCenter = Vec3.atCenterOf(pos).subtract(endpoint.center());
-      double blockRight = blockCenter.dot(basis.right());
-      double blockUp = blockCenter.dot(basis.up());
-      minRight = Math.min(minRight, blockRight - 0.5D);
-      maxRight = Math.max(maxRight, blockRight + 0.5D);
-      minUp = Math.min(minUp, blockUp - 0.5D);
-      maxUp = Math.max(maxUp, blockUp + 0.5D);
-    }
-
-    if (endpoint.positions().isEmpty()) {
-      minRight = -0.5D;
-      maxRight = 0.5D;
-      minUp = -0.5D;
-      maxUp = 0.5D;
-    }
-    return new PortalSpan(minRight, maxRight, minUp, maxUp);
-  }
-
   private static double exitDistanceFromPlane(Entity entity, Direction facing) {
-    Projection relative = projectAabb(entity.getBoundingBox(), entity.position(), directionVector(facing));
+    Projection relative = projectAabb(entity.getBoundingBox(), entity.position(), PortalGeometry.directionVector(facing));
     return -relative.min() + 0.06D;
   }
 
@@ -971,7 +974,7 @@ public final class PortalLinkManager {
   }
 
   private static boolean shouldSuppressBlockCollision(Entity entity, PortalEndpoint endpoint, AABB blockBounds, AABB collisionBox) {
-    PortalBasis basis = PortalBasis.from(endpoint);
+    PortalBasis basis = PortalGeometry.basis(endpoint);
     double maxRemovalDepth = collisionRemovalDepth(entity);
     if (!blockBounds.intersects(collisionRemovalBounds(endpoint, maxRemovalDepth))) {
       return false;
@@ -984,7 +987,7 @@ public final class PortalLinkManager {
       return false;
     }
 
-    return isCollisionBoxInPortalPassage(entity, endpoint, PortalBasis.from(endpoint), entity.getBoundingBox().expandTowards(entity.getDeltaMovement()).inflate(0.02D), collisionRemovalDepth(entity));
+    return isCollisionBoxInPortalPassage(entity, endpoint, PortalGeometry.basis(endpoint), entity.getBoundingBox().expandTowards(entity.getDeltaMovement()).inflate(0.02D), collisionRemovalDepth(entity));
   }
 
   private static boolean isCollisionBoxInPortalPassage(Entity entity, PortalEndpoint endpoint, PortalBasis basis, AABB collisionBox, double maxRemovalDepth) {
@@ -996,7 +999,7 @@ public final class PortalLinkManager {
       return false;
     }
 
-    Projection plane = projectAabb(collisionBox, portalPlaneCenter(endpoint), basis.normal());
+    Projection plane = projectAabb(collisionBox, PortalGeometry.planeCenter(endpoint), basis.normal());
     return plane.min() <= PORTAL_COLLISION_ENTER_DISTANCE && plane.max() >= -maxRemovalDepth;
   }
 
@@ -1006,13 +1009,13 @@ public final class PortalLinkManager {
 
   private static AABB collisionRemovalBounds(PortalEndpoint endpoint, double depth) {
     return portalFlatPlaneBounds(endpoint, 1.0E-4D)
-        .expandTowards(directionVector(endpoint.facing()).scale(-depth))
+        .expandTowards(PortalGeometry.directionVector(endpoint.facing()).scale(-depth))
         .inflate(1.0E-5D);
   }
 
   private static AABB portalFlatPlaneBounds(PortalEndpoint endpoint, double thickness) {
-    AABB bounds = portalBounds(endpoint);
-    Vec3 center = portalPlaneCenter(endpoint);
+    AABB bounds = PortalGeometry.endpointBounds(endpoint);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
     return switch (endpoint.facing().getAxis()) {
       case X -> new AABB(center.x - thickness, bounds.minY, bounds.minZ, center.x + thickness, bounds.maxY, bounds.maxZ);
       case Y -> new AABB(bounds.minX, center.y - thickness, bounds.minZ, bounds.maxX, center.y + thickness, bounds.maxZ);
@@ -1022,7 +1025,7 @@ public final class PortalLinkManager {
 
   private static AABB portalFrontScanBounds(PortalEndpoint endpoint) {
     return portalFlatPlaneBounds(endpoint, 0.02D)
-        .expandTowards(directionVector(endpoint.facing()).scale(PORTAL_FRONT_SCAN_DISTANCE))
+        .expandTowards(PortalGeometry.directionVector(endpoint.facing()).scale(PORTAL_FRONT_SCAN_DISTANCE))
         .inflate(0.05D);
   }
 
@@ -1059,35 +1062,8 @@ public final class PortalLinkManager {
     return portals.containsKey(portalKey);
   }
 
-  private static AABB portalBounds(PortalEndpoint endpoint) {
-    double minX = Double.POSITIVE_INFINITY;
-    double minY = Double.POSITIVE_INFINITY;
-    double minZ = Double.POSITIVE_INFINITY;
-    double maxX = Double.NEGATIVE_INFINITY;
-    double maxY = Double.NEGATIVE_INFINITY;
-    double maxZ = Double.NEGATIVE_INFINITY;
-    for (BlockPos pos : endpoint.positions()) {
-      minX = Math.min(minX, pos.getX());
-      minY = Math.min(minY, pos.getY());
-      minZ = Math.min(minZ, pos.getZ());
-      maxX = Math.max(maxX, pos.getX() + 1.0D);
-      maxY = Math.max(maxY, pos.getY() + 1.0D);
-      maxZ = Math.max(maxZ, pos.getZ() + 1.0D);
-    }
-    if (endpoint.positions().isEmpty()) {
-      Vec3 center = endpoint.center();
-      minX = center.x - 0.5D;
-      minY = center.y - 0.5D;
-      minZ = center.z - 0.5D;
-      maxX = center.x + 0.5D;
-      maxY = center.y + 0.5D;
-      maxZ = center.z + 0.5D;
-    }
-    return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-  }
-
   public record PortalEndpoint(ResourceKey<Level> dimension, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,
-                               List<BlockPos> positions, Vec3 center) {}
+                               List<BlockPos> positions, Vec3 center, boolean entityBacked) {}
 
   public record PortalCrossing(PortalEndpoint source, PortalEndpoint destination, Vec3 hitPosition, double fraction) {}
 
@@ -1095,21 +1071,4 @@ public final class PortalLinkManager {
 
   private record Projection(double min, double max) {}
 
-  private record PortalSpan(double minRight, double maxRight, double minUp, double maxUp) {}
-
-  private record PortalBasis(Vec3 right, Vec3 up, Vec3 normal) {
-    static PortalBasis from(PortalEndpoint endpoint) {
-      Vec3 normal = directionVector(endpoint.facing()).normalize();
-      Vec3 up = directionVector(endpoint.extension()).normalize();
-      Vec3 right = up.cross(normal).normalize();
-      if (right.lengthSqr() < 1.0E-6D) {
-        right = normal.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-      }
-      if (right.lengthSqr() < 1.0E-6D) {
-        right = normal.cross(new Vec3(1.0D, 0.0D, 0.0D)).normalize();
-      }
-      up = normal.cross(right).normalize();
-      return new PortalBasis(right, up, normal);
-    }
-  }
 }

@@ -1,63 +1,34 @@
 package me.ichun.mods.portalgun.mixin;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.culling.Frustum;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(LevelRenderer.class)
 public interface LevelRendererAccessor {
-  @Accessor("renderChunksInFrustum")
-  ObjectArrayList<?> portalgun$getRenderChunksInFrustum();
+  @Accessor("visibleSections")
+  ObjectArrayList<SectionRenderDispatcher.RenderSection> portalgun$getVisibleSections();
 
-  @Accessor("renderChunkStorage")
-  AtomicReference<Object> portalgun$getRenderChunkStorage();
+  @Accessor("lastCameraSectionX")
+  int portalgun$getLastCameraSectionX();
 
-  @Accessor("lastFullRenderChunkUpdate")
-  Future<?> portalgun$getLastFullRenderChunkUpdate();
+  @Accessor("lastCameraSectionX")
+  void portalgun$setLastCameraSectionX(int value);
 
-  @Accessor("lastFullRenderChunkUpdate")
-  void portalgun$setLastFullRenderChunkUpdate(Future<?> future);
+  @Accessor("lastCameraSectionY")
+  int portalgun$getLastCameraSectionY();
 
-  @Accessor("lastCameraX")
-  double portalgun$getLastCameraX();
+  @Accessor("lastCameraSectionY")
+  void portalgun$setLastCameraSectionY(int value);
 
-  @Accessor("lastCameraX")
-  void portalgun$setLastCameraX(double value);
+  @Accessor("lastCameraSectionZ")
+  int portalgun$getLastCameraSectionZ();
 
-  @Accessor("lastCameraY")
-  double portalgun$getLastCameraY();
-
-  @Accessor("lastCameraY")
-  void portalgun$setLastCameraY(double value);
-
-  @Accessor("lastCameraZ")
-  double portalgun$getLastCameraZ();
-
-  @Accessor("lastCameraZ")
-  void portalgun$setLastCameraZ(double value);
-
-  @Accessor("lastCameraChunkX")
-  int portalgun$getLastCameraChunkX();
-
-  @Accessor("lastCameraChunkX")
-  void portalgun$setLastCameraChunkX(int value);
-
-  @Accessor("lastCameraChunkY")
-  int portalgun$getLastCameraChunkY();
-
-  @Accessor("lastCameraChunkY")
-  void portalgun$setLastCameraChunkY(int value);
-
-  @Accessor("lastCameraChunkZ")
-  int portalgun$getLastCameraChunkZ();
-
-  @Accessor("lastCameraChunkZ")
-  void portalgun$setLastCameraChunkZ(int value);
+  @Accessor("lastCameraSectionZ")
+  void portalgun$setLastCameraSectionZ(int value);
 
   @Accessor("prevCamX")
   double portalgun$getPrevCamX();
@@ -89,6 +60,24 @@ public interface LevelRendererAccessor {
   @Accessor("prevCamRotY")
   void portalgun$setPrevCamRotY(double value);
 
+  @Accessor("cullingFrustum")
+  Frustum portalgun$getCullingFrustum();
+
+  @Accessor("cullingFrustum")
+  void portalgun$setCullingFrustum(Frustum frustum);
+
+  @Accessor("capturedFrustum")
+  Frustum portalgun$getCapturedFrustum();
+
+  @Accessor("capturedFrustum")
+  void portalgun$setCapturedFrustum(Frustum frustum);
+
+  @Accessor("captureFrustum")
+  boolean portalgun$getCaptureFrustum();
+
+  @Accessor("captureFrustum")
+  void portalgun$setCaptureFrustum(boolean value);
+
   @Accessor("xTransparentOld")
   double portalgun$getXTransparentOld();
 
@@ -106,19 +95,4 @@ public interface LevelRendererAccessor {
 
   @Accessor("zTransparentOld")
   void portalgun$setZTransparentOld(double value);
-
-  @Accessor("needsFullRenderChunkUpdate")
-  boolean portalgun$getNeedsFullRenderChunkUpdate();
-
-  @Accessor("needsFullRenderChunkUpdate")
-  void portalgun$setNeedsFullRenderChunkUpdate(boolean value);
-
-  @Accessor("needsFrustumUpdate")
-  AtomicBoolean portalgun$getNeedsFrustumUpdate();
-
-  @Accessor("viewArea")
-  ViewArea portalgun$getViewArea();
-
-  @Accessor("viewArea")
-  void portalgun$setViewArea(ViewArea viewArea);
 }

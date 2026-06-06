@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.entity;
 import java.util.ArrayList;
 import java.util.List;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.core.BlockPos;
@@ -17,6 +18,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
@@ -36,6 +38,7 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
     super(type, level);
     setNoGravity(true);
     noPhysics = true;
+    noCulling = true;
   }
 
   public static PortalGunPortal create(Level level, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,
@@ -56,13 +59,12 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
     entityData.set(PORTAL_WIDTH, Math.max(1, width));
     entityData.set(PORTAL_HEIGHT, Math.max(2, height));
     entityData.set(VISIBLE, true);
-    Vec3 center = averageCenter(this.portalPositions);
-    setPos(center.x, center.y, center.z);
+    updatePositionAndBounds();
   }
 
   public PortalEndpoint asEndpoint() {
     return new PortalEndpoint(level().dimension(), portalKey, isTypeA(), getColour(), getFacing(), getExtension(),
-        List.copyOf(portalPositions), averageCenter(portalPositions));
+        List.copyOf(portalPositions), PortalGeometry.averageCenter(portalPositions), true);
   }
 
   public String getPortalKey() {
@@ -121,6 +123,10 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
       discard();
       return;
     }
+    if (!level().isClientSide() && !PortalLinkManager.isPortalEndpointAreaValid(level(), asEndpoint())) {
+      discard();
+      return;
+    }
     PortalLinkManager.registerFromEntity(level(), this);
   }
 
@@ -143,6 +149,7 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
     entityData.set(PORTAL_HEIGHT, Math.max(2, tag.getInt("portalHeight")));
     entityData.set(VISIBLE, !tag.contains("visible") || tag.getBoolean("visible"));
     portalPositions = readPositions(tag.getList("positions", Tag.TAG_COMPOUND));
+    updatePositionAndBounds();
   }
 
   @Override
@@ -161,6 +168,13 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
   @Override
   public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
     buffer.writeUtf(portalKey);
+    buffer.writeBoolean(isTypeA());
+    buffer.writeVarInt(getColour());
+    buffer.writeVarInt(getFacing().get3DDataValue());
+    buffer.writeVarInt(getExtension().get3DDataValue());
+    buffer.writeVarInt(getPortalWidth());
+    buffer.writeVarInt(getPortalHeight());
+    buffer.writeBoolean(isPortalVisible());
     buffer.writeVarInt(portalPositions.size());
     for (BlockPos pos : portalPositions) {
       buffer.writeBlockPos(pos);
@@ -170,12 +184,30 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
   @Override
   public void readSpawnData(RegistryFriendlyByteBuf buffer) {
     portalKey = buffer.readUtf();
+    entityData.set(TYPE_A, buffer.readBoolean());
+    entityData.set(COLOUR, buffer.readVarInt());
+    entityData.set(FACING, buffer.readVarInt());
+    entityData.set(EXTENSION, buffer.readVarInt());
+    entityData.set(PORTAL_WIDTH, Math.max(1, buffer.readVarInt()));
+    entityData.set(PORTAL_HEIGHT, Math.max(2, buffer.readVarInt()));
+    entityData.set(VISIBLE, buffer.readBoolean());
     int count = buffer.readVarInt();
     List<BlockPos> positions = new ArrayList<>(count);
     for (int i = 0; i < count; i++) {
       positions.add(buffer.readBlockPos());
     }
     portalPositions = List.copyOf(positions);
+    updatePositionAndBounds();
+  }
+
+  @Override
+  public AABB getBoundingBoxForCulling() {
+    return PortalGeometry.blockBounds(portalPositions).inflate(0.5D);
+  }
+
+  @Override
+  public boolean shouldRenderAtSqrDistance(double distance) {
+    return distance < 256.0D * 256.0D;
   }
 
   @Override
@@ -193,20 +225,10 @@ public class PortalGunPortal extends Entity implements IEntityWithComplexSpawn {
     return true;
   }
 
-  private static Vec3 averageCenter(List<BlockPos> positions) {
-    if (positions.isEmpty()) {
-      return Vec3.ZERO;
-    }
-    double x = 0.0D;
-    double y = 0.0D;
-    double z = 0.0D;
-    for (BlockPos pos : positions) {
-      x += pos.getX() + 0.5D;
-      y += pos.getY() + 0.5D;
-      z += pos.getZ() + 0.5D;
-    }
-    double count = positions.size();
-    return new Vec3(x / count, y / count, z / count);
+  private void updatePositionAndBounds() {
+    Vec3 center = PortalGeometry.averageCenter(portalPositions);
+    setPos(center.x, center.y, center.z);
+    setBoundingBox(PortalGeometry.blockBounds(portalPositions).inflate(0.02D));
   }
 
   private static ListTag writePositions(List<BlockPos> positions) {

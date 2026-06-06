@@ -19,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.phys.Vec3;
 
 public final class PortalSavedData extends SavedData {
   private static final String DATA_ID = "portalgun_portals";
@@ -103,6 +102,7 @@ public final class PortalSavedData extends SavedData {
     tag.putInt("colour", endpoint.colour());
     tag.putString("facing", endpoint.facing().getName());
     tag.putString("extension", endpoint.extension().getName());
+    tag.putBoolean("entityBacked", endpoint.entityBacked());
 
     ListTag positions = new ListTag();
     for (BlockPos pos : endpoint.positions()) {
@@ -137,7 +137,8 @@ public final class PortalSavedData extends SavedData {
     Direction extension = readDirection(tag.getString("extension"), Direction.UP);
     ResourceLocation dimensionId = ResourceLocation.tryParse(tag.getString("dimension"));
     ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId == null ? Level.OVERWORLD.location() : dimensionId);
-    return new PortalEndpoint(dimension, portalKey, tag.getBoolean("typeA"), tag.getInt("colour"), facing, extension, List.copyOf(positions), averageCenter(positions));
+    return new PortalEndpoint(dimension, portalKey, tag.getBoolean("typeA"), tag.getInt("colour"), facing, extension, List.copyOf(positions),
+        PortalGeometry.averageCenter(positions), tag.getBoolean("entityBacked"));
   }
 
   private static CompoundTag writeMoonPortal(MoonEndpoint endpoint) {
@@ -161,16 +162,4 @@ public final class PortalSavedData extends SavedData {
     return direction == null ? fallback : direction;
   }
 
-  private static Vec3 averageCenter(List<BlockPos> positions) {
-    double x = 0.0D;
-    double y = 0.0D;
-    double z = 0.0D;
-    for (BlockPos pos : positions) {
-      x += pos.getX() + 0.5D;
-      y += pos.getY() + 0.5D;
-      z += pos.getZ() + 0.5D;
-    }
-    double count = Math.max(1, positions.size());
-    return new Vec3(x / count, y / count, z / count);
-  }
 }

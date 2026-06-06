@@ -16,6 +16,7 @@ public abstract class PortalLevelRendererMixin {
           target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V"))
   private void portalgun$skipPortalViewFramebufferClear(int mask, boolean getError) {
     if (PortalRenderHooks.isRenderingPortalView()) {
+      PortalRenderHooks.applyPortalViewStencil();
       return;
     }
     RenderSystem.clear(mask, getError);

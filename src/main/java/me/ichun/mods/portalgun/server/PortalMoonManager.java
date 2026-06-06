@@ -5,7 +5,6 @@ import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -43,8 +42,8 @@ public final class PortalMoonManager {
   }
 
   private static void applyVacuum(ServerLevel level, PortalLinkManager.PortalEndpoint portal, int range) {
-    Vec3 center = portalPlaneCenter(portal);
-    Vec3 normal = directionVector(portal.facing());
+    Vec3 center = PortalGeometry.planeCenter(portal);
+    Vec3 normal = PortalGeometry.directionVector(portal.facing());
     Vec3 visibilityOrigin = center.add(normal.scale(0.75D));
     AABB pullArea = new AABB(
         center.x - range, center.y - range, center.z - range,
@@ -129,48 +128,13 @@ public final class PortalMoonManager {
     return result.getType() == HitResult.Type.MISS || allowedHit != null && result.getBlockPos().equals(allowedHit);
   }
 
-  private static Vec3 portalPlaneCenter(PortalLinkManager.PortalEndpoint endpoint) {
-    return endpoint.center().subtract(directionVector(endpoint.facing()).scale(0.5D));
-  }
-
-  private static Vec3 directionVector(Direction direction) {
-    return new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ());
-  }
-
   private static AABB portalFlatPlaneBounds(PortalLinkManager.PortalEndpoint endpoint, double thickness) {
-    AABB bounds = portalBounds(endpoint);
-    Vec3 center = portalPlaneCenter(endpoint);
+    AABB bounds = PortalGeometry.endpointBounds(endpoint).inflate(1.0E-5D);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
     return switch (endpoint.facing().getAxis()) {
       case X -> new AABB(center.x - thickness, bounds.minY, bounds.minZ, center.x + thickness, bounds.maxY, bounds.maxZ);
       case Y -> new AABB(bounds.minX, center.y - thickness, bounds.minZ, bounds.maxX, center.y + thickness, bounds.maxZ);
       case Z -> new AABB(bounds.minX, bounds.minY, center.z - thickness, bounds.maxX, bounds.maxY, center.z + thickness);
     };
-  }
-
-  private static AABB portalBounds(PortalLinkManager.PortalEndpoint endpoint) {
-    double minX = Double.POSITIVE_INFINITY;
-    double minY = Double.POSITIVE_INFINITY;
-    double minZ = Double.POSITIVE_INFINITY;
-    double maxX = Double.NEGATIVE_INFINITY;
-    double maxY = Double.NEGATIVE_INFINITY;
-    double maxZ = Double.NEGATIVE_INFINITY;
-    for (BlockPos pos : endpoint.positions()) {
-      minX = Math.min(minX, pos.getX());
-      minY = Math.min(minY, pos.getY());
-      minZ = Math.min(minZ, pos.getZ());
-      maxX = Math.max(maxX, pos.getX() + 1.0D);
-      maxY = Math.max(maxY, pos.getY() + 1.0D);
-      maxZ = Math.max(maxZ, pos.getZ() + 1.0D);
-    }
-    if (endpoint.positions().isEmpty()) {
-      Vec3 center = endpoint.center();
-      minX = center.x - 0.5D;
-      minY = center.y - 0.5D;
-      minZ = center.z - 0.5D;
-      maxX = center.x + 0.5D;
-      maxY = center.y + 0.5D;
-      maxZ = center.z + 0.5D;
-    }
-    return new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(1.0E-5D);
   }
 }

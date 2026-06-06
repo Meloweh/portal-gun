@@ -14,4 +14,7 @@ public interface GameRendererAccessor {
   @Mutable
   @Accessor("mainCamera")
   void portalgun$setMainCameraRaw(Camera camera);
+
+  @Accessor("renderHand")
+  boolean portalgun$getRenderHandRaw();
 }

@@ -43,9 +43,6 @@ public final class PortalRenderHooks {
     activePortalViews = List.copyOf(portalViews);
     lastSubmittedPortalViewCount = activePortalViews.size();
     debug("PortalRenderHooks.submitPortalViews count={} depth={} stage={}", activePortalViews.size(), portalRenderDepth, event.getStage());
-    if (portalRenderDepth > 0) {
-      return;
-    }
     PortalStencilRenderer.renderPortalViews(activePortalViews, event);
   }
 
@@ -75,6 +72,12 @@ public final class PortalRenderHooks {
 
   public static boolean isRenderingPortalView() {
     return portalRenderDepth > 0;
+  }
+
+  public static void applyPortalViewStencil() {
+    if (portalRenderDepth > 0) {
+      PortalStencilRenderer.applyPortalViewStencil(portalRenderDepth);
+    }
   }
 
   private static void debug(String message, Object... args) {

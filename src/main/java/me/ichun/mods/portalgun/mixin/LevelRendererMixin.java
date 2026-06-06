@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.mixin;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import javax.annotation.Nullable;
+import me.ichun.mods.portalgun.client.render.PortalRenderHooks;
 import me.ichun.mods.portalgun.client.render.PortalRenderState;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -34,6 +35,15 @@ public abstract class LevelRendererMixin {
       GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f viewMatrix, Matrix4f projectionMatrix, CallbackInfo callback) {
     portalgun$bindPortalRenderTarget(false);
     portalgun$applyPortalClipPlane(camera, viewMatrix, projectionMatrix);
+    PortalRenderHooks.applyPortalViewStencil();
+  }
+
+  @Inject(method = "renderLevel", at = @At(
+      value = "INVOKE",
+      target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"))
+  private void portalgun$limitPortalStencilBeforeSectionLayer(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera,
+      GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f viewMatrix, Matrix4f projectionMatrix, CallbackInfo callback) {
+    PortalRenderHooks.applyPortalViewStencil();
   }
 
   @Redirect(method = "setupRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"), require = 1)
