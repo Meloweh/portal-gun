@@ -25,10 +25,6 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
 
   @Override
   public void render(PortalBlockEntity portal, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-    if (PortalRenderHooks.isRenderingPortalView()) {
-      return;
-    }
-
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
     float green = ((colour >> 8) & 0xFF) / 255.0F;
@@ -39,10 +35,8 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     int heightIndex = Math.max(0, Math.min(height - 1, portal.getHeightIndex()));
     Direction widthDirection = portalWidthDirection(portal.getFacing(), portal.getExtension());
 
-    if (!PortalPeekRenderer.renderPortalView(portal, partialTick, poseStack, buffer)) {
-      VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(OPEN_TEXTURE));
-      drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
-    }
+    VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(OPEN_TEXTURE));
+    drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
 
     VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(OUTLINE_TEXTURE));
     drawPlane(outline, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, 0.0F, red, green, blue, 1.0F);

@@ -114,10 +114,23 @@ repositories {
         name = 'NeoForged'
         url = 'https://maven.neoforged.net/releases'
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
 }
 
 dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
+    implementation 'maven.modrinth:immersive-portals-neoforge:6.0.7'
+    implementation 'maven.modrinth:cloth-config:15.0.140+neoforge'
 }
 
 tasks.named('processResources', ProcessResources).configure {

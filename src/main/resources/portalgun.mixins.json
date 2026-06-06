@@ -4,15 +4,7 @@
   "package": "me.ichun.mods.portalgun.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "BlockCollisionsMixin",
-    "CameraAccessor",
-    "GameRendererAccessor",
-    "GameRendererMixin",
-    "LevelRendererAccessor",
-    "LevelRendererMixin",
-    "MinecraftAccessor",
-    "PortalCameraMixin",
-    "PortalLevelRendererMixin"
+    "BlockCollisionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

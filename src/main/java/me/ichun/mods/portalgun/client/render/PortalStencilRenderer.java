@@ -130,6 +130,9 @@ final class PortalStencilRenderer {
     debug("Rendered portal stencil area key={} sourceFacing={} blocks={} quads={} camera={}", request.portalKey(), request.source().facing(),
         request.source().positions().size(), stencilQuads, event.getCamera().getPosition());
     debugStencilCenter(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix());
+    if (stencilQuads <= 0) {
+      return;
+    }
     clearDepthInsidePortal(portalStencilValue);
     setStencilLimitation(portalStencilValue);
     if (PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get()) {
@@ -153,7 +156,7 @@ final class PortalStencilRenderer {
     GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
     RenderSystem.enableDepthTest();
     RenderSystem.depthMask(true);
-    RenderSystem.colorMask(true, true, true, true);
+    RenderSystem.colorMask(false, false, false, false);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
     boolean scissorWasEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
@@ -163,7 +166,7 @@ final class PortalStencilRenderer {
     RenderSystem.defaultBlendFunc();
     GL11.glDisable(GL11.GL_SCISSOR_TEST);
     int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-    GL11.glDepthFunc(GL11.GL_ALWAYS);
+    GL11.glDepthFunc(GL11.GL_LEQUAL);
 
     try {
       return drawProjectedPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, 0, 0, 0, 0);
@@ -512,12 +515,12 @@ final class PortalStencilRenderer {
     PortalSpan span = PortalGeometry.visualSpan(source, basis);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     Vector4f[] input = new Vector4f[4];
-    Vector4f[] clipped = new Vector4f[6];
+    Vector4f[] clipped = new Vector4f[32];
     input[0] = projectToClip(planePoint(planeCenter, basis, span.minRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
     input[1] = projectToClip(planePoint(planeCenter, basis, span.maxRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
     input[2] = projectToClip(planePoint(planeCenter, basis, span.maxRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
     input[3] = projectToClip(planePoint(planeCenter, basis, span.minRight(), span.maxUp()), cameraPosition, modelViewMatrix, projectionMatrix);
-    int clippedCount = clipAgainstNearPlane(input, 4, clipped);
+    int clippedCount = clipAgainstClipVolume(input, 4, clipped);
     if (clippedCount < 3) {
       return 0;
     }
@@ -644,7 +647,9 @@ final class PortalStencilRenderer {
     if (Math.abs(point.w()) < 1.0E-6F) {
       return offset;
     }
-    return appendClipVertex(vertices, offset, point.x() / point.w(), point.y() / point.w());
+    float x = Mth.clamp(point.x() / point.w(), -1.0F, 1.0F);
+    float y = Mth.clamp(point.y() / point.w(), -1.0F, 1.0F);
+    return appendClipVertex(vertices, offset, x, y);
   }
 
   private static void drawDirectClipTriangles(float[] vertices, int floatCount, int red, int green, int blue, int alpha) {
@@ -780,36 +785,69 @@ final class PortalStencilRenderer {
     return projected;
   }
 
-  private static int clipAgainstNearPlane(Vector4f[] input, int inputCount, Vector4f[] output) {
-    int outputCount = 0;
-    for (int i = 0; i < inputCount; i++) {
-      Vector4f current = input[i];
-      Vector4f previous = input[(i + inputCount - 1) % inputCount];
-      float currentDistance = nearPlaneDistance(current);
-      float previousDistance = nearPlaneDistance(previous);
-      boolean currentInside = currentDistance >= 1.0E-5F;
-      boolean previousInside = previousDistance >= 1.0E-5F;
-
-      if (currentInside != previousInside) {
-        output[outputCount++] = interpolateClip(previous, current, previousDistance / (previousDistance - currentDistance));
-      }
-      if (currentInside) {
-        output[outputCount++] = new Vector4f(current);
-      }
-    }
-    return outputCount;
-  }
-
-  private static float nearPlaneDistance(Vector4f point) {
-    return point.z() + point.w();
-  }
-
   private static Vector4f interpolateClip(Vector4f from, Vector4f to, float progress) {
     return new Vector4f(
         Mth.lerp(progress, from.x(), to.x()),
         Mth.lerp(progress, from.y(), to.y()),
         Mth.lerp(progress, from.z(), to.z()),
         Mth.lerp(progress, from.w(), to.w()));
+  }
+
+  private static int clipAgainstClipVolume(Vector4f[] input, int inputCount, Vector4f[] output) {
+    Vector4f[] source = new Vector4f[32];
+    Vector4f[] target = new Vector4f[32];
+    for (int i = 0; i < inputCount; i++) {
+      source[i] = input[i];
+    }
+
+    int count = inputCount;
+    for (int plane = 0; plane < 6 && count >= 3; plane++) {
+      count = clipAgainstPlane(source, count, target, plane);
+      Vector4f[] swap = source;
+      source = target;
+      target = swap;
+    }
+    if (count < 3) {
+      return 0;
+    }
+
+    System.arraycopy(source, 0, output, 0, count);
+    return count;
+  }
+
+  private static int clipAgainstPlane(Vector4f[] input, int inputCount, Vector4f[] output, int plane) {
+    int outputCount = 0;
+    for (int i = 0; i < inputCount; i++) {
+      Vector4f current = input[i];
+      Vector4f previous = input[(i + inputCount - 1) % inputCount];
+      float currentDistance = clipDistance(current, plane);
+      float previousDistance = clipDistance(previous, plane);
+      boolean currentInside = currentDistance >= -1.0E-5F;
+      boolean previousInside = previousDistance >= -1.0E-5F;
+
+      if (currentInside != previousInside) {
+        float denominator = previousDistance - currentDistance;
+        if (Math.abs(denominator) > 1.0E-6F && outputCount < output.length) {
+          output[outputCount++] = interpolateClip(previous, current, previousDistance / denominator);
+        }
+      }
+      if (currentInside && outputCount < output.length) {
+        output[outputCount++] = new Vector4f(current);
+      }
+    }
+    return outputCount;
+  }
+
+  private static float clipDistance(Vector4f point, int plane) {
+    return switch (plane) {
+      case 0 -> point.x() + point.w();
+      case 1 -> point.w() - point.x();
+      case 2 -> point.y() + point.w();
+      case 3 -> point.w() - point.y();
+      case 4 -> point.z() + point.w();
+      case 5 -> point.w() - point.z();
+      default -> 1.0F;
+    };
   }
 
   private static boolean isProjectedPointUsable(Vector4f point) {

@@ -82,6 +82,35 @@ public final class PortalLinkManager {
     }
   }
 
+  public static void refreshPairedPortalEntityLink(Level level, String portalKey) {
+    refreshPortalEntityLink(level, pairedKey(portalKey));
+  }
+
+  public static void refreshPortalEntityLink(Level level, String portalKey) {
+    if (!(level instanceof ServerLevel serverLevel) || portalKey == null || portalKey.isBlank()) {
+      return;
+    }
+
+    Map<String, UUID> entityIds = SERVER_PORTAL_ENTITY_IDS.get(level.dimension());
+    UUID entityId = entityIds == null ? null : entityIds.get(portalKey);
+    if (entityId != null && serverLevel.getEntity(entityId) instanceof PortalGunPortal portal && !portal.isRemoved()) {
+      portal.refreshImmersiveLink();
+      return;
+    }
+
+    PortalEndpoint endpoint = getEndpoint(level, portalKey);
+    if (endpoint == null) {
+      return;
+    }
+
+    AABB searchBounds = PortalGeometry.endpointBounds(endpoint).inflate(8.0D);
+    for (PortalGunPortal portal : serverLevel.getEntitiesOfClass(PortalGunPortal.class, searchBounds,
+        portal -> portalKey.equals(portal.getPortalKey()) && !portal.isRemoved())) {
+      SERVER_PORTAL_ENTITY_IDS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, portal.getUUID());
+      portal.refreshImmersiveLink();
+    }
+  }
+
   public static void registerMoonPortal(Level level, String portalKey, boolean typeA, int colour) {
     if (level.isClientSide() || portalKey == null || portalKey.isBlank() || portalKey.startsWith("unknown:")) {
       return;
@@ -170,10 +199,17 @@ public final class PortalLinkManager {
         removeStoredEndpoint(level, portalKey);
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
       }
+      if (!level.isClientSide() && (moonEndpoint != null || removedEntity)) {
+        refreshPairedPortalEntityLink(level, portalKey);
+      }
       return moonEndpoint != null || removedEntity;
     }
 
-    return removePortalBlocks(level, endpoint) || removedEntity;
+    boolean removedBlocks = removePortalBlocks(level, endpoint);
+    if (!level.isClientSide() && (removedBlocks || removedEntity)) {
+      refreshPairedPortalEntityLink(level, portalKey);
+    }
+    return removedBlocks || removedEntity;
   }
 
   private static boolean removePortalEntity(Level level, String portalKey, PortalEndpoint endpoint) {
@@ -328,6 +364,9 @@ public final class PortalLinkManager {
 
     AABB blockBounds = new AABB(blockPos);
     for (PortalEndpoint endpoint : byKey.values()) {
+      if (endpoint.entityBacked()) {
+        continue;
+      }
       if (getEndpoint(entity.level(), pairedKey(endpoint.portalKey())) == null) {
         continue;
       }
@@ -348,6 +387,9 @@ public final class PortalLinkManager {
     }
 
     for (PortalEndpoint endpoint : byKey.values()) {
+      if (endpoint.entityBacked()) {
+        continue;
+      }
       if (getEndpoint(entity.level(), pairedKey(endpoint.portalKey())) != null && isEntityMonitoredFor(entity, endpoint.portalKey()) && isEntityInPortalCollisionPassage(entity, endpoint)) {
         return true;
       }
@@ -376,6 +418,9 @@ public final class PortalLinkManager {
     }
 
     for (PortalEndpoint endpoint : List.copyOf(byKey.values())) {
+      if (endpoint.entityBacked()) {
+        continue;
+      }
       if (getEndpoint(level, pairedKey(endpoint.portalKey())) == null) {
         continue;
       }
@@ -401,6 +446,9 @@ public final class PortalLinkManager {
     }
 
     for (PortalEndpoint endpoint : List.copyOf(byKey.values())) {
+      if (endpoint.entityBacked()) {
+        continue;
+      }
       if (getEndpoint(level, pairedKey(endpoint.portalKey())) == null) {
         continue;
       }

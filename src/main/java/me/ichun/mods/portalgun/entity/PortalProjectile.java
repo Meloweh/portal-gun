@@ -291,6 +291,8 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     PortalGunPortal portal = PortalGunPortal.create(level(), portalKey, isTypeA(), getColour(), face, extension, candidate.positions(), width, height);
     level().addFreshEntity(portal);
     PortalLinkManager.registerFromEntity(level(), portal);
+    portal.refreshImmersiveLink();
+    PortalLinkManager.refreshPairedPortalEntityLink(level(), portalKey);
     return true;
   }
 

@@ -17,6 +17,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
+import qouteall.imm_ptl.core.CHelper;
+import qouteall.imm_ptl.core.IPCGlobal;
 
 public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
   private static final double SURFACE_EPSILON = 0.006D;
@@ -27,9 +29,13 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
 
   @Override
   public void render(PortalGunPortal portal, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-    if (!PortalPeekRenderer.renderPortalView(portal, partialTick)) {
-      renderFallbackPortal(portal, poseStack, buffer);
+    IPCGlobal.renderer.renderPortalInEntityRenderer(portal);
+
+    if (!portal.isInFrontOfPortal(CHelper.getCurrentCameraPos())) {
+      return;
     }
+
+    renderPortalOverlay(portal, poseStack, buffer);
     super.render(portal, entityYaw, partialTick, poseStack, buffer, packedLight);
   }
 
@@ -38,13 +44,17 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     return PortalBlockEntityRenderer.OUTLINE_TEXTURE;
   }
 
-  private static void renderFallbackPortal(PortalGunPortal portal, PoseStack poseStack, MultiBufferSource buffer) {
+  private static void renderPortalOverlay(PortalGunPortal portal, PoseStack poseStack, MultiBufferSource buffer) {
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
     float green = ((colour >> 8) & 0xFF) / 255.0F;
     float blue = (colour & 0xFF) / 255.0F;
-    VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE));
-    drawPortalQuad(open, poseStack.last(), portal, red, green, blue, 0.82F);
+
+    if (!portal.isVisible()) {
+      VertexConsumer closed = buffer.getBuffer(RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE));
+      drawPortalQuad(closed, poseStack.last(), portal, red, green, blue, 0.82F);
+    }
+
     VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OUTLINE_TEXTURE));
     drawPortalQuad(outline, poseStack.last(), portal, red, green, blue, 1.0F);
   }
@@ -65,12 +75,6 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     vertex(vertices, pose, p2, span.u(span.maxRight()), span.v(span.minUp()), basis.normal(), red, green, blue, alpha);
     vertex(vertices, pose, p3, span.u(span.maxRight()), span.v(span.maxUp()), basis.normal(), red, green, blue, alpha);
     vertex(vertices, pose, p4, span.u(span.minRight()), span.v(span.maxUp()), basis.normal(), red, green, blue, alpha);
-
-    Vec3 reverseNormal = basis.normal().scale(-1.0D);
-    vertex(vertices, pose, p4, span.u(span.minRight()), span.v(span.maxUp()), reverseNormal, red, green, blue, alpha);
-    vertex(vertices, pose, p3, span.u(span.maxRight()), span.v(span.maxUp()), reverseNormal, red, green, blue, alpha);
-    vertex(vertices, pose, p2, span.u(span.maxRight()), span.v(span.minUp()), reverseNormal, red, green, blue, alpha);
-    vertex(vertices, pose, p1, span.u(span.minRight()), span.v(span.minUp()), reverseNormal, red, green, blue, alpha);
   }
 
   private static Vec3 planePoint(Vec3 planeCenter, PortalBasis basis, double right, double up) {

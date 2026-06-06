@@ -4,12 +4,10 @@ import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.client.input.PortalGunKeyMappings;
 import me.ichun.mods.portalgun.client.render.PortalBlockEntityRenderer;
 import me.ichun.mods.portalgun.client.render.PortalGunPortalRenderer;
-import me.ichun.mods.portalgun.client.render.PortalRenderStageEvents;
 import me.ichun.mods.portalgun.client.render.PortalProjectileRenderer;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -39,7 +37,6 @@ public final class PortalGunClientEvents {
   public static void setupClient(FMLClientSetupEvent event) {
     event.enqueueWork(() -> {
       ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent());
-      NeoForge.EVENT_BUS.addListener(PortalRenderStageEvents::onRenderLevelStage);
     });
   }
 }
