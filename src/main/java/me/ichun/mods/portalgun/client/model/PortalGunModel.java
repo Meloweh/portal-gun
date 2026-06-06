@@ -214,9 +214,9 @@ public class PortalGunModel {
     PartDefinition muzzle1A = addPart(root, "muzzle1A", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 10.5F, 1.5F, 0.0F, 0.0F, 0.0F);
     PartDefinition muzzle1B = addPart(root, "muzzle1B", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 10.5F, -1.5F, 0.7853982F, 0.0F, 0.0F);
     PartDefinition muzzle1C = addPart(root, "muzzle1C", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 12.62132F, -3.62132F, 1.570796F, 0.0F, 0.0F);
-    PartDefinition muzzle1D = addPart(root, "muzzle1D", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 15.62132F, -3.62132F, 0.7853979F, -3.141593F, -3.141593F);
+    PartDefinition muzzle1D = addPart(root, "muzzle1D", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 15.62132F, -3.62132F, -0.7853979F, -3.141593F, -3.141593F);
     PartDefinition muzzle1E = addPart(root, "muzzle1E", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 17.74264F, -1.499999F, -3.20957E-7F, -3.141593F, -3.141593F);
-    PartDefinition muzzle1F = addPart(root, "muzzle1F", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 17.74264F, 1.500001F, -0.7853984F, -3.141593F, -3.141593F);
+    PartDefinition muzzle1F = addPart(root, "muzzle1F", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 17.74264F, 1.500001F, 0.7853984F, -3.141593F, -3.141593F);
     PartDefinition muzzle1G = addPart(root, "muzzle1G", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 15.62132F, 3.62132F, -1.570796F, -6.283185F, 0.0F);
     PartDefinition muzzle1H = addPart(root, "muzzle1H", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 12.62132F, 3.621318F, -0.7853974F, 0.0F, 0.0F);
     PartDefinition core = addPart(root, "core", 0, 0, -7.0F, -1.5F, -1.5F, 18, 3, 3, 1.0F, 14.0F, 0.0F, 0.0F, 0.0F, 0.0F);
