@@ -97,6 +97,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/blockentity/**/*.java'
                 include 'me/ichun/mods/portalgun/client/PortalGunClientState.java'
                 include 'me/ichun/mods/portalgun/client/PortalGunClientEvents.java'
+                include 'me/ichun/mods/portalgun/client/PortalGunClientNetworkEvents.java'
                 include 'me/ichun/mods/portalgun/client/hud/**/*.java'
                 include 'me/ichun/mods/portalgun/client/input/**/*.java'
                 include 'me/ichun/mods/portalgun/client/model/PortalGunModel.java'
