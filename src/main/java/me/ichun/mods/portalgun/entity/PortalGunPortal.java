@@ -3,7 +3,6 @@ package me.ichun.mods.portalgun.entity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
@@ -193,9 +192,6 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       ensureSafePortalState();
     }
     syncImmersiveLink(true);
-    if (level().isClientSide()) {
-      logPortalState("client-nbt-sync");
-    }
   }
 
   @Override
@@ -277,7 +273,6 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     if (!isVisible()) {
       setTeleportable(false);
     }
-    logPortalState(linked ? "client-spawn-linked" : "client-spawn-unlinked");
   }
 
   @Override
@@ -379,25 +374,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       entityData.set(VISIBLE, true);
     }
 
-    logPortalState(destination == null ? "server-unlinked" : "server-linked");
     reloadAndSyncToClient();
-  }
-
-  private void logPortalState(String phase) {
-    PortalGunMod.LOGGER.info("[PortalBridge] {} key={} side={} visible={} teleportable={} valid={} pos={} destDim={} dest={} axisW={} axisH={} size={}x{}",
-        phase,
-        portalKey,
-        level().isClientSide() ? "client" : "server",
-        isVisible(),
-        isTeleportable(),
-        isPortalValid(),
-        position(),
-        dimensionTo == null ? "null" : dimensionTo.location(),
-        getDestPos(),
-        axisW,
-        axisH,
-        width,
-        height);
   }
 
   private static int endpointSignature(PortalEndpoint endpoint) {

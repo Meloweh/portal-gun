@@ -12,6 +12,27 @@ credits="Valve, for Portal, Portal 2 and the sounds and concept used in the mod.
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+[[mods]]
+modId="q_misc_util"
+version="${mod_version}"
+displayName="PortalGun Embedded QMiscUtil"
+authors="${mod_authors}"
+description='''Embedded subset of Immersive Portals' q_misc_util support code for PortalGun.'''
+
+[[mods]]
+modId="immersive_portals_core"
+version="${mod_version}"
+displayName="PortalGun Embedded Immersive Portals Core"
+authors="${mod_authors}"
+description='''Embedded Immersive Portals core renderer, networking, collision and teleportation code for PortalGun.'''
+
+[[mods]]
+modId="imm_ptl"
+version="${mod_version}"
+displayName="PortalGun Embedded Immersive Portals Peripheral"
+authors="${mod_authors}"
+description='''Embedded Immersive Portals peripheral/API support used by the PortalGun portal implementation.'''
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     mandatory=true
@@ -26,26 +47,23 @@ description='''${mod_description}'''
     ordering="NONE"
     side="BOTH"
 
-[[dependencies.${mod_id}]]
-    modId="immersive_portals_core"
-    mandatory=true
-    versionRange="[6.0.7,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="q_misc_util"
-    mandatory=true
-    versionRange="[6.0.7,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="imm_ptl"
-    mandatory=true
-    versionRange="[6.0.7,)"
-    ordering="AFTER"
-    side="BOTH"
+[[accessTransformers]]
+    file="META-INF/accesstransformer.cfg"
 
 [[mixins]]
     config="${mod_id}.mixins.json"
+
+[[mixins]]
+    config="q_misc_util.mixins.json"
+
+[[mixins]]
+    config="imm_ptl.mixins.json"
+
+[[mixins]]
+    config="imm_ptl_compat.mixins.json"
+
+[[mixins]]
+    config="imm_ptl_fabric.mixins.json"
+
+[[mixins]]
+    config="imm_ptl_peripheral.mixins.json"
