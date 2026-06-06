@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import me.ichun.mods.portalgun.PortalGunMod;
+import me.ichun.mods.portalgun.client.PortalGunClientState;
 import me.ichun.mods.portalgun.client.model.PortalGunModel;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import net.minecraft.client.Minecraft;
@@ -15,10 +16,15 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
+
+import java.util.Random;
 
 public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final ResourceLocation PORTAL_GUN_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg.png");
   private static final ResourceLocation PORTAL_GUN_GLOW_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg_glow.png");
+  private static final Random LIGHTNING_RANDOM = new Random();
+  private static final int GRAB_LIGHTNING_COLOR = 0xD9F4FF;
 
   private final PortalGunModel model = new PortalGunModel();
 
@@ -30,20 +36,41 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   public void renderByItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
     poseStack.pushPose();
     applyDisplayTransform(displayContext, poseStack);
+    float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+    boolean firstPerson = isFirstPerson(displayContext);
+    boolean entityView = isEntityView(displayContext);
+    boolean holdingGrabbedObject = entityView && PortalGunClientState.isGrabLoopActive();
+    float grabPoseProgress = entityView ? PortalGunClientState.getGrabPoseProgress(partialTick) : 0.0F;
+    boolean grabPoseVisible = entityView && (holdingGrabbedObject || grabPoseProgress > 0.0F);
+    float firingOffset = Math.max(firstPerson ? PortalGunClientState.getFiringOffset(partialTick) : 0.0F, grabPoseProgress);
+    if (firstPerson) {
+      applyFirstPersonAnimation(displayContext, poseStack, firingOffset, partialTick, grabPoseProgress);
+    }
 
     VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
     int overlay = packedOverlay == 0 ? OverlayTexture.NO_OVERLAY : packedOverlay;
     this.model.renderBase(poseStack, base, packedLight, overlay);
+
+    poseStack.pushPose();
+    if (firstPerson) {
+      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+    }
     this.model.renderBarrel(poseStack, base, packedLight, overlay);
-    this.model.renderClaw(0.0F, true, poseStack, base, packedLight, overlay);
+    this.model.renderClaw(firingOffset, !grabPoseVisible, poseStack, base, packedLight, overlay);
 
     float[] color = getCoreColor(stack);
     VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderCore(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+    poseStack.popPose();
+
     this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
 
     VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderTube(poseStack, tube, packedLight, overlay);
+
+    if (holdingGrabbedObject) {
+      renderGrabElectricEffect(poseStack, bufferSource.getBuffer(RenderType.lightning()), partialTick, firstPerson, grabPoseProgress);
+    }
 
     poseStack.popPose();
   }
@@ -98,6 +125,150 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     poseStack.scale(-1.0F, -1.0F, 1.0F);
+  }
+
+  private static boolean isFirstPerson(ItemDisplayContext displayContext) {
+    return displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+  }
+
+  private static boolean isEntityView(ItemDisplayContext displayContext) {
+    return isFirstPerson(displayContext)
+        || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+        || displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+  }
+
+  private static void applyFirstPersonAnimation(ItemDisplayContext displayContext, PoseStack poseStack, float firingOffset, float partialTick, float grabPoseProgress) {
+    float side = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ? -1.0F : 1.0F;
+    if (grabPoseProgress > 0.0F) {
+      poseStack.translate(-0.2F * grabPoseProgress, 0.0F, 0.0F);
+    }
+
+    poseStack.mulPose(Axis.YP.rotationDegrees(-5.0F * side * firingOffset));
+    poseStack.mulPose(Axis.ZP.rotationDegrees(-10.0F * firingOffset));
+
+    float grabFailShake = PortalGunClientState.getGrabFailShakeProgress(partialTick);
+    if (grabFailShake > 0.0F) {
+      float elapsed = (1.0F - grabFailShake) * PortalGunClientState.GRAB_FAIL_SHAKE_DURATION;
+      float wave = (float) Math.sin(elapsed * 3.2F);
+      float bounce = (float) Math.sin(elapsed * 5.4F);
+      float fade = grabFailShake * grabFailShake;
+      poseStack.translate(0.018F * side * wave * fade, 0.006F * bounce * fade, -0.012F * fade);
+      poseStack.mulPose(Axis.YP.rotationDegrees(1.8F * side * wave * fade));
+      poseStack.mulPose(Axis.XP.rotationDegrees(1.2F * bounce * fade));
+      poseStack.mulPose(Axis.ZP.rotationDegrees(-1.3F * side * wave * fade));
+    }
+  }
+
+  private static void renderGrabElectricEffect(PoseStack poseStack, VertexConsumer vertices, float partialTick, boolean firstPerson, float grabPoseProgress) {
+    Minecraft minecraft = Minecraft.getInstance();
+    int tick = minecraft.player == null ? 0 : minecraft.player.tickCount;
+    int bends = 8;
+    int spread = 1;
+    int heightOfBend = 2;
+    int layerCount = 6;
+    double layerSize = 0.2D;
+    float intensity = 0.4F * Math.max(0.15F, grabPoseProgress);
+    float scale = firstPerson ? 0.0455F : 0.034F;
+
+    poseStack.pushPose();
+    poseStack.translate(3.8F, 1.32F, 0.0F);
+    poseStack.scale(scale, scale, scale);
+
+    poseStack.pushPose();
+    poseStack.translate(-71.5D, 1.5D, -10.75D);
+    poseStack.mulPose(Axis.XP.rotationDegrees(135.0F));
+    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 1000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+    renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+    poseStack.popPose();
+
+    poseStack.pushPose();
+    poseStack.translate(-73.0D, -26.0D, -0.5D);
+    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+    renderLegacyLightning(poseStack, vertices, 1.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+    poseStack.popPose();
+
+    poseStack.pushPose();
+    poseStack.translate(-70.0D, 0.5D, 12.0D);
+    poseStack.mulPose(Axis.XP.rotationDegrees(-135.0F));
+    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+    renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+    poseStack.popPose();
+
+    poseStack.pushPose();
+    poseStack.translate(-71.5D, -9.0D, -0.5D);
+    poseStack.mulPose(Axis.ZP.rotationDegrees(-90.0F));
+    renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 1.0D, intensity * 4.0F);
+    poseStack.popPose();
+
+    poseStack.popPose();
+  }
+
+  private static void renderLegacyLightning(PoseStack poseStack, VertexConsumer vertices, double x, double y, double z, int randSeed,
+      int bends, int spread, double heightOfBend, int layerCount, double layerSize, float intensity) {
+    float red = ((GRAB_LIGHTNING_COLOR >> 16) & 0xFF) / 255.0F * intensity;
+    float green = ((GRAB_LIGHTNING_COLOR >> 8) & 0xFF) / 255.0F * intensity;
+    float blue = (GRAB_LIGHTNING_COLOR & 0xFF) / 255.0F * intensity;
+    double runningX = 0.0D;
+    double runningZ = 0.0D;
+    Matrix4f matrix = poseStack.last().pose();
+
+    LIGHTNING_RANDOM.setSeed(randSeed);
+    for (int i = bends - 1; i >= 0; i--) {
+      runningX += LIGHTNING_RANDOM.nextInt(spread * 2 + 1) - spread;
+      runningZ += LIGHTNING_RANDOM.nextInt(spread * 2 + 1) - spread;
+    }
+
+    for (int layer = 0; layer < layerCount; layer++) {
+      Random random = new Random(randSeed);
+      for (int i = bends - 1; i >= 0; i--) {
+        double prevX = runningX;
+        double prevZ = runningZ;
+        runningX += random.nextInt(spread * 2 + 1) - spread;
+        runningZ += random.nextInt(spread * 2 + 1) - spread;
+        if (i == 0) {
+          runningX = 0.0D;
+          runningZ = 0.0D;
+        }
+
+        double sizeA = (0.1D + layer * layerSize) * (i * 0.1D + 0.5D);
+        double sizeB = (0.1D + layer * layerSize) * ((i - 1) * 0.1D + 0.5D);
+        double yA = y + (i + 1) * heightOfBend;
+        double yB = y + i * heightOfBend;
+        double[][] ringA = lightningRing(x, z, prevX, prevZ, sizeA);
+        double[][] ringB = lightningRing(x, z, runningX, runningZ, sizeB);
+        for (int side = 0; side < 4; side++) {
+          int next = (side + 1) & 3;
+          drawQuad(vertices, matrix,
+              (float) ringB[side][0], (float) yB, (float) ringB[side][1],
+              (float) ringB[next][0], (float) yB, (float) ringB[next][1],
+              (float) ringA[next][0], (float) yA, (float) ringA[next][1],
+              (float) ringA[side][0], (float) yA, (float) ringA[side][1],
+              red, green, blue, 0.3F);
+        }
+      }
+    }
+  }
+
+  private static double[][] lightningRing(double x, double z, double offsetX, double offsetZ, double size) {
+    return new double[][] {
+        {x + 0.5D - size + offsetX, z + 0.5D - size + offsetZ},
+        {x + 0.5D + size + offsetX, z + 0.5D - size + offsetZ},
+        {x + 0.5D + size + offsetX, z + 0.5D + size + offsetZ},
+        {x + 0.5D - size + offsetX, z + 0.5D + size + offsetZ}
+    };
+  }
+
+  private static void drawQuad(VertexConsumer vertices, Matrix4f matrix,
+      float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, float x4, float y4, float z4,
+      float red, float green, float blue, float alpha) {
+    vertex(vertices, matrix, x1, y1, z1, red, green, blue, alpha);
+    vertex(vertices, matrix, x2, y2, z2, red, green, blue, alpha);
+    vertex(vertices, matrix, x3, y3, z3, red, green, blue, alpha);
+    vertex(vertices, matrix, x4, y4, z4, red, green, blue, alpha);
+  }
+
+  private static void vertex(VertexConsumer vertices, Matrix4f matrix, float x, float y, float z, float red, float green, float blue, float alpha) {
+    vertices.addVertex(matrix, x, y, z).setColor(red, green, blue, alpha);
   }
 
   private static float[] getCoreColor(ItemStack stack) {

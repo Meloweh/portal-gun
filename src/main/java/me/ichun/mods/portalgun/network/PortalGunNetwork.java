@@ -14,6 +14,7 @@ public final class PortalGunNetwork {
     PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
     registrar.playToServer(PortalGunActionPacket.TYPE, PortalGunActionPacket.STREAM_CODEC, PortalGunActionPacket::handle);
     registrar.playToClient(PortalAvailabilityPacket.TYPE, PortalAvailabilityPacket.STREAM_CODEC, PortalAvailabilityPacket::handle);
+    registrar.playToClient(PortalGunAnimationPacket.TYPE, PortalGunAnimationPacket.STREAM_CODEC, PortalGunAnimationPacket::handle);
     registrar.playToClient(PortalGrabStatusPacket.TYPE, PortalGrabStatusPacket.STREAM_CODEC, PortalGrabStatusPacket::handle);
   }
 
@@ -26,6 +27,10 @@ public final class PortalGunNetwork {
   }
 
   public static void sendToPlayer(ServerPlayer player, PortalGrabStatusPacket packet) {
+    PacketDistributor.sendToPlayer(player, packet);
+  }
+
+  public static void sendToPlayer(ServerPlayer player, PortalGunAnimationPacket packet) {
     PacketDistributor.sendToPlayer(player, packet);
   }
 

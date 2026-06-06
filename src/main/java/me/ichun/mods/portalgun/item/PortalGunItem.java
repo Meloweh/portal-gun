@@ -111,8 +111,7 @@ public class PortalGunItem extends Item {
     }
 
     return !oldTag.getString(TAG_UUID).equals(newTag.getString(TAG_UUID))
-        || !oldTag.getString(TAG_CHANNEL_NAME).equals(newTag.getString(TAG_CHANNEL_NAME))
-        || oldTag.getBoolean(TAG_LAST_FIRED) != newTag.getBoolean(TAG_LAST_FIRED);
+        || !oldTag.getString(TAG_CHANNEL_NAME).equals(newTag.getString(TAG_CHANNEL_NAME));
   }
 
   public static ItemStack createGlobalStack(Item item, String channelName) {

@@ -3,6 +3,8 @@ package me.ichun.mods.portalgun.server;
 import me.ichun.mods.portalgun.entity.PortalProjectile;
 import me.ichun.mods.portalgun.item.PortalGunItem;
 import me.ichun.mods.portalgun.network.PortalGunActionPacket;
+import me.ichun.mods.portalgun.network.PortalGunAnimationPacket;
+import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -68,6 +70,7 @@ public final class PortalGunServerActions {
   }
 
   private static void playGrabFailure(ServerPlayer player) {
+    PortalGunNetwork.sendToPlayer(player, new PortalGunAnimationPacket(PortalGunAnimationPacket.Animation.GRAB_FAIL));
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         PortalGunRegistries.OBJECT_USE_FAILURE.get(), SoundSource.PLAYERS,
         0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
