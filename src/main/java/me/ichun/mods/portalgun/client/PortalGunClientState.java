@@ -18,7 +18,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class PortalGunClientState {
   public static final int SHOOT_ANIMATION_DURATION = 8;
   public static final int GRAB_FAIL_SHAKE_DURATION = 8;
-  public static final int GRAB_TRANSITION_DURATION = 5;
+  public static final int GRAB_TRANSITION_DURATION = 2;
 
   private static final Set<String> AVAILABLE_PORTALS = new HashSet<>();
   private static boolean grabLoopActive;
@@ -130,6 +130,13 @@ public final class PortalGunClientState {
     }
     float progress = Mth.lerp(partialTick, prevGrabPoseTime, grabPoseTime) / (float) GRAB_TRANSITION_DURATION;
     progress = Mth.clamp(progress, 0.0F, 1.0F);
+    if (grabLoopActive) {
+      return easeOutSine(progress);
+    }
+    return 1.0F - easeOutSine(1.0F - progress);
+  }
+
+  private static float easeOutSine(float progress) {
     return Mth.sin(progress * Mth.HALF_PI);
   }
 
