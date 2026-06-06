@@ -28,7 +28,7 @@ public final class PortalGunClientItemExtensions {
 
       @Override
       public HumanoidModel.ArmPose getArmPose(LivingEntity entityLiving, InteractionHand hand, ItemStack itemStack) {
-        return PortalGunItem.isPortalGun(itemStack) ? HumanoidModel.ArmPose.BOW_AND_ARROW : null;
+        return PortalGunItem.isPortalGun(itemStack) ? HumanoidModel.ArmPose.CROSSBOW_HOLD : null;
       }
 
       @Override

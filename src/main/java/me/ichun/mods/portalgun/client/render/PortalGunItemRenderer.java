@@ -102,12 +102,12 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       }
       case THIRD_PERSON_LEFT_HAND -> {
         poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
-        poseStack.translate(0.0F, 0.23F, -0.25F);
+        poseStack.translate(-0.15F, 0.20F, 0F);
         poseStack.scale(0.35F, 0.35F, 0.35F);
       }
       case THIRD_PERSON_RIGHT_HAND -> {
         poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
-        poseStack.translate(0.0F, 0.23F, -0.25F);
+        poseStack.translate(-0.15F, 0.20F, 0F);
         poseStack.scale(0.35F, 0.35F, 0.35F);
       }
       case GROUND -> {
