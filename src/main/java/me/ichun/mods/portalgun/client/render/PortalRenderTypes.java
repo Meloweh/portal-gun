@@ -33,7 +33,7 @@ public final class PortalRenderTypes extends RenderStateShard {
           .setCullState(NO_CULL)
           .setLightmapState(NO_LIGHTMAP)
           .setOverlayState(NO_OVERLAY)
-          .setDepthTestState(NO_DEPTH_TEST)
+          .setDepthTestState(LEQUAL_DEPTH_TEST)
           .setLayeringState(VIEW_OFFSET_Z_LAYERING)
           .setWriteMaskState(COLOR_WRITE)
           .createCompositeState(false));
