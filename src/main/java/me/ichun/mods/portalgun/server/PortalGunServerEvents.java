@@ -1,10 +1,13 @@
 package me.ichun.mods.portalgun.server;
 
 import me.ichun.mods.portalgun.PortalGunMod;
+import me.ichun.mods.portalgun.world.PortalGunDimensions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -44,6 +47,22 @@ public final class PortalGunServerEvents {
   public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
     if (event.getSource().is(DamageTypes.IN_WALL) && PortalLinkManager.isEntityInPortalCollisionPassage(event.getEntity())) {
       event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onLivingBreathe(LivingBreatheEvent event) {
+    if (PortalMoonManager.shouldMoonEnvironmentAffect(event.getEntity())) {
+      event.setCanBreathe(false);
+      event.setConsumeAirAmount(1);
+      event.setRefillAirAmount(0);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onLivingFall(LivingFallEvent event) {
+    if (event.getEntity().level().dimension().equals(PortalGunDimensions.MOON)) {
+      event.setDistance((float)(event.getDistance() * PortalMoonManager.MOON_FALL_DISTANCE_MULTIPLIER));
     }
   }
 

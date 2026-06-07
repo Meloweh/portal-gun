@@ -78,6 +78,7 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_OPEN_BLUE = registerSound("portal.portal_open_blue");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_OPEN_RED = registerSound("portal.portal_open_red");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_AMBIENCE = registerSound("portal.wpn_portal_ambient_lp");
+  public static final DeferredHolder<SoundEvent, SoundEvent> MOON_PORTAL_WIND = registerSound("portal.moon_wind_loop");
   public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_FAILURE = registerSound("portalgun.object_use_failure");
   public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_LOOP = registerSound("portalgun.object_use_lp_loop");
   public static final DeferredHolder<SoundEvent, SoundEvent> OBJECT_USE_START = registerSound("portalgun.object_use_lp_start");

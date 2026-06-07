@@ -5,7 +5,7 @@
     "settings": "portalgun:moon",
     "biome_source": {
       "type": "minecraft:fixed",
-      "biome": "minecraft:desert"
+      "biome": "portalgun:moon"
     }
   }
 }

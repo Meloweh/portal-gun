@@ -102,7 +102,8 @@ public final class PortalFrameOverlayRenderer {
 
     try {
       GL11.glDisable(GL11.GL_STENCIL_TEST);
-      RenderSystem.disableDepthTest();
+      RenderSystem.enableDepthTest();
+      GL11.glDepthFunc(GL11.GL_LEQUAL);
       RenderSystem.depthMask(false);
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();

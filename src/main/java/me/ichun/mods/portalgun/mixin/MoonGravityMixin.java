@@ -1,5 +1,6 @@
 package me.ichun.mods.portalgun.mixin;
 
+import me.ichun.mods.portalgun.server.PortalMoonManager;
 import me.ichun.mods.portalgun.world.PortalGunDimensions;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -9,13 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public abstract class MoonGravityMixin {
-  private static final double MOON_GRAVITY_MULTIPLIER = 0.165D;
-
   @Inject(method = "getGravity", at = @At("RETURN"), cancellable = true)
   private void portalgun$reduceMoonGravity(CallbackInfoReturnable<Double> callback) {
     Entity entity = (Entity)(Object)this;
     if (callback.getReturnValueD() != 0.0D && entity.level().dimension().equals(PortalGunDimensions.MOON)) {
-      callback.setReturnValue(callback.getReturnValueD() * MOON_GRAVITY_MULTIPLIER);
+      callback.setReturnValue(callback.getReturnValueD() * PortalMoonManager.MOON_GRAVITY_MULTIPLIER);
     }
   }
 }

@@ -130,7 +130,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         DeltaTracker deltaTracker, boolean bl, CallbackInfo ci
     ) {
         IPCGlobal.renderer.finishRendering();
-        PortalFrameOverlayRenderer.renderQueuedOverlays();
         
         RenderStates.onTotalRenderEnd();
         
@@ -183,6 +182,9 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         );
         
         PortalFrameOverlayRenderer.captureFrameMatrices(modelView, projection, camera.getPosition());
+        if (!PortalRendering.isRendering()) {
+            PortalFrameOverlayRenderer.renderQueuedOverlays();
+        }
         IPCGlobal.renderer.onBeforeHandRendering(modelView);
     }
     

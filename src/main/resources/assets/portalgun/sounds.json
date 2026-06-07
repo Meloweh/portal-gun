@@ -47,6 +47,14 @@
       "portalgun:portal/wpn_portal_ambient_lp_01"
     ]
   },
+  "portal.moon_wind_loop": {
+    "sounds": [
+      {
+        "name": "portalgun:portal/moon_wind_loop",
+        "stream": true
+      }
+    ]
+  },
   "portalgun.object_use_failure": {
     "sounds": [
       "portalgun:portalgun/object_use_failure_01"

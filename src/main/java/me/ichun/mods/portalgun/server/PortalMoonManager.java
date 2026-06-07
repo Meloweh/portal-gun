@@ -15,7 +15,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +29,11 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class PortalMoonManager {
+  public static final double MOON_GRAVITY_MULTIPLIER = 0.165D;
+  public static final double MOON_FALL_DISTANCE_MULTIPLIER = MOON_GRAVITY_MULTIPLIER * MOON_GRAVITY_MULTIPLIER;
   private static final int BLOCK_PULL_INTERVAL_TICKS = 5;
+  private static final int MOON_FREEZE_TICKS_PER_TICK = 3;
+  private static final int MOON_ENVIRONMENT_DAMAGE_INTERVAL_TICKS = 20;
   private static final int MAX_BLOCK_ATTEMPTS = 160;
   private static final int MAX_BLOCKS_PER_TICK = 3;
   private static final int REMOTE_PORTAL_ATTEMPTS = 96;
@@ -71,6 +77,10 @@ public final class PortalMoonManager {
   }
 
   public static void tick(ServerLevel level) {
+    if (level.dimension().equals(PortalGunDimensions.MOON)) {
+      tickMoonEnvironment(level);
+    }
+
     int range = PortalGunConfig.MOON_PORTAL_RANGE.get();
     if (!PortalGunConfig.MOON_PORTALS.get() || range <= 0) {
       return;
@@ -97,6 +107,33 @@ public final class PortalMoonManager {
     }
   }
 
+  private static void tickMoonEnvironment(ServerLevel level) {
+    for (Entity entity : level.getAllEntities()) {
+      if (entity instanceof LivingEntity living) {
+        tickMoonEnvironment(living);
+      }
+    }
+  }
+
+  private static void tickMoonEnvironment(LivingEntity living) {
+    if (!shouldMoonEnvironmentAffect(living)) {
+      return;
+    }
+
+    living.setTicksFrozen(Math.min(living.getTicksRequiredToFreeze(), living.getTicksFrozen() + MOON_FREEZE_TICKS_PER_TICK));
+    if (living.tickCount % MOON_ENVIRONMENT_DAMAGE_INTERVAL_TICKS == 0 && living.isFullyFrozen()) {
+      living.hurt(living.damageSources().freeze(), 1.0F);
+    }
+  }
+
+  public static boolean shouldMoonEnvironmentAffect(LivingEntity living) {
+    return living.level().dimension().equals(PortalGunDimensions.MOON)
+        && living.isAlive()
+        && !living.isRemoved()
+        && !living.isSpectator()
+        && (!(living instanceof Player player) || !player.getAbilities().invulnerable);
+  }
+
   private static void applyLegacyVacuum(ServerLevel level, PortalLinkManager.PortalEndpoint portal, int range) {
     Vec3 center = PortalGeometry.planeCenter(portal);
     Vec3 normal = PortalGeometry.directionVector(portal.facing());
@@ -106,20 +143,14 @@ public final class PortalMoonManager {
         center.x + range, center.y + range, center.z + range);
 
     AABB consumePlane = portalFlatPlaneBounds(portal, 0.02D).inflate(0.4D);
-    for (Entity entity : level.getEntities((Entity) null, pullArea, entity -> !(entity instanceof PortalProjectile) && !entity.isRemoved())) {
-      Vec3 entityCenter = entity.getBoundingBox().getCenter();
-      if (!canSee(level, visibilityOrigin, entityCenter, null)) {
-        continue;
+    for (Entity entity : level.getEntities((Entity) null, pullArea,
+        entity -> !(entity instanceof ServerPlayer) && !(entity instanceof PortalProjectile) && !entity.isRemoved())) {
+      applyLegacyVacuumToEntity(level, entity, center, visibilityOrigin, range, consumePlane);
+    }
+    for (ServerPlayer player : level.players()) {
+      if (player.getBoundingBox().intersects(pullArea)) {
+        applyLegacyVacuumToEntity(level, player, center, visibilityOrigin, range, consumePlane);
       }
-      if (entity.getBoundingBox().intersects(consumePlane)) {
-        consume(entity);
-        continue;
-      }
-
-      double distance = Math.max(0.001D, entityCenter.distanceTo(center));
-      Vec3 pull = center.subtract(entityCenter).normalize();
-      double strength = 0.08D + (1.0D - Math.min(1.0D, distance / range)) * 0.22D;
-      applyVacuumImpulse(entity, pull, strength);
     }
 
     if (level.getGameTime() % BLOCK_PULL_INTERVAL_TICKS == 0L) {
@@ -135,22 +166,12 @@ public final class PortalMoonManager {
         center.x - range, center.y - range, center.z - range,
         center.x + range, center.y + range, center.z + range);
 
-    for (Entity entity : level.getEntities((Entity) null, forceArea, entity -> canApplyCelestialVacuum(entity))) {
-      Vec3 entityCenter = entity.getBoundingBox().getCenter();
-      if (!canSee(level, visibilityOrigin, entityCenter, null)) {
-        continue;
-      }
-
-      double distanceFactor = 1.0D - Math.min(1.0D, Math.max(0.0D, entityCenter.distanceTo(center)) / range);
-      if (mode == VacuumMode.SUCTION) {
-        Vec3 direction = center.subtract(entityCenter);
-        if (direction.lengthSqr() < 1.0E-6D) {
-          direction = normal;
-        }
-        applyVacuumImpulse(entity, direction.normalize(), SUCTION_BASE_STRENGTH + distanceFactor * SUCTION_DISTANCE_STRENGTH);
-      }
-      else {
-        applyVacuumImpulse(entity, normal, REPULSION_BASE_STRENGTH + distanceFactor * REPULSION_DISTANCE_STRENGTH);
+    for (Entity entity : level.getEntities((Entity) null, forceArea, entity -> !(entity instanceof ServerPlayer) && canApplyCelestialVacuum(entity))) {
+      applyCelestialVacuumToEntity(level, entity, center, normal, visibilityOrigin, range, mode);
+    }
+    for (ServerPlayer player : level.players()) {
+      if (player.getBoundingBox().intersects(forceArea)) {
+        applyCelestialVacuumToEntity(level, player, center, normal, visibilityOrigin, range, mode);
       }
     }
 
@@ -166,10 +187,58 @@ public final class PortalMoonManager {
         && !entity.isSpectator();
   }
 
+  private static void applyLegacyVacuumToEntity(ServerLevel level, Entity entity, Vec3 center, Vec3 visibilityOrigin, int range, AABB consumePlane) {
+    if (entity instanceof PortalProjectile || entity.isRemoved() || entity.isSpectator()) {
+      return;
+    }
+
+    Vec3 entityCenter = entity.getBoundingBox().getCenter();
+    if (!(entity instanceof ServerPlayer) && !canSee(level, visibilityOrigin, entityCenter, null)) {
+      return;
+    }
+    if (entity.getBoundingBox().intersects(consumePlane)) {
+      consume(entity);
+      return;
+    }
+
+    double distance = Math.max(0.001D, entityCenter.distanceTo(center));
+    Vec3 pull = center.subtract(entityCenter).normalize();
+    double strength = 0.08D + (1.0D - Math.min(1.0D, distance / range)) * 0.22D;
+    applyVacuumImpulse(entity, pull, strength);
+  }
+
+  private static boolean applyCelestialVacuumToEntity(ServerLevel level, Entity entity, Vec3 center, Vec3 normal, Vec3 visibilityOrigin, int range,
+      VacuumMode mode) {
+    if (!canApplyCelestialVacuum(entity)) {
+      return false;
+    }
+
+    Vec3 entityCenter = entity.getBoundingBox().getCenter();
+    if (!(entity instanceof ServerPlayer) && !canSee(level, visibilityOrigin, entityCenter, null)) {
+      return false;
+    }
+
+    double distanceFactor = 1.0D - Math.min(1.0D, Math.max(0.0D, entityCenter.distanceTo(center)) / range);
+    if (mode == VacuumMode.SUCTION) {
+      Vec3 direction = center.subtract(entityCenter);
+      if (direction.lengthSqr() < 1.0E-6D) {
+        direction = normal;
+      }
+      applyVacuumImpulse(entity, direction.normalize(), SUCTION_BASE_STRENGTH + distanceFactor * SUCTION_DISTANCE_STRENGTH);
+    }
+    else {
+      applyVacuumImpulse(entity, normal, REPULSION_BASE_STRENGTH + distanceFactor * REPULSION_DISTANCE_STRENGTH);
+    }
+    return true;
+  }
+
   private static void applyVacuumImpulse(Entity entity, Vec3 direction, double strength) {
     entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(strength)));
     entity.resetFallDistance();
     entity.hasImpulse = true;
+    if (entity instanceof ServerPlayer) {
+      entity.hurtMarked = true;
+    }
   }
 
   private static void consume(Entity entity) {

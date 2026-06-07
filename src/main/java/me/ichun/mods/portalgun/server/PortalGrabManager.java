@@ -25,7 +25,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.ClipContext;
@@ -79,7 +78,7 @@ public final class PortalGrabManager {
     target.entity().setNoGravity(true);
     target.entity().noPhysics = target.blockEntity();
     target.entity().setDeltaMovement(Vec3.ZERO);
-    target.entity().hasImpulse = true;
+    markTargetChanged(target.entity());
     if (target.blockEntity()) {
       target.entity().setYRot(player.getYRot());
       target.entity().yRotO = target.entity().getYRot();
@@ -213,7 +212,7 @@ public final class PortalGrabManager {
   }
 
   private static boolean canGrabEntity(Entity entity, int strength) {
-    if (!entity.isAlive() || !entity.isPickable() || entity instanceof Player || entity instanceof PortalProjectile || entity.isPassenger() || entity.isVehicle()) {
+    if (!entity.isAlive() || !entity.isPickable() || entity instanceof PortalProjectile || entity.isPassenger() || entity.isVehicle()) {
       return false;
     }
 
@@ -298,7 +297,7 @@ public final class PortalGrabManager {
     target.setDeltaMovement(grab.blockEntity() ? Vec3.ZERO : residualMotion);
     target.resetFallDistance();
     target.setOnGround(false);
-    target.hasImpulse = true;
+    markTargetChanged(target);
     if (target instanceof FallingBlockEntity fallingBlock) {
       fallingBlock.time = 1;
       fallingBlock.setNoGravity(true);
@@ -472,7 +471,7 @@ public final class PortalGrabManager {
         target.setDeltaMovement(releaseMotion);
         target.setOnGround(false);
         target.resetFallDistance();
-        target.hasImpulse = true;
+        markTargetChanged(target);
         if (target instanceof FallingBlockEntity fallingBlock) {
           fallingBlock.time = 1;
         }
@@ -496,6 +495,13 @@ public final class PortalGrabManager {
   private static void play(ServerPlayer player, net.minecraft.sounds.SoundEvent sound) {
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         sound, SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
+  }
+
+  private static void markTargetChanged(Entity target) {
+    target.hasImpulse = true;
+    if (target instanceof ServerPlayer) {
+      target.hurtMarked = true;
+    }
   }
 
   private record PortalTrace(List<TraceSegment> segments, BlockHitResult blockHit, Level blockLevel, Vec3 end) {}
