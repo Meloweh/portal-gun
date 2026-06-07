@@ -16,12 +16,20 @@ public final class PortalGunServerActions {
   private PortalGunServerActions() {}
 
   public static void handle(ServerPlayer player, PortalGunActionPacket packet) {
+    PortalGunActionPacket.Action action = packet.action();
     ItemStack stack = getHeldPortalGun(player);
     if (stack.isEmpty()) {
+      if (action == PortalGunActionPacket.Action.GRAB) {
+        PortalGunPrivateMode.grantPortalGunFromGrab(player);
+      }
       return;
     }
 
-    PortalGunActionPacket.Action action = packet.action();
+    if (!PortalGunPrivateMode.canOwnPortalGun(player)) {
+      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
+      return;
+    }
+
     switch (action) {
       case SHOOT_BLUE -> shoot(player, stack, true, packet.aimOrigin(), packet.aimDirection());
       case SHOOT_ORANGE -> shoot(player, stack, false, packet.aimOrigin(), packet.aimDirection());

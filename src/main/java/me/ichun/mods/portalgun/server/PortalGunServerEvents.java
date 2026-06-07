@@ -6,13 +6,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -24,6 +29,21 @@ public final class PortalGunServerEvents {
   public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
     if (event.getEntity() instanceof ServerPlayer player) {
       PortalLinkManager.syncAvailabilityTo(player);
+      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
+    if (PortalGunPrivateMode.shouldRejectPortalGunPickup(event.getPlayer(), event.getItemEntity().getItem())) {
+      event.setCanPickup(TriState.FALSE);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onPlayerTick(PlayerTickEvent.Post event) {
+    if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer player) {
+      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
     }
   }
 
@@ -70,5 +90,18 @@ public final class PortalGunServerEvents {
   public static void onServerStopped(ServerStoppedEvent event) {
     PortalLinkManager.clear();
     PortalGrabManager.clear();
+  }
+
+  @SubscribeEvent
+  public static void onServerStarted(ServerStartedEvent event) {
+    PortalGunPrivateMode.filterPrivateRecipes(event.getServer().getRecipeManager(), event.getServer().registryAccess());
+  }
+
+  @SubscribeEvent
+  public static void onAddReloadListener(AddReloadListenerEvent event) {
+    event.addListener((barrier, resourceManager, preparationsProfiler, reloadProfiler, backgroundExecutor, gameExecutor) ->
+        barrier.wait(null).thenRunAsync(() ->
+            PortalGunPrivateMode.filterPrivateRecipes(event.getServerResources().getRecipeManager(), event.getRegistryAccess()),
+            gameExecutor));
   }
 }

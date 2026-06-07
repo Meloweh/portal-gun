@@ -82,7 +82,7 @@ public final class PortalGunClientInputEvents {
       clearResetState();
     }
 
-    if (event.getAction() == InputConstants.PRESS && holdingPortalGun && PortalGunKeyMappings.GRAB.matches(event.getKey(), event.getScanCode())) {
+    if (event.getAction() == InputConstants.PRESS && PortalGunKeyMappings.GRAB.matches(event.getKey(), event.getScanCode())) {
       send(PortalGunActionPacket.Action.GRAB);
     }
   }
