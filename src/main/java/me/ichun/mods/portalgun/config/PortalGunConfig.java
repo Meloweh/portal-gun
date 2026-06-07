@@ -63,10 +63,10 @@ public final class PortalGunConfig {
         .comment("Allow portal projectiles to keep chunks loaded while travelling. Not ported yet.")
         .define("canPortalProjectilesChunkload", true);
     MOON_PORTALS = builder
-        .comment("Allow portal projectiles to create a moon endpoint when fired upward into open night sky.")
+        .comment("Allow portal projectiles to create remote moon/earth portals when fired upward into open sky.")
         .define("moonPortals", true);
     MOON_PORTAL_RANGE = builder
-        .comment("Range of the moon portal vacuum effect in blocks. 0 disables suction while still allowing moon endpoints.")
+        .comment("Range of celestial portal suction/repulsion in blocks. 0 disables vacuum forces while still allowing celestial portals.")
         .defineInRange("moonPortalRange", 8, 0, 32);
     builder.pop();
     COMMON_SPEC = builder.build();

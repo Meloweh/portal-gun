@@ -101,6 +101,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/client/input/**/*.java'
                 include 'me/ichun/mods/portalgun/client/model/PortalGunModel.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalBlockEntityRenderer.java'
+                include 'me/ichun/mods/portalgun/client/render/MoonDimensionEffects.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalFrameOverlayRenderer.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
                 include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
@@ -123,6 +124,7 @@ sourceSets {
                 include 'me/ichun/mods/portalgun/network/**/*.java'
                 include 'me/ichun/mods/portalgun/registry/**/*.java'
                 include 'me/ichun/mods/portalgun/server/**/*.java'
+                include 'me/ichun/mods/portalgun/world/**/*.java'
                 include 'qouteall/**/*.java'
                 include 'de/nick1st/**/*.java'
             }

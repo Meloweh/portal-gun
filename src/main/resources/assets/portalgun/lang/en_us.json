@@ -3,6 +3,8 @@
   "item.portalgun.item_miniature_black_hole": "Miniature Black Hole",
   "item.portalgun.item_portalgun": "Portal Gun",
   "block.portalgun.block_portal": "Portal Block",
+  "block.portalgun.moon_rock": "Moon Rock",
+  "dimension.portalgun.moon": "Moon",
 
   "item.portalgun.item.dustEnderPearl.name": "Ender Pearl Dust",
   "item.portalgun.item.miniatureBlackHole.name": "Miniature Black Hole",
@@ -55,8 +57,8 @@
   "portalgun.config.prop.canFireThroughLiquid.comment": "Can the projectile fired by the Portal Gun go through liquid?",
   "portalgun.config.prop.canPortalsResizeWhenCreated.comment": "Can the portal that spawns from the projectile be resized downwards if the full size won't fit?",
   "portalgun.config.prop.canPortalProjectilesChunkload.comment": "Can the portal projectile (that you fire from the portal gun) chunk load?\nDisabling this might cause issues.",
-  "portalgun.config.prop.moonPortals.comment": "Can portal projectiles create a moon endpoint when fired upward into open night sky?",
-  "portalgun.config.prop.moonPortalRange.comment": "Range of the moon portal vacuum effect in blocks.\nSet to 0 to disable suction while still allowing moon endpoints.",
+  "portalgun.config.prop.moonPortals.comment": "Can portal projectiles create remote moon/earth portals when fired upward into open sky?",
+  "portalgun.config.prop.moonPortalRange.comment": "Range of celestial portal suction/repulsion in blocks.\nSet to 0 to disable vacuum forces while still allowing celestial portals.",
 
   "entity.portalgun.entity_portal": "Portal Projectile",
   "entity.EntityPortalProjectile.name": "Portal Projectile",

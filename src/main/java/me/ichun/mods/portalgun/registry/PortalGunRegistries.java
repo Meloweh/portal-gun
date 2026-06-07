@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,9 +32,16 @@ public final class PortalGunRegistries {
   public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, PortalGunMod.MOD_ID);
   public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, PortalGunMod.MOD_ID);
 
+  public static final DeferredHolder<Block, Block> MOON_ROCK = BLOCKS.register("moon_rock", () -> new Block(BlockBehaviour.Properties.of()
+      .mapColor(MapColor.SAND)
+      .sound(SoundType.STONE)
+      .strength(3.0F, 9.0F)
+      .requiresCorrectToolForDrops()));
+
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
+  public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
       .mapColor(MapColor.NONE)
@@ -104,6 +112,9 @@ public final class PortalGunRegistries {
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
       event.accept(ENDER_PEARL_DUST.get());
       event.accept(MINIATURE_BLACK_HOLE.get());
+    }
+    else if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
+      event.accept(MOON_ROCK_ITEM.get());
     }
   }
 }

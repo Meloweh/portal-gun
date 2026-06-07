@@ -8,7 +8,9 @@ import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalCrossing;
+import me.ichun.mods.portalgun.server.PortalMoonManager;
 import me.ichun.mods.portalgun.server.PortalTransform;
+import me.ichun.mods.portalgun.world.PortalGunDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -288,9 +290,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     if (!PortalGunConfig.MOON_PORTALS.get()
         || level().isClientSide()
         || getDeltaMovement().y <= 0.0D
-        || !level().dimensionType().hasSkyLight()
-        || !level().dimensionType().natural()
-        || !level().isNight()) {
+        || !canShootCelestialPortal()) {
       return false;
     }
     if (nextPosition.y < level().getMaxBuildHeight()) {
@@ -303,12 +303,24 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       return false;
     }
 
-    PortalLinkManager.registerMoonPortal(level(), portalKey, isTypeA(), getColour());
+    boolean placed = PortalMoonManager.createCelestialPortal((net.minecraft.server.level.ServerLevel) level(), portalKey, isTypeA(), getColour(),
+        portalWidth, portalHeight);
     level().playSound(null, getX(), getY(), getZ(),
-        isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get(),
-        SoundSource.BLOCKS, 0.4F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+        placed ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
+            : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
+        SoundSource.BLOCKS, placed ? 0.4F : 0.3F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
     discard();
     return true;
+  }
+
+  private boolean canShootCelestialPortal() {
+    if (!level().dimensionType().hasSkyLight()) {
+      return false;
+    }
+    if (level().dimension().equals(PortalGunDimensions.MOON)) {
+      return true;
+    }
+    return level().dimensionType().natural() && level().isNight();
   }
 
   private boolean hasExpired() {
