@@ -206,9 +206,9 @@ public class PortalGunModel {
     PartDefinition muzzle2A = addPart(root, "muzzle2A", 1, 15, -1.0F, 0.0F, -3.0F, 2, 1, 3, 11.0F, 10.0F, 1.5F, 0.0F, 0.0F, 0.0F);
     PartDefinition muzzle2B = addPart(root, "muzzle2B", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 10.5F, -1.5F, 0.7853982F, 0.0F, 0.0F);
     PartDefinition muzzle2C = addPart(root, "muzzle2C", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 12.62132F, -3.621318F, 1.570796F, 0.0F, 0.0F);
-    PartDefinition muzzle2D = addPart(root, "muzzle2D", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 15.62132F, -3.621317F, 0.7853983F, -3.141593F, -3.141593F);
+    PartDefinition muzzle2D = addPart(root, "muzzle2D", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 15.62132F, -3.621317F, -0.7853983F, -3.141593F, -3.141593F);
     PartDefinition muzzle2E = addPart(root, "muzzle2E", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 17.74264F, -1.499998F, -2.642684E-7F, -3.141593F, -3.141593F);
-    PartDefinition muzzle2F = addPart(root, "muzzle2F", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 17.74264F, 1.500001F, -0.7853986F, -3.141593F, -3.141593F);
+    PartDefinition muzzle2F = addPart(root, "muzzle2F", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 17.74264F, 1.500001F, 0.7853986F, -3.141593F, -3.141593F);
     PartDefinition muzzle2G = addPart(root, "muzzle2G", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 15.62132F, 3.621321F, -1.570796F, 0.0F, 0.0F);
     PartDefinition muzzle2H = addPart(root, "muzzle2H", 1, 15, -1.0F, -0.5F, -3.0F, 2, 1, 3, 11.0F, 12.62132F, 3.621319F, -0.7853976F, 0.0F, 0.0F);
     PartDefinition muzzle1A = addPart(root, "muzzle1A", 0, 10, -4.5F, 0.0F, -3.0F, 9, 1, 3, 12.5F, 10.5F, 1.5F, 0.0F, 0.0F, 0.0F);
@@ -273,7 +273,8 @@ public class PortalGunModel {
     this.edgeC.render(poseStack, vertexConsumer, packedLight, packedOverlay);
     this.edgeD.render(poseStack, vertexConsumer, packedLight, packedOverlay);
     this.edgeE.render(poseStack, vertexConsumer, packedLight, packedOverlay);
-    this.edgeF.render(poseStack, vertexConsumer, packedLight, packedOverlay);
+    // Temporarily disabled: this migrated ring segment renders as a rogue rectangle.
+    // this.edgeF.render(poseStack, vertexConsumer, packedLight, packedOverlay);
     this.edgeG.render(poseStack, vertexConsumer, packedLight, packedOverlay);
     this.edgeH.render(poseStack, vertexConsumer, packedLight, packedOverlay);
     this.innerBlock.render(poseStack, vertexConsumer, packedLight, packedOverlay);
