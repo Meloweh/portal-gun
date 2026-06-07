@@ -1,6 +1,6 @@
 # Portal 1.21.1 Migration Notes
 
-The `temp/working_portals` reference is Immersive Portals for NeoForge 1.21.1. It is not a small rendering utility; its portal correctness comes from several coupled systems. The PortalGun port should migrate those ideas in controlled standalone slices instead of adding Immersive Portals as a dependency.
+The Immersive Portals reference project has been migrated into this standalone tree in controlled slices. Keep future work inside this project; do not reintroduce local reference-project dependencies.
 
 ## Already Applied
 
