@@ -167,8 +167,8 @@ public class PortalGunModel {
   public static LayerDefinition createLayer() {
     MeshDefinition mesh = new MeshDefinition();
     PartDefinition root = mesh.getRoot();
-    PartDefinition claw2 = addPart(root, "claw2", 2, 16, -0.5F, 0.0F, -1.0F, 1, 1, 2, 9.0F, 20.0F, 5.0F, -0.7853982F, 3.141593F, 3.141593F);
-    PartDefinition claw3 = addPart(root, "claw3", 2, 16, -0.5F, 0.0F, -1.0F, 1, 1, 2, 9.0F, 20.0F, -5.0F, 0.7853982F, 3.141593F, 3.141593F);
+    PartDefinition claw2 = addPart(root, "claw2", 2, 16, -0.5F, 0.0F, -1.0F, 1, 1, 2, 9.0F, 20.0F, 5.0F, 0.7853982F, 3.141593F, 3.141593F);
+    PartDefinition claw3 = addPart(root, "claw3", 2, 16, -0.5F, 0.0F, -1.0F, 1, 1, 2, 9.0F, 20.0F, -5.0F, -0.7853982F, 3.141593F, 3.141593F);
     PartDefinition block = addPart(root, "block", 0, 35, -8.0F, -5.0F, -4.5F, 16, 10, 9, -12.0F, 14.0F, 0.0F, 0.0F, 0.0F, 0.0F);
     PartDefinition block2 = addPart(root, "block2", 1, 36, -8.0F, -0.5F, -4.0F, 16, 1, 8, -12.0F, 8.5F, 0.0F, 0.0F, 0.0F, 0.0F);
     PartDefinition block3 = addPart(root, "block3", 2, 37, -8.0F, -0.5F, -3.5F, 16, 1, 7, -12.0F, 19.5F, 0.0F, 0.0F, 0.0F, 0.0F);
