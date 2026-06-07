@@ -11,11 +11,10 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public class PortalProjectileRenderer extends EntityRenderer<PortalProjectile> {
-  private static final float SIZE_SCALE = 0.45F;
+  private static final float SIZE_SCALE = 0.27F;
 
   public PortalProjectileRenderer(EntityRendererProvider.Context context) {
     super(context);
@@ -25,8 +24,6 @@ public class PortalProjectileRenderer extends EntityRenderer<PortalProjectile> {
   @Override
   public void render(PortalProjectile projectile, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
     poseStack.pushPose();
-    Vec3 renderOffset = projectile.getRenderOffset(partialTick);
-    poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
 
     int colour = projectile.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;

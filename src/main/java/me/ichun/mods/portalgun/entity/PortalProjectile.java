@@ -60,11 +60,19 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
 
     Vec3 eye = player.getEyePosition();
     Vec3 look = player.getLookAngle().normalize();
+    Vec3 muzzle = eye.add(getMuzzleRenderOffset(player, stack, look));
+    Vec3 target = eye.add(look.scale(Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get())));
+    Vec3 initialMovement = target.subtract(muzzle);
+    if (initialMovement.lengthSqr() < 1.0E-7D) {
+      initialMovement = look;
+    }
+    initialMovement = initialMovement.normalize().scale(SPEED);
+
     projectile.spawnPosition = eye;
-    projectile.renderOffset = getMuzzleRenderOffset(player, stack, look);
-    projectile.setPos(eye.x, eye.y - 0.1D, eye.z);
-    projectile.setDeltaMovement(look.scale(SPEED));
-    projectile.setRot(player.getYRot(), player.getXRot());
+    projectile.renderOffset = Vec3.ZERO;
+    projectile.setPos(muzzle.x, muzzle.y, muzzle.z);
+    projectile.setDeltaMovement(initialMovement);
+    projectile.updateRotationFromMotion(initialMovement);
     level.addFreshEntity(projectile);
   }
 
@@ -412,7 +420,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       right = right.scale(-1.0D);
     }
 
-    return look.scale(0.28D).add(right.scale(0.42D)).add(0.0D, -0.32D, 0.0D);
+    return look.scale(0.28D).add(right.scale(0.34D)).add(0.0D, -0.38D, 0.0D);
   }
 
   private static boolean isHeldInRightHand(Player player, ItemStack stack) {
