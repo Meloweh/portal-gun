@@ -141,7 +141,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     if (hit.getType() == HitResult.Type.BLOCK) {
       setPos(hit.getLocation());
       setDeltaMovement(Vec3.ZERO);
-      handleBlockHit((BlockHitResult) hit);
+      handleBlockHit((BlockHitResult) hit, movement);
       impactTicks = 2;
       return;
     }
@@ -233,12 +233,12 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     return true;
   }
 
-  private void handleBlockHit(BlockHitResult hit) {
+  private void handleBlockHit(BlockHitResult hit, Vec3 impactMovement) {
     if (level().isClientSide()) {
       return;
     }
 
-    boolean placed = placePlaceholderPortal(hit);
+    boolean placed = placePlaceholderPortal(hit, impactMovement);
     level().playSound(null, blockPosition(), placed
             ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
             : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
@@ -279,7 +279,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
         || spawnPosition.distanceToSqr(position()) > maxDistanceWithMargin * maxDistanceWithMargin;
   }
 
-  private boolean placePlaceholderPortal(BlockHitResult hit) {
+  private boolean placePlaceholderPortal(BlockHitResult hit, Vec3 impactMovement) {
     Direction face = hit.getDirection();
     BlockPos surfacePos = hit.getBlockPos();
     BlockState surface = level().getBlockState(surfacePos);
@@ -287,7 +287,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       return false;
     }
 
-    Direction extension = face.getAxis().isVertical() ? horizontalDirectionFromMotion() : Direction.UP;
+    Direction extension = face.getAxis().isVertical() ? horizontalDirectionFromMotion(impactMovement) : Direction.UP;
     int width = Math.max(1, portalWidth);
     int height = Math.max(2, portalHeight);
     PortalCandidate candidate = findPortalPlacement(surfacePos, hit.getLocation(), face, extension, width, height);
@@ -368,8 +368,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     return state.isAir() || state.getCollisionShape(level(), pos).isEmpty() || state.is(PortalGunRegistries.PORTAL_BLOCK.get());
   }
 
-  private Direction horizontalDirectionFromMotion() {
-    Vec3 movement = getDeltaMovement();
+  private Direction horizontalDirectionFromMotion(Vec3 movement) {
     if (Math.abs(movement.x) > Math.abs(movement.z)) {
       return movement.x >= 0.0D ? Direction.EAST : Direction.WEST;
     }
