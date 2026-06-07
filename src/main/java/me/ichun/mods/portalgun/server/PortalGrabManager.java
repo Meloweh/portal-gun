@@ -41,7 +41,7 @@ public final class PortalGrabManager {
   private static final double TRACE_DISTANCE = 5.0D;
   private static final double BASE_GRAB_DISTANCE = 3.15D;
   private static final double MAX_GRAB_DISTANCE = 6.0D;
-  private static final double GRAB_TOLERANCE = 5.0D;
+  private static final double GRIP_BREAK_DISTANCE = 3.0D;
   private static final double BLOCK_GRAB_MOVE_FACTOR = 1.0D;
   private static final double ENTITY_GRAB_MOVE_FACTOR = 0.95D;
   private static final double BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD = 0.075D;
@@ -102,7 +102,10 @@ public final class PortalGrabManager {
         continue;
       }
 
-      updateGrab(grab);
+      if (!updateGrab(grab)) {
+        releaseGrab(grab, false);
+        iterator.remove();
+      }
     }
   }
 
@@ -268,20 +271,15 @@ public final class PortalGrabManager {
         || target.isRemoved()
         || !target.isAlive()
         || !PortalGunItem.isPortalGun(getHeldPortalGun(player))
-        || target.level() != player.level()
-        || target.getBoundingBox().getCenter().distanceTo(getGrabFocus(player, grab.distance())) > GRAB_TOLERANCE * 1.25D;
+        || target.level() != player.level();
   }
 
-  private static void updateGrab(GrabState grab) {
+  private static boolean updateGrab(GrabState grab) {
     Entity target = grab.target();
     Vec3 focus = getGrabFocus(grab.player(), grab.distance());
     Vec3 focusMotion = grab.lastFocus() == null ? Vec3.ZERO : focus.subtract(grab.lastFocus());
     grab.setLastFocus(focus);
     grab.setLastFocusMotion(focusMotion);
-
-    if (target.getBoundingBox().getCenter().distanceTo(focus) > GRAB_TOLERANCE) {
-      target.teleportTo(grab.player().getX(), grab.player().getY(), grab.player().getZ());
-    }
 
     Vec3 requestedMotion = motionToFocus(target, focus);
     double moveFactor = grab.blockEntity() ? BLOCK_GRAB_MOVE_FACTOR : ENTITY_GRAB_MOVE_FACTOR;
@@ -304,6 +302,7 @@ public final class PortalGrabManager {
       fallingBlock.setYRot(grab.player().getYRot());
       fallingBlock.yRotO = fallingBlock.getYRot();
     }
+    return target.getBoundingBox().getCenter().distanceTo(focus) <= GRIP_BREAK_DISTANCE;
   }
 
   private static Vec3 getGrabFocus(ServerPlayer player, double distance) {
