@@ -1,6 +1,7 @@
 package me.ichun.mods.portalgun.server;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -15,6 +16,7 @@ import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalCrossing;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -25,6 +27,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,15 +35,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class PortalGrabManager {
   private static final Map<UUID, GrabState> ACTIVE_GRABS = new HashMap<>();
   private static final double TRACE_DISTANCE = 5.0D;
-  private static final double BASE_GRAB_DISTANCE = 3.5D;
+  private static final double BASE_GRAB_DISTANCE = 3.15D;
   private static final double MAX_GRAB_DISTANCE = 6.0D;
   private static final double GRAB_TOLERANCE = 5.0D;
-  private static final double IMMEDIATE_MOVE_FACTOR = 0.75D;
+  private static final double BLOCK_GRAB_MOVE_FACTOR = 1.0D;
+  private static final double ENTITY_GRAB_MOVE_FACTOR = 0.95D;
   private static final double BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD = 0.075D;
+  private static final double COLLISION_EPSILON = 1.0E-6D;
+  private static final double RELEASE_SNAP_CONTACT_EPSILON = 0.025D;
   private static final double PORTAL_EXIT_TRACE_NUDGE = 0.05D;
   private static final int MAX_PORTAL_TRACE_DEPTH = 5;
 
@@ -70,9 +77,14 @@ public final class PortalGrabManager {
     GrabState grab = new GrabState(player, target.entity(), target.blockEntity(), distance);
     ACTIVE_GRABS.put(player.getUUID(), grab);
     target.entity().setNoGravity(true);
+    target.entity().noPhysics = target.blockEntity();
     target.entity().setDeltaMovement(Vec3.ZERO);
     target.entity().hasImpulse = true;
-    PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGrabStatusPacket(player.getId(), true));
+    if (target.blockEntity()) {
+      target.entity().setYRot(player.getYRot());
+      target.entity().yRotO = target.entity().getYRot();
+    }
+    PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGrabStatusPacket(player.getId(), target.entity().getId(), (float) distance, target.blockEntity(), true));
     play(player, PortalGunRegistries.OBJECT_USE_START.get());
     return true;
   }
@@ -273,18 +285,25 @@ public final class PortalGrabManager {
     }
 
     Vec3 requestedMotion = motionToFocus(target, focus);
-    Vec3 immediateMove = requestedMotion.scale(IMMEDIATE_MOVE_FACTOR);
+    double moveFactor = grab.blockEntity() ? BLOCK_GRAB_MOVE_FACTOR : ENTITY_GRAB_MOVE_FACTOR;
+    Vec3 immediateMove = requestedMotion.scale(moveFactor);
+    if (grab.blockEntity()) {
+      target.noPhysics = true;
+      immediateMove = collideGrabbedBlock(target, immediateMove);
+    }
     target.move(MoverType.SELF, immediateMove);
 
     Vec3 residualMotion = motionToFocus(target, focus);
-    grab.setLastGrabMotion(residualMotion);
-    target.setDeltaMovement(residualMotion);
+    grab.setLastGrabMotion(grab.blockEntity() ? immediateMove : residualMotion);
+    target.setDeltaMovement(grab.blockEntity() ? Vec3.ZERO : residualMotion);
     target.resetFallDistance();
     target.setOnGround(false);
     target.hasImpulse = true;
     if (target instanceof FallingBlockEntity fallingBlock) {
       fallingBlock.time = 1;
       fallingBlock.setNoGravity(true);
+      fallingBlock.setYRot(grab.player().getYRot());
+      fallingBlock.yRotO = fallingBlock.getYRot();
     }
   }
 
@@ -296,6 +315,135 @@ public final class PortalGrabManager {
     return focus.subtract(target.getBoundingBox().getCenter());
   }
 
+  private static Vec3 collideGrabbedBlock(Entity target, Vec3 motion) {
+    if (motion.lengthSqr() <= COLLISION_EPSILON) {
+      return Vec3.ZERO;
+    }
+
+    List<VoxelShape> entityCollisions = List.of();
+    Vec3 collidedMotion = Entity.collideBoundingBox(target, motion, target.getBoundingBox(), target.level(), entityCollisions);
+    if (collidedMotion.lengthSqr() <= COLLISION_EPSILON || isBlockCollisionFree(target, collidedMotion)) {
+      return collidedMotion;
+    }
+
+    double low = 0.0D;
+    double high = 1.0D;
+    for (int i = 0; i < 8; i++) {
+      double mid = (low + high) * 0.5D;
+      Vec3 testMotion = motion.scale(mid);
+      if (isBlockCollisionFree(target, testMotion)) {
+        low = mid;
+      }
+      else {
+        high = mid;
+      }
+    }
+    return motion.scale(low);
+  }
+
+  private static boolean isBlockCollisionFree(Entity target, Vec3 motion) {
+    return target.level().noBlockCollision(target, target.getBoundingBox().move(motion).deflate(COLLISION_EPSILON));
+  }
+
+  private static void moveGrabbedBlockToNearestFreeSpot(Entity target) {
+    if (isBlockCollisionFree(target, Vec3.ZERO)) {
+      return;
+    }
+
+    double[] horizontalOffsets = {0.0D, 0.25D, -0.25D, 0.5D, -0.5D, 0.75D, -0.75D, 1.0D, -1.0D};
+    for (double y = 0.0D; y <= 1.5D; y += 0.25D) {
+      for (double x : horizontalOffsets) {
+        for (double z : horizontalOffsets) {
+          Vec3 offset = new Vec3(x, y, z);
+          if (isBlockCollisionFree(target, offset)) {
+            target.move(MoverType.SELF, offset);
+            target.setDeltaMovement(Vec3.ZERO);
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean trySnapReleasedBlockAtRelease(FallingBlockEntity block) {
+    if (!isTouchingSnapSurface(block)) {
+      return false;
+    }
+
+    Optional<BlockPos> snapPosition = findReleasedBlockSnapPosition(block);
+    if (snapPosition.isEmpty()) {
+      return false;
+    }
+
+    if (block.level().setBlock(snapPosition.get(), block.getBlockState(), 3)) {
+      block.discard();
+      return true;
+    }
+    return false;
+  }
+
+  private static boolean isTouchingSnapSurface(FallingBlockEntity block) {
+    AABB contactBox = block.getBoundingBox().inflate(RELEASE_SNAP_CONTACT_EPSILON);
+    for (VoxelShape collision : block.level().getBlockCollisions(block, contactBox)) {
+      if (!collision.isEmpty() && collision.bounds().intersects(contactBox)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static Optional<BlockPos> findReleasedBlockSnapPosition(FallingBlockEntity block) {
+    ServerLevel level = (ServerLevel) block.level();
+    BlockState state = block.getBlockState();
+    Vec3 center = block.getBoundingBox().getCenter();
+    List<BlockPos> candidates = new ArrayList<>();
+    addSnapCandidates(candidates, block.blockPosition());
+    addSnapCandidates(candidates, BlockPos.containing(center.x, center.y, center.z));
+    candidates.sort(Comparator.comparingDouble(pos -> Vec3.atCenterOf(pos).distanceToSqr(center)));
+
+    for (BlockPos candidate : candidates) {
+      if (canSnapReleasedBlockTo(level, candidate, state)) {
+        return Optional.of(candidate);
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static void addSnapCandidates(List<BlockPos> candidates, BlockPos origin) {
+    for (int x = -1; x <= 1; x++) {
+      for (int y = -1; y <= 1; y++) {
+        for (int z = -1; z <= 1; z++) {
+          BlockPos candidate = origin.offset(x, y, z);
+          if (!candidates.contains(candidate)) {
+            candidates.add(candidate);
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean canSnapReleasedBlockTo(ServerLevel level, BlockPos pos, BlockState state) {
+    BlockState existing = level.getBlockState(pos);
+    if (!existing.canBeReplaced(new DirectionalPlaceContext(level, pos, Direction.DOWN, ItemStack.EMPTY, Direction.UP))) {
+      return false;
+    }
+    if (!state.canSurvive(level, pos)) {
+      return false;
+    }
+    if (!level.noBlockCollision(null, new AABB(pos).deflate(COLLISION_EPSILON))) {
+      return false;
+    }
+
+    for (Direction direction : Direction.values()) {
+      BlockPos supportPos = pos.relative(direction);
+      BlockState support = level.getBlockState(supportPos);
+      if (support.isFaceSturdy(level, supportPos, direction.getOpposite())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private static void releaseGrab(GrabState grab, boolean throwOnRelease) {
     Entity target = grab.target();
     if (!target.isRemoved()) {
@@ -303,25 +451,36 @@ public final class PortalGrabManager {
       Vec3 releaseMotion = Vec3.ZERO;
       if (throwOnRelease) {
         if (grab.blockEntity()) {
-          releaseMotion = grab.lastFocusMotion().length() > BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD ? currentMotion : Vec3.ZERO;
+          releaseMotion = grab.lastFocusMotion().length() > BLOCK_RELEASE_FOCUS_MOTION_THRESHOLD ? grab.lastGrabMotion() : Vec3.ZERO;
         }
         else {
           releaseMotion = currentMotion.length() > grab.lastGrabMotion().length() ? currentMotion : grab.lastGrabMotion();
         }
       }
 
-      target.setNoGravity(false);
-      target.setDeltaMovement(releaseMotion);
-      target.setOnGround(false);
-      target.resetFallDistance();
-      target.hasImpulse = true;
-      if (target instanceof FallingBlockEntity fallingBlock) {
-        fallingBlock.time = 1;
+      boolean snappedBlock = false;
+      if (grab.blockEntity() && target instanceof FallingBlockEntity fallingBlock) {
+        fallingBlock.dropItem = true;
+        snappedBlock = trySnapReleasedBlockAtRelease(fallingBlock);
+        if (!snappedBlock) {
+          moveGrabbedBlockToNearestFreeSpot(target);
+        }
+      }
+      if (!snappedBlock) {
+        target.setNoGravity(false);
+        target.noPhysics = false;
+        target.setDeltaMovement(releaseMotion);
+        target.setOnGround(false);
+        target.resetFallDistance();
+        target.hasImpulse = true;
+        if (target instanceof FallingBlockEntity fallingBlock) {
+          fallingBlock.time = 1;
+        }
       }
     }
 
     play(grab.player(), PortalGunRegistries.OBJECT_USE_STOP.get());
-    PortalGunNetwork.sendToTrackingAndSelf(grab.player(), new PortalGrabStatusPacket(grab.player().getId(), false));
+    PortalGunNetwork.sendToTrackingAndSelf(grab.player(), new PortalGrabStatusPacket(grab.player().getId(), target.getId(), (float) grab.distance(), grab.blockEntity(), false));
   }
 
   private static ItemStack getHeldPortalGun(ServerPlayer player) {

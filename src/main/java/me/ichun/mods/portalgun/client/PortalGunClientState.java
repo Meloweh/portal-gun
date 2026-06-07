@@ -3,6 +3,7 @@ package me.ichun.mods.portalgun.client;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import me.ichun.mods.portalgun.PortalGunMod;
@@ -11,8 +12,13 @@ import me.ichun.mods.portalgun.network.PortalGunActionPacket;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,8 +32,12 @@ public final class PortalGunClientState {
 
   private static final Set<String> AVAILABLE_PORTALS = new HashSet<>();
   private static final Map<Integer, AnimationState> ENTITY_ANIMATIONS = new HashMap<>();
+  private static final Map<Integer, ClientGrabState> CLIENT_GRABS = new HashMap<>();
   private static final AnimationState FALLBACK_ANIMATION = new AnimationState();
   private static final ThreadLocal<LivingEntity> RENDERING_ENTITY = new ThreadLocal<>();
+  private static final double CLIENT_BLOCK_GRAB_MOVE_FACTOR = 1.0D;
+  private static final double CLIENT_ENTITY_GRAB_MOVE_FACTOR = 0.95D;
+  private static final double COLLISION_EPSILON = 1.0E-6D;
 
   private PortalGunClientState() {}
 
@@ -58,6 +68,7 @@ public final class PortalGunClientState {
       entry.getValue().tick();
     }
     FALLBACK_ANIMATION.tick();
+    tickClientGrabs(minecraft);
   }
 
   public static void setPortalAvailable(String portalKey, boolean available) {
@@ -73,6 +84,7 @@ public final class PortalGunClientState {
   public static void clearPortalAvailability() {
     AVAILABLE_PORTALS.clear();
     ENTITY_ANIMATIONS.clear();
+    CLIENT_GRABS.clear();
     FALLBACK_ANIMATION.reset();
     RENDERING_ENTITY.remove();
   }
@@ -83,6 +95,19 @@ public final class PortalGunClientState {
 
   public static void setGrabLoopActive(int entityId, boolean active) {
     stateFor(entityId).grabLoopActive = active;
+  }
+
+  public static void setGrabStatus(int entityId, int targetId, float distance, boolean blockEntity, boolean active) {
+    stateFor(entityId).grabLoopActive = active;
+    if (active) {
+      CLIENT_GRABS.put(entityId, new ClientGrabState(targetId, distance, blockEntity));
+    }
+    else {
+      ClientGrabState grab = CLIENT_GRABS.remove(entityId);
+      if (grab != null) {
+        releaseClientGrab(grab);
+      }
+    }
   }
 
   public static boolean isGrabLoopActive() {
@@ -223,6 +248,104 @@ public final class PortalGunClientState {
     }
     return ENTITY_ANIMATIONS.computeIfAbsent(entityId, ignored -> new AnimationState());
   }
+
+  public static boolean isClientPredictedGrabbedBlock(Entity entity) {
+    if (!(entity instanceof FallingBlockEntity) || !entity.isNoGravity()) {
+      return false;
+    }
+    for (ClientGrabState grab : CLIENT_GRABS.values()) {
+      if (grab.blockEntity && grab.targetId == entity.getId()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static void tickClientGrabs(Minecraft minecraft) {
+    if (minecraft.level == null) {
+      CLIENT_GRABS.clear();
+      return;
+    }
+
+    Iterator<Map.Entry<Integer, ClientGrabState>> iterator = CLIENT_GRABS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      Map.Entry<Integer, ClientGrabState> entry = iterator.next();
+      Entity grabberEntity = minecraft.level.getEntity(entry.getKey());
+      Entity target = minecraft.level.getEntity(entry.getValue().targetId);
+      if (!(grabberEntity instanceof LivingEntity grabber) || target == null || target.isRemoved()) {
+        continue;
+      }
+
+      updateClientGrab(grabber, target, entry.getValue());
+    }
+  }
+
+  private static void updateClientGrab(LivingEntity grabber, Entity target, ClientGrabState grab) {
+    Vec3 focus = grabber.getEyePosition().add(grabber.getLookAngle().normalize().scale(grab.distance));
+    Vec3 requestedMotion = focus.subtract(target.getBoundingBox().getCenter());
+    double moveFactor = grab.blockEntity ? CLIENT_BLOCK_GRAB_MOVE_FACTOR : CLIENT_ENTITY_GRAB_MOVE_FACTOR;
+
+    target.setNoGravity(true);
+    if (grab.blockEntity) {
+      target.noPhysics = true;
+      target.yRotO = target.getYRot();
+      target.setYRot(grabber.getYRot());
+      requestedMotion = collideGrabbedBlock(target, requestedMotion);
+    }
+
+    target.move(MoverType.SELF, requestedMotion.scale(moveFactor));
+    Vec3 residualMotion = focus.subtract(target.getBoundingBox().getCenter());
+    target.setDeltaMovement(grab.blockEntity ? Vec3.ZERO : residualMotion);
+    target.resetFallDistance();
+    target.setOnGround(false);
+    target.hasImpulse = true;
+    if (target instanceof FallingBlockEntity fallingBlock) {
+      fallingBlock.time = 1;
+    }
+  }
+
+  private static Vec3 collideGrabbedBlock(Entity target, Vec3 motion) {
+    if (motion.lengthSqr() <= COLLISION_EPSILON) {
+      return Vec3.ZERO;
+    }
+
+    List<VoxelShape> entityCollisions = List.of();
+    Vec3 collidedMotion = Entity.collideBoundingBox(target, motion, target.getBoundingBox(), target.level(), entityCollisions);
+    if (collidedMotion.lengthSqr() <= COLLISION_EPSILON || isBlockCollisionFree(target, collidedMotion)) {
+      return collidedMotion;
+    }
+
+    double low = 0.0D;
+    double high = 1.0D;
+    for (int i = 0; i < 8; i++) {
+      double mid = (low + high) * 0.5D;
+      Vec3 testMotion = motion.scale(mid);
+      if (isBlockCollisionFree(target, testMotion)) {
+        low = mid;
+      }
+      else {
+        high = mid;
+      }
+    }
+    return motion.scale(low);
+  }
+
+  private static boolean isBlockCollisionFree(Entity target, Vec3 motion) {
+    return target.level().noBlockCollision(target, target.getBoundingBox().move(motion).deflate(COLLISION_EPSILON));
+  }
+
+  private static void releaseClientGrab(ClientGrabState grab) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (minecraft.level == null) {
+      return;
+    }
+    Entity target = minecraft.level.getEntity(grab.targetId);
+    if (target != null && grab.blockEntity) {
+      target.noPhysics = false;
+    }
+  }
+
+  private record ClientGrabState(int targetId, float distance, boolean blockEntity) {}
 
   private static final class AnimationState {
     private boolean grabLoopActive;
