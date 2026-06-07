@@ -9,6 +9,7 @@ import me.ichun.mods.portalgun.network.PortalGunNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -108,7 +109,23 @@ public final class PortalGunClientInputEvents {
 
   private static void send(PortalGunActionPacket.Action action) {
     PortalGunClientState.applyLocalAction(lastPortalGunStack, action);
-    PortalGunNetwork.sendToServer(new PortalGunActionPacket(action));
+    PortalGunNetwork.sendToServer(createActionPacket(action));
+  }
+
+  private static PortalGunActionPacket createActionPacket(PortalGunActionPacket.Action action) {
+    if (action != PortalGunActionPacket.Action.SHOOT_BLUE && action != PortalGunActionPacket.Action.SHOOT_ORANGE) {
+      return new PortalGunActionPacket(action);
+    }
+
+    Minecraft minecraft = Minecraft.getInstance();
+    LocalPlayer player = minecraft.player;
+    if (player == null) {
+      return new PortalGunActionPacket(action);
+    }
+
+    Vec3 aimOrigin = player.getEyePosition(1.0F);
+    Vec3 aimDirection = player.getViewVector(1.0F);
+    return new PortalGunActionPacket(action, aimOrigin, aimDirection);
   }
 
   private static void clearResetState() {

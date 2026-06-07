@@ -51,6 +51,10 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
   }
 
   public static void shoot(Level level, Player player, ItemStack stack, boolean typeA) {
+    shoot(level, player, stack, typeA, player.getEyePosition(), player.getLookAngle());
+  }
+
+  public static void shoot(Level level, Player player, ItemStack stack, boolean typeA, Vec3 requestedAimOrigin, Vec3 requestedAimDirection) {
     PortalProjectile projectile = new PortalProjectile(PortalGunRegistries.PORTAL_PROJECTILE.get(), level);
     projectile.portalWidth = PortalGunItem.getPortalWidth(stack);
     projectile.portalHeight = PortalGunItem.getPortalHeight(stack);
@@ -58,22 +62,48 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     projectile.entityData.set(COLOUR, PortalGunItem.getPortalColour(stack, typeA));
     projectile.entityData.set(TYPE_A, typeA);
 
-    Vec3 eye = player.getEyePosition();
-    Vec3 look = player.getLookAngle().normalize();
-    Vec3 muzzle = eye.add(getMuzzleRenderOffset(player, stack, look));
-    Vec3 target = eye.add(look.scale(Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get())));
-    Vec3 initialMovement = target.subtract(muzzle);
+    Vec3 serverEye = player.getEyePosition();
+    Vec3 look = sanitizeAimDirection(requestedAimDirection, player.getLookAngle());
+    Vec3 aimOrigin = sanitizeAimOrigin(requestedAimOrigin, serverEye);
+    Vec3 muzzle = serverEye.add(getMuzzleRenderOffset(player, stack, look));
+    Vec3 target = findCursorAimTarget(level, player, aimOrigin, look);
+    Vec3 initialMovement = target.subtract(aimOrigin);
     if (initialMovement.lengthSqr() < 1.0E-7D) {
       initialMovement = look;
     }
     initialMovement = initialMovement.normalize().scale(SPEED);
 
-    projectile.spawnPosition = eye;
-    projectile.renderOffset = Vec3.ZERO;
-    projectile.setPos(muzzle.x, muzzle.y, muzzle.z);
+    projectile.spawnPosition = aimOrigin;
+    projectile.renderOffset = muzzle.subtract(aimOrigin);
+    projectile.setPos(aimOrigin.x, aimOrigin.y, aimOrigin.z);
     projectile.setDeltaMovement(initialMovement);
     projectile.updateRotationFromMotion(initialMovement);
     level.addFreshEntity(projectile);
+  }
+
+  private static Vec3 sanitizeAimOrigin(Vec3 aimOrigin, Vec3 fallback) {
+    if (!isFinite(aimOrigin) || aimOrigin.distanceToSqr(fallback) > 9.0D) {
+      return fallback;
+    }
+    return aimOrigin;
+  }
+
+  private static Vec3 sanitizeAimDirection(Vec3 aimDirection, Vec3 fallback) {
+    Vec3 direction = isFinite(aimDirection) && aimDirection.lengthSqr() > 1.0E-7D ? aimDirection : fallback;
+    if (!isFinite(direction) || direction.lengthSqr() < 1.0E-7D) {
+      return new Vec3(0.0D, 0.0D, 1.0D);
+    }
+    return direction.normalize();
+  }
+
+  private static boolean isFinite(Vec3 vec) {
+    return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
+  }
+
+  private static Vec3 findCursorAimTarget(Level level, Player player, Vec3 eye, Vec3 look) {
+    Vec3 farTarget = eye.add(look.scale(Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get())));
+    HitResult hit = level.clip(new ClipContext(eye, farTarget, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+    return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : farTarget;
   }
 
   public int getColour() {
@@ -85,7 +115,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
   }
 
   public Vec3 getRenderOffset(float partialTick) {
-    if (impactTicks > 0 || renderOffset == Vec3.ZERO) {
+    if (impactTicks > 0 || renderOffset.lengthSqr() < 1.0E-7D) {
       return Vec3.ZERO;
     }
 

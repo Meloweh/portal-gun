@@ -10,19 +10,21 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 public final class PortalGunServerActions {
   private PortalGunServerActions() {}
 
-  public static void handle(ServerPlayer player, PortalGunActionPacket.Action action) {
+  public static void handle(ServerPlayer player, PortalGunActionPacket packet) {
     ItemStack stack = getHeldPortalGun(player);
     if (stack.isEmpty()) {
       return;
     }
 
+    PortalGunActionPacket.Action action = packet.action();
     switch (action) {
-      case SHOOT_BLUE -> shoot(player, stack, true);
-      case SHOOT_ORANGE -> shoot(player, stack, false);
+      case SHOOT_BLUE -> shoot(player, stack, true, packet.aimOrigin(), packet.aimDirection());
+      case SHOOT_ORANGE -> shoot(player, stack, false, packet.aimOrigin(), packet.aimDirection());
       case RESET_BOTH -> reset(player, stack, null);
       case RESET_BLUE -> reset(player, stack, true);
       case RESET_ORANGE -> reset(player, stack, false);
@@ -46,13 +48,13 @@ public final class PortalGunServerActions {
     return PortalGunItem.isPortalGun(offHand) ? offHand : ItemStack.EMPTY;
   }
 
-  private static void shoot(ServerPlayer player, ItemStack stack, boolean typeA) {
+  private static void shoot(ServerPlayer player, ItemStack stack, boolean typeA, Vec3 aimOrigin, Vec3 aimDirection) {
     if (player.getCooldowns().isOnCooldown(stack.getItem())) {
       return;
     }
 
     PortalGunItem.ensureTags(stack, player);
-    PortalProjectile.shoot(player.level(), player, stack, typeA);
+    PortalProjectile.shoot(player.level(), player, stack, typeA, aimOrigin, aimDirection);
     PortalGunItem.setLastFired(stack, typeA);
     player.getInventory().setChanged();
     player.getCooldowns().addCooldown(stack.getItem(), 4);
