@@ -6,6 +6,9 @@
   "mixins": [
     "BlockCollisionsMixin"
   ],
+  "client": [
+    "ItemInHandLayerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

@@ -72,7 +72,7 @@ public final class PortalGrabManager {
     target.entity().setNoGravity(true);
     target.entity().setDeltaMovement(Vec3.ZERO);
     target.entity().hasImpulse = true;
-    PortalGunNetwork.sendToPlayer(player, new PortalGrabStatusPacket(true));
+    PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGrabStatusPacket(player.getId(), true));
     play(player, PortalGunRegistries.OBJECT_USE_START.get());
     return true;
   }
@@ -321,7 +321,7 @@ public final class PortalGrabManager {
     }
 
     play(grab.player(), PortalGunRegistries.OBJECT_USE_STOP.get());
-    PortalGunNetwork.sendToPlayer(grab.player(), new PortalGrabStatusPacket(false));
+    PortalGunNetwork.sendToTrackingAndSelf(grab.player(), new PortalGrabStatusPacket(grab.player().getId(), false));
   }
 
   private static ItemStack getHeldPortalGun(ServerPlayer player) {

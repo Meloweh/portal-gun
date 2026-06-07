@@ -14,9 +14,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 import java.util.Random;
 
@@ -39,12 +41,16 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
     boolean firstPerson = isFirstPerson(displayContext);
     boolean entityView = isEntityView(displayContext);
-    boolean holdingGrabbedObject = entityView && PortalGunClientState.isGrabLoopActive();
-    float grabPoseProgress = entityView ? PortalGunClientState.getGrabPoseProgress(partialTick) : 0.0F;
+    LivingEntity holder = PortalGunClientState.getRenderingEntity();
+    boolean holdingGrabbedObject = entityView && PortalGunClientState.isGrabLoopActive(holder);
+    float grabPoseProgress = entityView ? PortalGunClientState.getGrabPoseProgress(holder, partialTick) : 0.0F;
     boolean grabPoseVisible = entityView && (holdingGrabbedObject || grabPoseProgress > 0.0F);
-    float firingOffset = Math.max(firstPerson ? PortalGunClientState.getFiringOffset(partialTick) : 0.0F, grabPoseProgress);
+    float firingOffset = Math.max(entityView ? PortalGunClientState.getFiringOffset(holder, partialTick) : 0.0F, grabPoseProgress);
     if (firstPerson) {
-      applyFirstPersonAnimation(displayContext, poseStack, firingOffset, partialTick, grabPoseProgress);
+      applyFirstPersonAnimation(displayContext, poseStack, firingOffset, holder, partialTick, grabPoseProgress);
+    }
+    else if (entityView) {
+      applyThirdPersonShake(displayContext, poseStack, holder, partialTick);
     }
 
     VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
@@ -52,7 +58,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     this.model.renderBase(poseStack, base, packedLight, overlay);
 
     poseStack.pushPose();
-    if (firstPerson) {
+    if (entityView) {
       poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
     }
     this.model.renderBarrel(poseStack, base, packedLight, overlay);
@@ -69,7 +75,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     this.model.renderTube(poseStack, tube, packedLight, overlay);
 
     if (holdingGrabbedObject) {
-      renderGrabElectricEffect(poseStack, bufferSource.getBuffer(RenderType.lightning()), partialTick, firstPerson, grabPoseProgress);
+      renderGrabElectricEffect(poseStack, bufferSource.getBuffer(RenderType.lightning()), holder, firstPerson, grabPoseProgress, firingOffset);
     }
 
     poseStack.popPose();
@@ -137,70 +143,157 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         || displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
   }
 
-  private static void applyFirstPersonAnimation(ItemDisplayContext displayContext, PoseStack poseStack, float firingOffset, float partialTick, float grabPoseProgress) {
-    float side = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ? -1.0F : 1.0F;
+  private static void applyFirstPersonAnimation(ItemDisplayContext displayContext, PoseStack poseStack, float firingOffset, LivingEntity holder, float partialTick, float grabPoseProgress) {
+    float side = isLeftHand(displayContext) ? -1.0F : 1.0F;
     if (grabPoseProgress > 0.0F) {
       poseStack.translate(-0.2F * grabPoseProgress, 0.0F, 0.0F);
     }
 
     poseStack.mulPose(Axis.YP.rotationDegrees(-5.0F * side * firingOffset));
     poseStack.mulPose(Axis.ZP.rotationDegrees(-10.0F * firingOffset));
+    applyGrabFailShake(displayContext, poseStack, holder, partialTick, 1.0F);
+  }
 
-    float grabFailShake = PortalGunClientState.getGrabFailShakeProgress(partialTick);
+  private static void applyThirdPersonShake(ItemDisplayContext displayContext, PoseStack poseStack, LivingEntity holder, float partialTick) {
+    applyGrabFailShake(displayContext, poseStack, holder, partialTick, 0.65F);
+  }
+
+  private static void applyGrabFailShake(ItemDisplayContext displayContext, PoseStack poseStack, LivingEntity holder, float partialTick, float strength) {
+    float side = isLeftHand(displayContext) ? -1.0F : 1.0F;
+    float grabFailShake = PortalGunClientState.getGrabFailShakeProgress(holder, partialTick);
     if (grabFailShake > 0.0F) {
       float elapsed = (1.0F - grabFailShake) * PortalGunClientState.GRAB_FAIL_SHAKE_DURATION;
       float wave = (float) Math.sin(elapsed * 3.2F);
       float bounce = (float) Math.sin(elapsed * 5.4F);
       float fade = grabFailShake * grabFailShake;
-      poseStack.translate(0.018F * side * wave * fade, 0.006F * bounce * fade, -0.012F * fade);
-      poseStack.mulPose(Axis.YP.rotationDegrees(1.8F * side * wave * fade));
-      poseStack.mulPose(Axis.XP.rotationDegrees(1.2F * bounce * fade));
-      poseStack.mulPose(Axis.ZP.rotationDegrees(-1.3F * side * wave * fade));
+      poseStack.translate(0.018F * side * wave * fade * strength, 0.006F * bounce * fade * strength, -0.012F * fade * strength);
+      poseStack.mulPose(Axis.YP.rotationDegrees(1.8F * side * wave * fade * strength));
+      poseStack.mulPose(Axis.XP.rotationDegrees(1.2F * bounce * fade * strength));
+      poseStack.mulPose(Axis.ZP.rotationDegrees(-1.3F * side * wave * fade * strength));
     }
   }
 
-  private static void renderGrabElectricEffect(PoseStack poseStack, VertexConsumer vertices, float partialTick, boolean firstPerson, float grabPoseProgress) {
+  private static boolean isLeftHand(ItemDisplayContext displayContext) {
+    return displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+  }
+
+  private static void renderGrabElectricEffect(PoseStack poseStack, VertexConsumer vertices, LivingEntity holder, boolean firstPerson, float grabPoseProgress, float firingOffset) {
     Minecraft minecraft = Minecraft.getInstance();
-    int tick = minecraft.player == null ? 0 : minecraft.player.tickCount;
+    int tick = holder == null ? (minecraft.player == null ? 0 : minecraft.player.tickCount) : holder.tickCount;
     int bends = 8;
     int spread = 1;
-    int heightOfBend = 2;
+    double heightOfBend = firstPerson ? 2.0D : 2.D;
     int layerCount = 6;
     double layerSize = 0.2D;
     float intensity = 0.4F * Math.max(0.15F, grabPoseProgress);
-    float scale = firstPerson ? 0.0455F : 0.034F;
+    float scale = firstPerson ? 0.0455F : 0.0455F;
 
     poseStack.pushPose();
-    poseStack.translate(3.8F, 1.32F, 0.0F);
+    if (!firstPerson) {
+      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+    }
+    poseStack.translate(firstPerson ? 3.8F : 3.8F * 1.15F, firstPerson ? 1.32F : 1.32F * 1.09F, 0.0F);
     poseStack.scale(scale, scale, scale);
 
-    poseStack.pushPose();
-    poseStack.translate(-71.5D, 1.5D, -10.75D);
-    poseStack.mulPose(Axis.XP.rotationDegrees(135.0F));
-    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 1000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-    renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-    poseStack.popPose();
+    if (firstPerson) {
+      poseStack.pushPose();
+      poseStack.translate(-71.5D, 1.5D, -10.75D);
+      poseStack.mulPose(Axis.XP.rotationDegrees(135.0F));
+      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 1000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+      renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+      poseStack.popPose();
+
+      poseStack.pushPose();
+      poseStack.translate(-73.0D, -26.0D, -0.5D);
+      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+      renderLegacyLightning(poseStack, vertices, 1.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+      poseStack.popPose();
+
+      poseStack.pushPose();
+      poseStack.translate(-70.0D, 0.5D, 12.0D);
+      poseStack.mulPose(Axis.XP.rotationDegrees(-135.0F));
+      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
+      renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
+      poseStack.popPose();
+    }
+    else {
+      double centerX = -72.7D;
+      double centerY = -11.0D;
+      double centerZ = 0.0D;
+      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity);
+      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
+      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
+    }
 
     poseStack.pushPose();
-    poseStack.translate(-73.0D, -26.0D, -0.5D);
-    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-    renderLegacyLightning(poseStack, vertices, 1.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-    poseStack.popPose();
-
-    poseStack.pushPose();
-    poseStack.translate(-70.0D, 0.5D, 12.0D);
-    poseStack.mulPose(Axis.XP.rotationDegrees(-135.0F));
-    renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-    renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-    poseStack.popPose();
-
-    poseStack.pushPose();
-    poseStack.translate(-71.5D, -9.0D, -0.5D);
+    poseStack.translate(firstPerson ? -71.5D : -72.7D, firstPerson ? -9.0D : -11.0D, firstPerson ? -0.5D : 0.0D);
     poseStack.mulPose(Axis.ZP.rotationDegrees(-90.0F));
     renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 1.0D, intensity * 4.0F);
     poseStack.popPose();
 
     poseStack.popPose();
+  }
+
+  private static void renderThirdPersonLightningBranch(PoseStack poseStack, VertexConsumer vertices,
+      double startX, double startY, double startZ, double endX, double endY, double endZ, int randSeed,
+      int bends, int spread, int layerCount, double layerSize, float intensity) {
+    double deltaX = endX - startX;
+    double deltaY = endY - startY;
+    double deltaZ = endZ - startZ;
+    double length = Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+    if (length <= 1.0E-5D) {
+      return;
+    }
+
+    poseStack.pushPose();
+    poseStack.translate(startX, startY, startZ);
+    poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) (deltaX / length), (float) (deltaY / length), (float) (deltaZ / length)));
+    renderAnchoredLightning(poseStack, vertices, randSeed, bends, spread, length, layerCount, layerSize, intensity);
+    poseStack.popPose();
+  }
+
+  private static void renderAnchoredLightning(PoseStack poseStack, VertexConsumer vertices, int randSeed,
+      int bends, int spread, double length, int layerCount, double layerSize, float intensity) {
+    float red = ((GRAB_LIGHTNING_COLOR >> 16) & 0xFF) / 255.0F * intensity;
+    float green = ((GRAB_LIGHTNING_COLOR >> 8) & 0xFF) / 255.0F * intensity;
+    float blue = (GRAB_LIGHTNING_COLOR & 0xFF) / 255.0F * intensity;
+    Matrix4f matrix = poseStack.last().pose();
+    double[] offsetsX = new double[bends + 1];
+    double[] offsetsZ = new double[bends + 1];
+    Random random = new Random(randSeed);
+
+    for (int i = 1; i < bends; i++) {
+      double taper = Math.sin(i / (double) bends * Math.PI);
+      offsetsX[i] = (random.nextInt(spread * 2 + 1) - spread) * taper;
+      offsetsZ[i] = (random.nextInt(spread * 2 + 1) - spread) * taper;
+    }
+
+    for (int layer = 0; layer < layerCount; layer++) {
+      for (int i = 0; i < bends; i++) {
+        double tA = (i + 1) / (double) bends;
+        double tB = i / (double) bends;
+        double sizeA = anchoredLightningSize(layer, layerSize, tA);
+        double sizeB = anchoredLightningSize(layer, layerSize, tB);
+        double yA = tA * length;
+        double yB = tB * length;
+        double[][] ringA = lightningRing(0.0D, 0.0D, offsetsX[i + 1], offsetsZ[i + 1], sizeA);
+        double[][] ringB = lightningRing(0.0D, 0.0D, offsetsX[i], offsetsZ[i], sizeB);
+        for (int side = 0; side < 4; side++) {
+          int next = (side + 1) & 3;
+          drawQuad(vertices, matrix,
+              (float) ringB[side][0], (float) yB, (float) ringB[side][1],
+              (float) ringB[next][0], (float) yB, (float) ringB[next][1],
+              (float) ringA[next][0], (float) yA, (float) ringA[next][1],
+              (float) ringA[side][0], (float) yA, (float) ringA[side][1],
+              red, green, blue, 0.3F);
+        }
+      }
+    }
+  }
+
+  private static double anchoredLightningSize(int layer, double layerSize, double t) {
+    double endpointTaper = Math.sin(t * Math.PI);
+    return (0.04D + layer * layerSize * 0.8D) * endpointTaper;
   }
 
   private static void renderLegacyLightning(PoseStack poseStack, VertexConsumer vertices, double x, double y, double z, int randSeed,

@@ -56,6 +56,7 @@ public final class PortalGunServerActions {
     PortalGunItem.setLastFired(stack, typeA);
     player.getInventory().setChanged();
     player.getCooldowns().addCooldown(stack.getItem(), 4);
+    PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGunAnimationPacket(player.getId(), PortalGunAnimationPacket.Animation.FIRE));
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         typeA ? PortalGunRegistries.PORTAL_GUN_FIRE_BLUE.get() : PortalGunRegistries.PORTAL_GUN_FIRE_RED.get(),
         SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
@@ -70,7 +71,7 @@ public final class PortalGunServerActions {
   }
 
   private static void playGrabFailure(ServerPlayer player) {
-    PortalGunNetwork.sendToPlayer(player, new PortalGunAnimationPacket(PortalGunAnimationPacket.Animation.GRAB_FAIL));
+    PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGunAnimationPacket(player.getId(), PortalGunAnimationPacket.Animation.GRAB_FAIL));
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         PortalGunRegistries.OBJECT_USE_FAILURE.get(), SoundSource.PLAYERS,
         0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
