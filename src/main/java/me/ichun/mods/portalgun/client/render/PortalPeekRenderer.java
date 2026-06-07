@@ -8,6 +8,7 @@ import me.ichun.mods.portalgun.PortalGunMod;
 import me.ichun.mods.portalgun.blockentity.PortalBlockEntity;
 import me.ichun.mods.portalgun.config.PortalGunConfig;
 import me.ichun.mods.portalgun.entity.PortalGunPortal;
+import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
 import me.ichun.mods.portalgun.server.PortalTransform;
@@ -15,6 +16,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
@@ -32,7 +34,7 @@ final class PortalPeekRenderer {
     }
 
     PortalLinkManager.registerFromBlockEntity(level, portal);
-    return renderPortalView(level, portal.getPortalKey(), PortalLinkManager.getEndpoint(level, portal.getPortalKey()), partialTick, true);
+    return renderPortalView(level, portal.getPortalKey(), PortalLinkManager.getEndpoint(level, portal.getPortalKey()), partialTick, true, 1.0D);
   }
 
   static boolean renderPortalView(PortalGunPortal portal, float partialTick) {
@@ -42,10 +44,11 @@ final class PortalPeekRenderer {
 
     Level level = portal.level();
     PortalLinkManager.registerFromEntity(level, portal);
-    return renderPortalView(level, portal.getPortalKey(), portal.asEndpoint(), partialTick, false);
+    return renderPortalView(level, portal.getPortalKey(), portal.asEndpoint(), partialTick, false, portal.getOpenScale(partialTick));
   }
 
-  private static boolean renderPortalView(Level level, String portalKey, PortalEndpoint source, float partialTick, boolean requirePhysicalEndpoints) {
+  private static boolean renderPortalView(Level level, String portalKey, PortalEndpoint source, float partialTick, boolean requirePhysicalEndpoints,
+      double sourceOpenScale) {
     int maxRecursions = PortalGunConfig.PORTAL_RECURSION_LEVELS.get();
     if (!PortalGunConfig.SEE_THROUGH_PORTALS.get() || maxRecursions <= 0) {
       return false;
@@ -98,7 +101,8 @@ final class PortalPeekRenderer {
         cameraUp,
         transform.transformVector(cameraUp).normalize(),
         partialTick,
-        maxRecursions);
+        maxRecursions,
+        sourceOpenScale);
     if (!QUEUED_VIEWS.containsKey(recursionDepth + ":" + portalKey)) {
       debug("Queued portal view key={} recursion={} sourceBlocks={} destinationBlocks={} sourceFacing={} destinationFacing={}",
           portalKey, recursionDepth, source.positions().size(), destination.positions().size(), source.facing(), destination.facing());
@@ -122,7 +126,7 @@ final class PortalPeekRenderer {
     float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
     for (PortalEndpoint source : PortalLinkManager.getEndpoints(level)) {
       if (PortalLinkManager.getPairedEndpoint(level, source.portalKey()) != null) {
-        renderPortalView(level, source.portalKey(), source, partialTick, false);
+        renderPortalView(level, source.portalKey(), source, partialTick, false, findPortalOpenScale(level, source, partialTick));
       }
     }
   }
@@ -140,6 +144,19 @@ final class PortalPeekRenderer {
 
   private static Vec3 toVec3(Vector3f vector) {
     return new Vec3(vector.x, vector.y, vector.z);
+  }
+
+  private static double findPortalOpenScale(Level level, PortalEndpoint source, float partialTick) {
+    if (!source.entityBacked()) {
+      return 1.0D;
+    }
+
+    AABB searchBounds = PortalGeometry.endpointBounds(source).inflate(2.0D);
+    for (PortalGunPortal portal : level.getEntitiesOfClass(PortalGunPortal.class, searchBounds,
+        portal -> source.portalKey().equals(portal.getPortalKey()) && !portal.isRemoved())) {
+      return portal.getOpenScale(partialTick);
+    }
+    return 1.0D;
   }
 
   private static void debug(String message, Object... args) {

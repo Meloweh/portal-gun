@@ -49,14 +49,14 @@ public final class PortalFrameOverlayRenderer {
     }
   }
 
-  public static void queueVisibleFrame(PortalGunPortal portal) {
+  public static void queueVisibleFrame(PortalGunPortal portal, float partialTick) {
     if (!PortalRenderTypes.hasPortalShader() || PortalRendering.isRendering()) {
       return;
     }
 
     PortalEndpoint endpoint = portal.asEndpoint();
     PortalBasis basis = PortalGeometry.basis(endpoint);
-    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(endpoint, basis), SHADER_FRAME_PLANE_SCALE);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(endpoint, basis), SHADER_FRAME_PLANE_SCALE * portal.getOpenScale(partialTick));
     Vec3 planeCenter = PortalGeometry.planeCenter(endpoint);
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;

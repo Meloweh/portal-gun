@@ -41,7 +41,7 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
       return;
     }
 
-    renderPortalOverlay(portal, poseStack, buffer);
+    renderPortalOverlay(portal, partialTick, poseStack, buffer);
     super.render(portal, entityYaw, partialTick, poseStack, buffer, packedLight);
   }
 
@@ -50,26 +50,27 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     return PortalBlockEntityRenderer.OUTLINE_TEXTURE;
   }
 
-  private static void renderPortalOverlay(PortalGunPortal portal, PoseStack poseStack, MultiBufferSource buffer) {
+  private static void renderPortalOverlay(PortalGunPortal portal, float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
     float green = ((colour >> 8) & 0xFF) / 255.0F;
     float blue = (colour & 0xFF) / 255.0F;
+    double openScale = portal.getOpenScale(partialTick);
 
     boolean occluded = isOccludedFromCamera(portal);
     if (occluded) {
       VertexConsumer outline = buffer.getBuffer(PortalRenderTypes.occludedOutline());
-      drawPortalQuad(outline, poseStack.last(), portal, 1.0D, red, green, blue, 1.0F);
+      drawPortalQuad(outline, poseStack.last(), portal, openScale, red, green, blue, 1.0F);
       return;
     }
     if (portal.isVisible()) {
-      PortalFrameOverlayRenderer.queueVisibleFrame(portal);
+      PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
       return;
     }
 
     float closeAlpha = portal.isVisible() ? 0.0F : 1.0F;
     VertexConsumer front = buffer.getBuffer(PortalRenderTypes.portal());
-    drawPortalQuad(front, poseStack.last(), portal, SHADER_FRAME_PLANE_SCALE, red, green, blue, closeAlpha);
+    drawPortalQuad(front, poseStack.last(), portal, SHADER_FRAME_PLANE_SCALE * openScale, red, green, blue, closeAlpha);
   }
 
   private static void drawPortalQuad(VertexConsumer vertices, PoseStack.Pose pose, PortalGunPortal portal, double planeScale, float red, float green,

@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -35,6 +36,9 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
   private static final EntityDataAccessor<Integer> PORTAL_WIDTH = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Integer> PORTAL_HEIGHT = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> VISIBLE = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.BOOLEAN);
+  private static final EntityDataAccessor<Integer> OPEN_TICKS = SynchedEntityData.defineId(PortalGunPortal.class, EntityDataSerializers.INT);
+  private static final int OPEN_ANIMATION_TICKS = 8;
+  private static final double MIN_OPEN_SCALE = 0.05D;
   private static final double VISUAL_SIZE_MULTIPLIER = 31.0D / 32.0D;
   private static final double TUNNEL_SIZE_MULTIPLIER = VISUAL_SIZE_MULTIPLIER * 0.99D;
   private static final double PORTAL_OFFSET = 0.001D;
@@ -43,6 +47,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
   private List<BlockPos> portalPositions = List.of();
   private int lastGeometrySignature = Integer.MIN_VALUE;
   private int lastLinkSignature = Integer.MIN_VALUE;
+  private double lastOpenScale = -1.0D;
 
   public PortalGunPortal(EntityType<?> type, Level level) {
     super(type, level);
@@ -69,6 +74,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     entityData.set(EXTENSION, extension.get3DDataValue());
     entityData.set(PORTAL_WIDTH, Math.max(1, width));
     entityData.set(PORTAL_HEIGHT, Math.max(2, height));
+    entityData.set(OPEN_TICKS, 0);
     disableDefaultPortalAnimation();
     syncImmersiveGeometry(true);
     syncImmersiveLink(true);
@@ -118,6 +124,20 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     return isVisible();
   }
 
+  public float getOpenProgress(float partialTick) {
+    int ticks = entityData.get(OPEN_TICKS);
+    if (ticks >= OPEN_ANIMATION_TICKS) {
+      return 1.0F;
+    }
+    float progress = Mth.clamp((ticks + partialTick) / (float)OPEN_ANIMATION_TICKS, 0.0F, 1.0F);
+    float remaining = 1.0F - progress;
+    return 1.0F - remaining * remaining * remaining;
+  }
+
+  public double getOpenScale(float partialTick) {
+    return MIN_OPEN_SCALE + (1.0D - MIN_OPEN_SCALE) * getOpenProgress(partialTick);
+  }
+
   public List<BlockPos> getPortalPositions() {
     return List.copyOf(portalPositions);
   }
@@ -132,6 +152,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     builder.define(PORTAL_WIDTH, 1);
     builder.define(PORTAL_HEIGHT, 2);
     builder.define(VISIBLE, false);
+    builder.define(OPEN_TICKS, OPEN_ANIMATION_TICKS);
   }
 
   @Override
@@ -149,9 +170,12 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       return;
     }
 
+    if (entityData.get(OPEN_TICKS) < OPEN_ANIMATION_TICKS) {
+      entityData.set(OPEN_TICKS, entityData.get(OPEN_TICKS) + 1);
+    }
     PortalLinkManager.registerFromEntity(level(), this);
+    syncImmersiveGeometry(false);
     if (!level().isClientSide()) {
-      syncImmersiveGeometry(false);
       syncImmersiveLink(false);
     }
   }
@@ -183,6 +207,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     entityData.set(EXTENSION, tag.getInt("extension"));
     entityData.set(PORTAL_WIDTH, Math.max(1, tag.getInt("portalWidth")));
     entityData.set(PORTAL_HEIGHT, Math.max(2, tag.getInt("portalHeight")));
+    entityData.set(OPEN_TICKS, tag.contains("openTicks") ? Mth.clamp(tag.getInt("openTicks"), 0, OPEN_ANIMATION_TICKS) : OPEN_ANIMATION_TICKS);
     boolean visible = tag.contains("visible") ? tag.getBoolean("visible") : isVisible();
     entityData.set(VISIBLE, visible);
     portalPositions = readPositions(tag.getList("positions", Tag.TAG_COMPOUND));
@@ -205,6 +230,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     tag.putInt("extension", getExtension().get3DDataValue());
     tag.putInt("portalWidth", getPortalWidth());
     tag.putInt("portalHeight", getPortalHeight());
+    tag.putInt("openTicks", entityData.get(OPEN_TICKS));
     tag.putBoolean("visible", isVisible());
     tag.put("positions", writePositions(portalPositions));
   }
@@ -218,6 +244,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     buffer.writeVarInt(getExtension().get3DDataValue());
     buffer.writeVarInt(getPortalWidth());
     buffer.writeVarInt(getPortalHeight());
+    buffer.writeVarInt(entityData.get(OPEN_TICKS));
     buffer.writeBoolean(isVisible());
     buffer.writeVarInt(portalPositions.size());
     for (BlockPos pos : portalPositions) {
@@ -241,6 +268,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
     entityData.set(EXTENSION, buffer.readVarInt());
     entityData.set(PORTAL_WIDTH, Math.max(1, buffer.readVarInt()));
     entityData.set(PORTAL_HEIGHT, Math.max(2, buffer.readVarInt()));
+    entityData.set(OPEN_TICKS, Mth.clamp(buffer.readVarInt(), 0, OPEN_ANIMATION_TICKS));
     entityData.set(VISIBLE, buffer.readBoolean());
     int count = buffer.readVarInt();
     List<BlockPos> positions = new ArrayList<>(count);
@@ -302,18 +330,23 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       return;
     }
 
+    double openScale = getOpenScale(0.0F);
     int signature = Objects.hash(portalPositions, getFacing(), getExtension(), getPortalWidth(), getPortalHeight());
-    if (!force && signature == lastGeometrySignature) {
+    if (!force && signature == lastGeometrySignature && Math.abs(openScale - lastOpenScale) < 1.0E-4D) {
       return;
     }
+    boolean geometryChanged = force || signature != lastGeometrySignature;
     lastGeometrySignature = signature;
-    lastLinkSignature = Integer.MIN_VALUE;
+    lastOpenScale = openScale;
+    if (geometryChanged) {
+      lastLinkSignature = Integer.MIN_VALUE;
+    }
 
     PortalEndpoint endpoint = asEndpoint();
     Vec3 origin = portalOrigin(endpoint);
     setOriginPos(origin);
     setOrientationAndSize(portalRight(endpoint.facing(), endpoint.extension()), PortalGeometry.directionVector(endpoint.extension()),
-        getPortalWidth() * TUNNEL_SIZE_MULTIPLIER, getPortalHeight() * TUNNEL_SIZE_MULTIPLIER);
+        getPortalWidth() * TUNNEL_SIZE_MULTIPLIER * openScale, getPortalHeight() * TUNNEL_SIZE_MULTIPLIER * openScale);
     setThickness(0.0D);
 
     if (!level().isClientSide()) {

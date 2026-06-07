@@ -129,7 +129,7 @@ final class PortalStencilRenderer {
     int portalStencilValue = request.recursionDepth() + 1;
 
     int stencilQuads = renderPortalAreaToStencil(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
-        outerStencilValue);
+        outerStencilValue, request.sourceOpenScale());
     debug("Rendered portal stencil area key={} sourceFacing={} blocks={} quads={} camera={}", request.portalKey(), request.source().facing(),
         request.source().positions().size(), stencilQuads, event.getCamera().getPosition());
     debugStencilCenter(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix());
@@ -145,14 +145,14 @@ final class PortalStencilRenderer {
       renderPortalWorld(request, event, portalStencilValue);
     }
     restorePortalAreaDepth(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
-        portalStencilValue);
+        portalStencilValue, request.sourceOpenScale());
     clampStencilValue(outerStencilValue);
     renderPortalFrameOverlay(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
-        outerStencilValue);
+        outerStencilValue, request.sourceOpenScale());
   }
 
   private static int renderPortalAreaToStencil(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
-      Matrix4f projectionMatrix, int outerStencilValue) {
+      Matrix4f projectionMatrix, int outerStencilValue, double openScale) {
     GL11.glEnable(GL11.GL_STENCIL_TEST);
     GL11.glStencilMask(STENCIL_MASK);
     GL11.glStencilFunc(GL11.GL_EQUAL, outerStencilValue, STENCIL_MASK);
@@ -172,7 +172,7 @@ final class PortalStencilRenderer {
     GL11.glDepthFunc(GL11.GL_LEQUAL);
 
     try {
-      return drawProjectedPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, 0, 0, 0, 0);
+      return drawProjectedPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, 0, 0, 0, 0, openScale);
     }
     finally {
       GL11.glDepthFunc(previousDepthFunc);
@@ -296,23 +296,23 @@ final class PortalStencilRenderer {
   }
 
   private static void restorePortalAreaDepth(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
-      int stencilValue) {
+      int stencilValue, double openScale) {
     setStencilLimitation(stencilValue);
     RenderSystem.colorMask(false, false, false, false);
     RenderSystem.depthMask(true);
     int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
     GL11.glDepthFunc(GL11.GL_ALWAYS);
 
-    drawPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, 0, 0, 0, 0);
+    drawPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, 0, 0, 0, 0, openScale);
 
     GL11.glDepthFunc(previousDepthFunc);
     RenderSystem.colorMask(true, true, true, true);
   }
 
   private static void renderPortalFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
-      int stencilValue) {
+      int stencilValue, double openScale) {
     if (PortalRenderTypes.hasPortalShader()) {
-      renderPortalShaderFrameOverlay(source, cameraPosition, modelViewMatrix, projectionMatrix, stencilValue);
+      renderPortalShaderFrameOverlay(source, cameraPosition, modelViewMatrix, projectionMatrix, stencilValue, openScale);
       return;
     }
 
@@ -344,7 +344,7 @@ final class PortalStencilRenderer {
       RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
       BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-      drawPortalFrameGeometry(buffer, source, cameraPosition);
+      drawPortalFrameGeometry(buffer, source, cameraPosition, openScale);
       MeshData mesh = buffer.build();
       if (mesh != null) {
         BufferUploader.drawWithShader(mesh);
@@ -385,7 +385,7 @@ final class PortalStencilRenderer {
   }
 
   private static void renderPortalShaderFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
-      Matrix4f projectionMatrix, int stencilValue) {
+      Matrix4f projectionMatrix, int stencilValue, double openScale) {
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -412,7 +412,7 @@ final class PortalStencilRenderer {
       RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
       BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-      drawPortalShaderFrameGeometry(buffer, source, cameraPosition);
+      drawPortalShaderFrameGeometry(buffer, source, cameraPosition, openScale);
       MeshData mesh = buffer.build();
       if (mesh != null) {
         BufferUploader.drawWithShader(mesh);
@@ -517,10 +517,15 @@ final class PortalStencilRenderer {
 
   private static void drawPortalArea(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
       int red, int green, int blue, int alpha) {
+    drawPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, red, green, blue, alpha, 1.0D);
+  }
+
+  private static void drawPortalArea(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
+      int red, int green, int blue, int alpha, double openScale) {
     withWorldMatrices(modelViewMatrix, projectionMatrix, () -> {
       RenderSystem.setShader(GameRenderer::getPositionColorShader);
       BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-      drawPortalGeometry(buffer, source, cameraPosition, red, green, blue, alpha);
+      drawPortalGeometry(buffer, source, cameraPosition, red, green, blue, alpha, openScale);
       MeshData mesh = buffer.build();
       if (mesh != null) {
         BufferUploader.drawWithShader(mesh);
@@ -530,8 +535,13 @@ final class PortalStencilRenderer {
 
   private static int drawProjectedPortalArea(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
       int red, int green, int blue, int alpha) {
+    return drawProjectedPortalArea(source, cameraPosition, modelViewMatrix, projectionMatrix, red, green, blue, alpha, 1.0D);
+  }
+
+  private static int drawProjectedPortalArea(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
+      int red, int green, int blue, int alpha, double openScale) {
     float[] vertices = new float[Math.max(1, source.positions().size()) * 54];
-    int floatCount = drawProjectedPortalGeometry(vertices, source, cameraPosition, modelViewMatrix, projectionMatrix);
+    int floatCount = drawProjectedPortalGeometry(vertices, source, cameraPosition, modelViewMatrix, projectionMatrix, openScale);
     if (floatCount > 0) {
       drawDirectClipTriangles(vertices, floatCount, red, green, blue, alpha);
     }
@@ -540,8 +550,13 @@ final class PortalStencilRenderer {
 
   private static void drawPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, int red, int green, int blue,
       int alpha) {
+    drawPortalGeometry(vertices, source, cameraPosition, red, green, blue, alpha, 1.0D);
+  }
+
+  private static void drawPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, int red, int green, int blue,
+      int alpha, double openScale) {
     PortalBasis basis = PortalGeometry.basis(source);
-    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), openScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     quad(vertices, planePoint(planeCenter, basis, span.minRight(), span.minUp()).subtract(cameraPosition),
         planePoint(planeCenter, basis, span.maxRight(), span.minUp()).subtract(cameraPosition),
@@ -550,12 +565,16 @@ final class PortalStencilRenderer {
   }
 
   private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition) {
-    drawPortalFrameGeometry(vertices, source, cameraPosition, 255);
+    drawPortalFrameGeometry(vertices, source, cameraPosition, 1.0D, 255);
   }
 
-  private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, int alpha) {
+  private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, double openScale) {
+    drawPortalFrameGeometry(vertices, source, cameraPosition, openScale, 255);
+  }
+
+  private static void drawPortalFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, double openScale, int alpha) {
     PortalBasis basis = PortalGeometry.basis(source);
-    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), openScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     int colour = source.colour();
     int red = (colour >> 16) & 0xFF;
@@ -568,8 +587,12 @@ final class PortalStencilRenderer {
   }
 
   private static void drawPortalShaderFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition) {
+    drawPortalShaderFrameGeometry(vertices, source, cameraPosition, 1.0D);
+  }
+
+  private static void drawPortalShaderFrameGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, double openScale) {
     PortalBasis basis = PortalGeometry.basis(source);
-    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), SHADER_FRAME_PLANE_SCALE);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), SHADER_FRAME_PLANE_SCALE * openScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     int colour = source.colour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
@@ -594,8 +617,13 @@ final class PortalStencilRenderer {
 
   private static int drawProjectedPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
       Matrix4f projectionMatrix, int red, int green, int blue, int alpha) {
+    return drawProjectedPortalGeometry(vertices, source, cameraPosition, modelViewMatrix, projectionMatrix, red, green, blue, alpha, 1.0D);
+  }
+
+  private static int drawProjectedPortalGeometry(BufferBuilder vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
+      Matrix4f projectionMatrix, int red, int green, int blue, int alpha, double openScale) {
     PortalBasis basis = PortalGeometry.basis(source);
-    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), openScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     Vector4f p1 = projectToNdc(planePoint(planeCenter, basis, span.minRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
     Vector4f p2 = projectToNdc(planePoint(planeCenter, basis, span.maxRight(), span.minUp()), cameraPosition, modelViewMatrix, projectionMatrix);
@@ -612,8 +640,13 @@ final class PortalStencilRenderer {
 
   private static int drawProjectedPortalGeometry(float[] vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
       Matrix4f projectionMatrix) {
+    return drawProjectedPortalGeometry(vertices, source, cameraPosition, modelViewMatrix, projectionMatrix, 1.0D);
+  }
+
+  private static int drawProjectedPortalGeometry(float[] vertices, PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix,
+      Matrix4f projectionMatrix, double openScale) {
     PortalBasis basis = PortalGeometry.basis(source);
-    PortalSpan span = PortalGeometry.visualSpan(source, basis);
+    PortalSpan span = scaledSpan(PortalGeometry.visualSpan(source, basis), openScale);
     Vec3 planeCenter = PortalGeometry.planeCenter(source);
     Vector4f[] input = new Vector4f[4];
     Vector4f[] clipped = new Vector4f[32];
