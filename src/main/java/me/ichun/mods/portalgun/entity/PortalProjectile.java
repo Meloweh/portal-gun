@@ -32,11 +32,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
+import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 public class PortalProjectile extends Entity implements IEntityWithComplexSpawn {
   private static final EntityDataAccessor<Integer> COLOUR = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.INT);
   private static final EntityDataAccessor<Boolean> TYPE_A = SynchedEntityData.defineId(PortalProjectile.class, EntityDataSerializers.BOOLEAN);
   private static final double SPEED = 4.99D;
+  private static final double CURSOR_AIM_RAYCAST_LIMIT = 511.0D;
 
   private int portalWidth = 1;
   private int portalHeight = 2;
@@ -101,7 +103,8 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
   }
 
   private static Vec3 findCursorAimTarget(Level level, Player player, Vec3 eye, Vec3 look) {
-    Vec3 farTarget = eye.add(look.scale(Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get())));
+    double rayDistance = Math.min(CURSOR_AIM_RAYCAST_LIMIT, Math.max(1, PortalGunConfig.MAX_SHOOT_DISTANCE.get()));
+    Vec3 farTarget = eye.add(look.scale(rayDistance));
     HitResult hit = level.clip(new ClipContext(eye, farTarget, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
     return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : farTarget;
   }
@@ -195,9 +198,15 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     Vec3 remainingMovement = transformedMovement.scale(Math.max(0.0D, 1.0D - portalCrossing.fraction()));
     Vec3 target = transformedHit.add(exitDirection.scale(0.05D)).add(remainingMovement);
 
-    setPos(target.x, target.y, target.z);
-    setDeltaMovement(transformedMovement);
-    updateRotationFromMotion(transformedMovement);
+    PortalProjectile projectile = this;
+    if (!portalCrossing.destination().dimension().equals(level().dimension())) {
+      projectile = ServerTeleportationManager.teleportRegularEntityTo(this, portalCrossing.destination().dimension(), target);
+    }
+    else {
+      projectile.setPos(target.x, target.y, target.z);
+    }
+    projectile.setDeltaMovement(transformedMovement);
+    projectile.updateRotationFromMotion(transformedMovement);
   }
 
   @Override

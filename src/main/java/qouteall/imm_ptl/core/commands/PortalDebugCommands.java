@@ -180,20 +180,6 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands
-            .literal("create_command_stick")
-            .requires(serverCommandSource -> serverCommandSource.hasPermission(2))
-            .then(Commands.argument("command", StringArgumentType.string())
-                .executes(context -> {
-                    PortalCommand.createCommandStickCommandSignal.emit(
-                        context.getSource().getPlayerOrException(),
-                        StringArgumentType.getString(context, "command")
-                    );
-                    return 0;
-                })
-            )
-        );
-        
-        builder.then(Commands
             .literal("accelerate")
             .requires(PortalCommand::canUsePortalCommand)
             .then(Commands

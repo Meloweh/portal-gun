@@ -1,11 +1,8 @@
 package qouteall.imm_ptl.core.platform_specific;
 
-import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.portal.nether_portal.BlockPortalShape;
-import qouteall.imm_ptl.peripheral.platform_specific.IPFeatureControl;
 import qouteall.q_misc_util.Helper;
 
 import java.util.HashSet;
@@ -33,8 +30,8 @@ public class IPConfig {
     
     // client invisible configs
     
-    public boolean checkModInfoFromInternet = false;
-    public boolean enableUpdateNotification = false;
+    public boolean checkModInfoFromInternet = true;
+    public boolean enableUpdateNotification = true;
     public boolean sharedBlockMeshBufferOptimization = true;
     public boolean enableClippingMechanism = true;
     public boolean visibilityPrediction = true;
@@ -43,22 +40,16 @@ public class IPConfig {
     public int portalRenderLimit = 200;
     public boolean doCheckGlError = false;
     public boolean shaderpackWarning = true;
-    public int portalWandCursorAlignment = 2; // zero for no align
     public boolean saveMemoryInBufferPack = false;
     public boolean initialScreenShown = true;
     
     // common visible configs
     
-    public IPGlobal.NetherPortalMode netherPortalMode =
-        IPFeatureControl.enableVanillaBehaviorChangingByDefault() ?
-            IPGlobal.NetherPortalMode.adaptive : IPGlobal.NetherPortalMode.vanilla;
+    public IPGlobal.NetherPortalMode netherPortalMode = IPGlobal.NetherPortalMode.vanilla;
     
-    public IPGlobal.EndPortalMode endPortalMode =
-        IPFeatureControl.enableVanillaBehaviorChangingByDefault() ?
-            IPGlobal.EndPortalMode.normal : IPGlobal.EndPortalMode.vanilla;
+    public IPGlobal.EndPortalMode endPortalMode = IPGlobal.EndPortalMode.vanilla;
     
-    public boolean enableMirrorCreation =
-        IPFeatureControl.enableVanillaBehaviorChangingByDefault();
+    public boolean enableMirrorCreation = false;
     
     public boolean enableWarning = true;
     public boolean lightVanillaNetherPortalWhenCrouching = true;
@@ -68,9 +59,7 @@ public class IPConfig {
     public int regularPortalLengthLimit = 64;
     public int scaleLimit = 30;
     public boolean easeCreativePermission = true;
-    public boolean easeCommandStickPermission = false;
     public boolean portalsChangeGravityByDefault = false;
-    public boolean portalWandUsableOnSurvivalMode = false;
     
     // common invisible configs
     
@@ -81,13 +70,10 @@ public class IPConfig {
     public boolean chunkPacketDebug = false;
     public boolean enableImmPtlChunkLoading = true;
     public boolean serverTolerantVersionMismatchWithClient = false;
-    public boolean serverRejectClientWithoutImmPtl = true;
+    public boolean serverRejectClientWithoutImmPtl = false;
     public boolean serverTeleportLogging = false;
     public boolean enableCrossPortalInteraction = true;
     public HashSet<String> disabledWarnings = new HashSet<>();
-    
-    @Nullable
-    public JsonObject dimStackPreset = null;
     
     public static IPConfig getConfig() {
         return INSTANCE;
@@ -102,10 +88,10 @@ public class IPConfig {
         regularPortalLengthLimit = Mth.clamp(regularPortalLengthLimit, 3, 64);
         scaleLimit = Mth.clamp(scaleLimit, 8, 128);
         if (netherPortalMode == null) {
-            netherPortalMode = IPGlobal.NetherPortalMode.adaptive;
+            netherPortalMode = IPGlobal.NetherPortalMode.vanilla;
         }
         if (endPortalMode == null) {
-            endPortalMode = IPGlobal.EndPortalMode.normal;
+            endPortalMode = IPGlobal.EndPortalMode.vanilla;
         }
         
         IPGlobal.renderMode = compatibilityRenderMode ? IPGlobal.RenderMode.compatibility : IPGlobal.RenderMode.normal;
@@ -130,7 +116,6 @@ public class IPConfig {
         IPGlobal.netherPortalOverlay = netherPortalOverlay;
         IPGlobal.scaleLimit = scaleLimit;
         IPGlobal.easeCreativePermission = easeCreativePermission;
-        IPGlobal.easeCommandStickPermission = easeCommandStickPermission;
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;

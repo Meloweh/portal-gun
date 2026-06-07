@@ -522,10 +522,6 @@ public class ClientDebugCommand {
             )
         );
         
-        LiteralArgumentBuilder<CommandSourceStack> wandBuilder = Commands.literal("wand");
-        registerPortalWandCommands(wandBuilder);
-        builder.then(wandBuilder);
-        
         registerSwitchCommand(
             builder,
             "front_clipping",
@@ -702,27 +698,6 @@ public class ClientDebugCommand {
         );
         
         dispatcher.register(builder);
-    }
-    
-    private static void registerPortalWandCommands(
-            LiteralArgumentBuilder<CommandSourceStack> builder
-    ) {
-        builder.then(Commands
-            .literal("set_cursor_alignment")
-            .then(Commands.argument("alignment", IntegerArgumentType.integer(0))
-                .executes(context -> {
-                    int alignment = IntegerArgumentType.getInteger(context, "alignment");
-                    
-                    IPConfig config = IPConfig.getConfig();
-                    config.portalWandCursorAlignment = alignment;
-                    config.saveConfigFile();
-                    
-                    context.getSource().sendSystemMessage(Component.translatable("imm_ptl.wand.alignment_updated"));
-                    
-                    return 0;
-                })
-            )
-        );
     }
     
     private static void printClassPath() {

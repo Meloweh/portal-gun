@@ -17,6 +17,7 @@ import me.ichun.mods.portalgun.server.PortalGeometry.PortalSpan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 public final class PortalLinkManager {
   private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> SERVER_ENDPOINTS = new HashMap<>();
@@ -59,26 +61,77 @@ public final class PortalLinkManager {
         PortalGeometry.averageCenter(positions), false);
     moonEndpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).remove(portalKey);
     PortalEndpoint previous = endpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, endpoint);
-    storePhysicalEndpoint(level, endpoint);
+    if (!endpoint.equals(previous)) {
+      storePhysicalEndpoint(level, endpoint);
+      PortalDebugLog.info("register block endpoint key={} endpoint={} previous={}", portalKey, endpointSummary(level, endpoint), previous != null);
+    }
     if (!level.isClientSide() && !endpoint.equals(previous)) {
       PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, true));
     }
   }
 
-  public static void registerFromBlockEntity(Level level, PortalBlockEntity portal) {
+  public static boolean registerFromBlockEntity(Level level, PortalBlockEntity portal) {
+    if (!shouldRegisterBlockBackedPortal(level, portal)) {
+      removeStalePortalBlock(level, portal);
+      return false;
+    }
     registerPlaceholderPortal(level, portal.getPortalKey(), portal.isTypeA(), portal.getColour(), portal.getFacing(), portal.getExtension(), getPortalPositions(portal));
+    return true;
   }
 
   public static void registerFromEntity(Level level, PortalGunPortal portal) {
     PortalEndpoint endpoint = portal.asEndpoint();
     moonEndpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).remove(endpoint.portalKey());
     PortalEndpoint previous = endpoints(level).computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(endpoint.portalKey(), endpoint);
-    storePhysicalEndpoint(level, endpoint);
+    if (!endpoint.equals(previous)) {
+      storePhysicalEndpoint(level, endpoint);
+      PortalDebugLog.info("register entity endpoint key={} endpoint={} previous={}", endpoint.portalKey(), endpointSummary(level, endpoint), previous != null);
+    }
     if (!level.isClientSide()) {
       SERVER_PORTAL_ENTITY_IDS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(endpoint.portalKey(), portal.getUUID());
       if (!endpoint.equals(previous)) {
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(endpoint.portalKey(), true));
       }
+    }
+  }
+
+  private static boolean shouldRegisterBlockBackedPortal(Level level, PortalBlockEntity portal) {
+    String portalKey = portal.getPortalKey();
+    if (portalKey == null || portalKey.isBlank() || portalKey.startsWith("unknown:")) {
+      return false;
+    }
+    if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
+      return true;
+    }
+
+    PortalEndpoint liveEndpoint = getEndpointInDimension(SERVER_ENDPOINTS, level.dimension(), portalKey);
+    if (isMatchingBlockBackedEndpoint(liveEndpoint, portal, level.dimension())) {
+      return true;
+    }
+
+    for (PortalEndpoint savedEndpoint : PortalSavedData.get(serverLevel).portals()) {
+      if (isMatchingBlockBackedEndpoint(savedEndpoint, portal, level.dimension())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean isMatchingBlockBackedEndpoint(PortalEndpoint endpoint, PortalBlockEntity portal, ResourceKey<Level> dimension) {
+    return endpoint != null
+        && !endpoint.entityBacked()
+        && endpoint.dimension().equals(dimension)
+        && endpoint.portalKey().equals(portal.getPortalKey())
+        && endpoint.positions().contains(portal.getBlockPos());
+  }
+
+  private static void removeStalePortalBlock(Level level, PortalBlockEntity portal) {
+    String portalKey = portal.getPortalKey();
+    if (level.isClientSide() || portalKey == null || portalKey.isBlank() || portalKey.startsWith("unknown:") || !level.isLoaded(portal.getBlockPos())) {
+      return;
+    }
+    if (level.getBlockState(portal.getBlockPos()).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
+      level.removeBlock(portal.getBlockPos(), false);
     }
   }
 
@@ -91,22 +144,27 @@ public final class PortalLinkManager {
       return;
     }
 
-    Map<String, UUID> entityIds = SERVER_PORTAL_ENTITY_IDS.get(level.dimension());
-    UUID entityId = entityIds == null ? null : entityIds.get(portalKey);
-    if (entityId != null && serverLevel.getEntity(entityId) instanceof PortalGunPortal portal && !portal.isRemoved()) {
-      portal.refreshImmersiveLink();
-      return;
-    }
-
-    PortalEndpoint endpoint = getEndpoint(level, portalKey);
+    PortalEndpoint endpoint = getEndpointAcrossDimensions(level, portalKey);
     if (endpoint == null) {
       return;
     }
 
+    ServerLevel endpointLevel = serverLevel.getServer().getLevel(endpoint.dimension());
+    if (endpointLevel == null) {
+      return;
+    }
+
+    Map<String, UUID> entityIds = SERVER_PORTAL_ENTITY_IDS.get(endpoint.dimension());
+    UUID entityId = entityIds == null ? null : entityIds.get(portalKey);
+    if (entityId != null && endpointLevel.getEntity(entityId) instanceof PortalGunPortal portal && !portal.isRemoved()) {
+      portal.refreshImmersiveLink();
+      return;
+    }
+
     AABB searchBounds = PortalGeometry.endpointBounds(endpoint).inflate(8.0D);
-    for (PortalGunPortal portal : serverLevel.getEntitiesOfClass(PortalGunPortal.class, searchBounds,
+    for (PortalGunPortal portal : endpointLevel.getEntitiesOfClass(PortalGunPortal.class, searchBounds,
         portal -> portalKey.equals(portal.getPortalKey()) && !portal.isRemoved())) {
-      SERVER_PORTAL_ENTITY_IDS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>()).put(portalKey, portal.getUUID());
+      SERVER_PORTAL_ENTITY_IDS.computeIfAbsent(endpoint.dimension(), ignored -> new HashMap<>()).put(portalKey, portal.getUUID());
       portal.refreshImmersiveLink();
     }
   }
@@ -191,6 +249,22 @@ public final class PortalLinkManager {
   }
 
   public static boolean removePlaceholderPortal(Level level, String portalKey) {
+    if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+      boolean removed = false;
+      PortalDebugLog.info("reset begin key={} sourceDim={} knownEndpoints={} savedBefore={}",
+          portalKey, PortalDebugLog.dim(level.dimension()), countServerEndpoints(), countSavedEndpoints(serverLevel.getServer()));
+      restoreSavedEndpoints(serverLevel.getServer());
+      for (ServerLevel targetLevel : serverLevel.getServer().getAllLevels()) {
+        removed |= removePlaceholderPortalInLevel(targetLevel, portalKey);
+      }
+      PortalDebugLog.info("reset end key={} sourceDim={} removed={} knownEndpoints={} savedAfter={}",
+          portalKey, PortalDebugLog.dim(level.dimension()), removed, countServerEndpoints(), countSavedEndpoints(serverLevel.getServer()));
+      return removed;
+    }
+    return removePlaceholderPortalInLevel(level, portalKey);
+  }
+
+  private static boolean removePlaceholderPortalInLevel(Level level, String portalKey) {
     PortalEndpoint endpoint = removeEndpoint(level, portalKey);
     MoonEndpoint moonEndpoint = removeMoonEndpoint(level, portalKey);
     boolean removedEntity = removePortalEntity(level, portalKey, endpoint);
@@ -206,6 +280,10 @@ public final class PortalLinkManager {
     }
 
     boolean removedBlocks = removePortalBlocks(level, endpoint);
+    if (!level.isClientSide()) {
+      PortalDebugLog.info("reset level key={} dim={} endpoint={} removedEntity={} removedBlocks={}",
+          portalKey, PortalDebugLog.dim(level.dimension()), endpointSummary(level, endpoint), removedEntity, removedBlocks);
+    }
     if (!level.isClientSide() && (removedBlocks || removedEntity)) {
       refreshPairedPortalEntityLink(level, portalKey);
     }
@@ -241,11 +319,20 @@ public final class PortalLinkManager {
     }
 
     boolean removed = false;
+    int skippedUnloaded = 0;
     for (BlockPos pos : endpoint.positions()) {
+      if (!level.isLoaded(pos)) {
+        skippedUnloaded++;
+        continue;
+      }
       if (level.getBlockState(pos).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
         level.removeBlock(pos, false);
         removed = true;
       }
+    }
+    if (!level.isClientSide() && skippedUnloaded > 0) {
+      PortalDebugLog.info("reset skipped unloaded portal blocks key={} dim={} skipped={} endpoint={}",
+          endpoint.portalKey(), PortalDebugLog.dim(level.dimension()), skippedUnloaded, endpointSummary(level, endpoint));
     }
     return removed;
   }
@@ -261,6 +348,9 @@ public final class PortalLinkManager {
     if (endpoint != null && endpoint.positions().contains(pos)) {
       byKey.remove(portalKey);
       if (!level.isClientSide()) {
+        if (level instanceof ServerLevel serverLevel) {
+          PortalChunkLoader.release(serverLevel, endpoint);
+        }
         removeStoredEndpoint(level, portalKey);
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
       }
@@ -298,6 +388,9 @@ public final class PortalLinkManager {
         }
       }
       if (removedEndpoint || removedTrackedId) {
+        if (removedEndpoint && level instanceof ServerLevel serverLevel) {
+          PortalChunkLoader.release(serverLevel, endpoint);
+        }
         removeStoredEndpoint(level, portal.getPortalKey());
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portal.getPortalKey(), false));
       }
@@ -305,7 +398,7 @@ public final class PortalLinkManager {
   }
 
   public static void syncAvailabilityTo(ServerPlayer player) {
-    restoreSavedEndpoints(player.serverLevel());
+    restoreSavedEndpoints(player.server);
     refreshPortalBlockEntities(player.level(), player.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
     refreshPortalEntities(player.level(), player.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
     for (Map<String, PortalEndpoint> endpointsByKey : SERVER_ENDPOINTS.values()) {
@@ -328,6 +421,7 @@ public final class PortalLinkManager {
     SERVER_PORTAL_ENTITY_IDS.clear();
     MONITORED_ENTITIES.clear();
     LAST_PORTAL_TICKS.clear();
+    PortalChunkLoader.clearRuntime();
   }
 
   public static void clearClient() {
@@ -340,8 +434,8 @@ public final class PortalLinkManager {
       return;
     }
 
-    removeClientEndpoint(CLIENT_ENDPOINTS, level.dimension(), portalKey);
-    removeClientEndpoint(CLIENT_MOON_ENDPOINTS, level.dimension(), portalKey);
+    removeClientEndpoint(CLIENT_ENDPOINTS, portalKey);
+    removeClientEndpoint(CLIENT_MOON_ENDPOINTS, portalKey);
   }
 
   public static boolean shouldSuppressBlockCollision(Entity entity, BlockPos blockPos, BlockState state, AABB collisionBox) {
@@ -350,7 +444,7 @@ public final class PortalLinkManager {
     }
 
     Map<String, PortalEndpoint> byKey = endpoints(entity.level()).get(entity.level().dimension());
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(entity.level(), byKey)) {
       if (entity.level() instanceof ServerLevel serverLevel) {
         restoreSavedEndpoints(serverLevel);
       }
@@ -358,7 +452,7 @@ public final class PortalLinkManager {
       refreshPortalEntities(entity.level(), collisionBox.inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       byKey = endpoints(entity.level()).get(entity.level().dimension());
     }
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(entity.level(), byKey)) {
       return false;
     }
 
@@ -367,7 +461,7 @@ public final class PortalLinkManager {
       if (endpoint.entityBacked()) {
         continue;
       }
-      if (getEndpoint(entity.level(), pairedKey(endpoint.portalKey())) == null) {
+      if (getPairedEndpoint(entity.level(), endpoint.portalKey()) == null) {
         continue;
       }
       if (!isEntityMonitoredFor(entity, endpoint.portalKey())) {
@@ -390,7 +484,7 @@ public final class PortalLinkManager {
       if (endpoint.entityBacked()) {
         continue;
       }
-      if (getEndpoint(entity.level(), pairedKey(endpoint.portalKey())) != null && isEntityMonitoredFor(entity, endpoint.portalKey()) && isEntityInPortalCollisionPassage(entity, endpoint)) {
+      if (getPairedEndpoint(entity.level(), endpoint.portalKey()) != null && isEntityMonitoredFor(entity, endpoint.portalKey()) && isEntityInPortalCollisionPassage(entity, endpoint)) {
         return true;
       }
     }
@@ -405,7 +499,7 @@ public final class PortalLinkManager {
 
     refreshPortalEntitiesAroundPlayers(level);
     Map<String, PortalEndpoint> byKey = SERVER_ENDPOINTS.get(level.dimension());
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(level, byKey)) {
       if (level instanceof ServerLevel serverLevel) {
         restoreSavedEndpoints(serverLevel);
       }
@@ -413,7 +507,7 @@ public final class PortalLinkManager {
       refreshPortalEntitiesAroundPlayers(level);
       byKey = SERVER_ENDPOINTS.get(level.dimension());
     }
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(level, byKey)) {
       return;
     }
 
@@ -421,7 +515,7 @@ public final class PortalLinkManager {
       if (endpoint.entityBacked()) {
         continue;
       }
-      if (getEndpoint(level, pairedKey(endpoint.portalKey())) == null) {
+      if (getPairedEndpoint(level, endpoint.portalKey()) == null) {
         continue;
       }
 
@@ -441,7 +535,7 @@ public final class PortalLinkManager {
 
   public static void tickPortalCollisionMonitoring(Level level, Entity extraEntity) {
     Map<String, PortalEndpoint> byKey = endpoints(level).get(level.dimension());
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(level, byKey)) {
       return;
     }
 
@@ -449,7 +543,7 @@ public final class PortalLinkManager {
       if (endpoint.entityBacked()) {
         continue;
       }
-      if (getEndpoint(level, pairedKey(endpoint.portalKey())) == null) {
+      if (getPairedEndpoint(level, endpoint.portalKey()) == null) {
         continue;
       }
 
@@ -471,11 +565,18 @@ public final class PortalLinkManager {
     entity.getPersistentData().remove(TAG_LAST_PORTAL_TICK);
 
     PortalEndpoint source = getEndpoint(level, portalKey);
-    PortalEndpoint destination = getEndpoint(level, pairedKey(portalKey));
+    PortalEndpoint destination = getPairedEndpoint(level, portalKey);
     if (source == null || destination == null) {
       return;
     }
     if (!shouldTriggerPortal(entity, source)) {
+      return;
+    }
+    if (!(level instanceof ServerLevel sourceLevel)) {
+      return;
+    }
+    ServerLevel destinationLevel = sourceLevel.getServer().getLevel(destination.dimension());
+    if (destinationLevel == null) {
       return;
     }
 
@@ -496,32 +597,44 @@ public final class PortalLinkManager {
     float newPitch = (float) (Mth.atan2(-transformedLook.y, transformedLook.horizontalDistance()) * Mth.RAD_TO_DEG);
 
     newPitch = Mth.clamp(newPitch, -90.0F, 90.0F);
+    Entity teleportedEntity = entity;
     if (entity instanceof ServerPlayer player) {
-      player.connection.teleport(target.x, target.y, target.z, newYaw, newPitch);
+      player.setYRot(newYaw);
+      player.setXRot(newPitch);
       player.setYHeadRot(newYaw);
+      if (destination.dimension().equals(level.dimension())) {
+        player.connection.teleport(target.x, target.y, target.z, newYaw, newPitch);
+      }
+      else {
+        ServerTeleportationManager.of(player.server).forceTeleportPlayer(player, destination.dimension(), target, true);
+      }
     }
     else {
-      entity.teleportTo(target.x, target.y, target.z);
-      entity.setYRot(newYaw);
-      entity.setXRot(newPitch);
+      if (destination.dimension().equals(level.dimension())) {
+        entity.teleportTo(target.x, target.y, target.z);
+      }
+      else {
+        teleportedEntity = ServerTeleportationManager.teleportRegularEntityTo(entity, destination.dimension(), target);
+      }
+      teleportedEntity.setYRot(newYaw);
+      teleportedEntity.setXRot(newPitch);
     }
-    entity.setDeltaMovement(transformedMotion);
-    entity.resetFallDistance();
-    entity.setPortalCooldown(TELEPORT_COOLDOWN_TICKS);
-    LAST_PORTAL_TICKS.put(entity, entity.tickCount);
-    entity.hasImpulse = true;
-    monitorEntity(entity, destination);
+    teleportedEntity.setDeltaMovement(transformedMotion);
+    teleportedEntity.resetFallDistance();
+    teleportedEntity.setPortalCooldown(TELEPORT_COOLDOWN_TICKS);
+    LAST_PORTAL_TICKS.put(teleportedEntity, teleportedEntity.tickCount);
+    teleportedEntity.hasImpulse = true;
+    monitorEntity(teleportedEntity, destination);
 
-    level.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
+    destinationLevel.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
   }
 
   public static PortalEndpoint getEndpoint(Level level, String portalKey) {
-    Map<String, PortalEndpoint> byKey = endpoints(level).get(level.dimension());
-    return byKey == null ? null : byKey.get(portalKey);
+    return getEndpointInDimension(endpoints(level), level.dimension(), portalKey);
   }
 
   public static PortalEndpoint getPairedEndpoint(Level level, String portalKey) {
-    return getEndpoint(level, pairedKey(portalKey));
+    return getEndpointAcrossDimensions(level, pairedKey(portalKey));
   }
 
   public static List<PortalEndpoint> getEndpoints(Level level) {
@@ -534,7 +647,7 @@ public final class PortalLinkManager {
 
   public static PortalCrossing findFirstPortalCrossing(Level level, Vec3 from, Vec3 to, String ignoredPortalKey) {
     Map<String, PortalEndpoint> byKey = endpoints(level).get(level.dimension());
-    if (!hasEndpointPair(byKey)) {
+    if (!hasLinkedEndpointIn(level, byKey)) {
       return null;
     }
 
@@ -545,7 +658,7 @@ public final class PortalLinkManager {
         continue;
       }
 
-      PortalEndpoint destination = byKey.get(pairedKey(source.portalKey()));
+      PortalEndpoint destination = getPairedEndpoint(level, source.portalKey());
       if (destination == null || source.portalKey().equals(destination.portalKey())) {
         continue;
       }
@@ -634,6 +747,9 @@ public final class PortalLinkManager {
       endpoints.remove(level.dimension());
     }
     if (!level.isClientSide() && removed != null) {
+      if (level instanceof ServerLevel serverLevel) {
+        PortalChunkLoader.release(serverLevel, removed);
+      }
       removeStoredEndpoint(level, portalKey);
       PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(portalKey, false));
     }
@@ -643,6 +759,7 @@ public final class PortalLinkManager {
   private static void storePhysicalEndpoint(Level level, PortalEndpoint endpoint) {
     if (level instanceof ServerLevel serverLevel) {
       PortalSavedData.get(serverLevel).putPortal(endpoint);
+      PortalChunkLoader.retain(serverLevel, endpoint);
     }
   }
 
@@ -666,12 +783,16 @@ public final class PortalLinkManager {
         continue;
       }
       if (!isSavedEndpointStillValid(level, endpoint)) {
+        PortalDebugLog.info("restore removed invalid saved endpoint key={} endpoint={}", endpoint.portalKey(), endpointSummary(level, endpoint));
         savedData.removePortal(endpoint.portalKey());
         physicalByKey.remove(endpoint.portalKey());
+        PortalChunkLoader.release(level, endpoint);
         continue;
       }
       PortalEndpoint previous = physicalByKey.putIfAbsent(endpoint.portalKey(), endpoint);
+      PortalChunkLoader.retain(level, endpoint);
       if (previous == null) {
+        PortalDebugLog.info("restore endpoint key={} endpoint={}", endpoint.portalKey(), endpointSummary(level, endpoint));
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(endpoint.portalKey(), true));
       }
     }
@@ -683,6 +804,14 @@ public final class PortalLinkManager {
         PortalGunNetwork.sendToAll(new PortalAvailabilityPacket(endpoint.portalKey(), true));
       }
     }
+  }
+
+  private static void restoreSavedEndpoints(MinecraftServer server) {
+    PortalDebugLog.info("restore all levels begin levels={} saved={}", size(server.getAllLevels()), countSavedEndpoints(server));
+    for (ServerLevel level : server.getAllLevels()) {
+      restoreSavedEndpoints(level);
+    }
+    PortalDebugLog.info("restore all levels end knownEndpoints={} saved={}", countServerEndpoints(), countSavedEndpoints(server));
   }
 
   private static boolean isSavedEndpointStillValid(ServerLevel level, PortalEndpoint endpoint) {
@@ -725,13 +854,37 @@ public final class PortalLinkManager {
     return level.isClientSide() ? CLIENT_MOON_ENDPOINTS : SERVER_MOON_ENDPOINTS;
   }
 
-  private static <T> void removeClientEndpoint(Map<ResourceKey<Level>, Map<String, T>> endpoints, ResourceKey<Level> dimension, String portalKey) {
-    Map<String, T> byKey = endpoints.get(dimension);
-    if (byKey == null) {
-      return;
+  private static PortalEndpoint getEndpointInDimension(Map<ResourceKey<Level>, Map<String, PortalEndpoint>> endpoints, ResourceKey<Level> dimension,
+      String portalKey) {
+    Map<String, PortalEndpoint> byKey = endpoints.get(dimension);
+    return byKey == null ? null : byKey.get(portalKey);
+  }
+
+  private static PortalEndpoint getEndpointAcrossDimensions(Level level, String portalKey) {
+    Map<ResourceKey<Level>, Map<String, PortalEndpoint>> endpoints = endpoints(level);
+    PortalEndpoint localEndpoint = getEndpointInDimension(endpoints, level.dimension(), portalKey);
+    if (localEndpoint != null) {
+      return localEndpoint;
     }
-    byKey.remove(portalKey);
-    if (byKey.isEmpty()) {
+
+    for (Map<String, PortalEndpoint> byKey : endpoints.values()) {
+      PortalEndpoint endpoint = byKey.get(portalKey);
+      if (endpoint != null) {
+        return endpoint;
+      }
+    }
+    return null;
+  }
+
+  private static <T> void removeClientEndpoint(Map<ResourceKey<Level>, Map<String, T>> endpoints, String portalKey) {
+    List<ResourceKey<Level>> emptyDimensions = new ArrayList<>();
+    for (Map.Entry<ResourceKey<Level>, Map<String, T>> entry : endpoints.entrySet()) {
+      entry.getValue().remove(portalKey);
+      if (entry.getValue().isEmpty()) {
+        emptyDimensions.add(entry.getKey());
+      }
+    }
+    for (ResourceKey<Level> dimension : emptyDimensions) {
       endpoints.remove(dimension);
     }
   }
@@ -758,7 +911,7 @@ public final class PortalLinkManager {
 
     List<PortalEndpoint> portals = new ArrayList<>();
     for (MoonEndpoint moonEndpoint : byKey.values()) {
-      PortalEndpoint physicalPair = getEndpoint(level, pairedKey(moonEndpoint.portalKey()));
+      PortalEndpoint physicalPair = getPairedEndpoint(level, moonEndpoint.portalKey());
       if (physicalPair != null) {
         portals.add(physicalPair);
       }
@@ -766,13 +919,13 @@ public final class PortalLinkManager {
     return portals;
   }
 
-  private static boolean hasEndpointPair(Map<String, PortalEndpoint> byKey) {
+  private static boolean hasLinkedEndpointIn(Level level, Map<String, PortalEndpoint> byKey) {
     if (byKey == null || byKey.isEmpty()) {
       return false;
     }
 
     for (String portalKey : byKey.keySet()) {
-      if (byKey.containsKey(pairedKey(portalKey))) {
+      if (getPairedEndpoint(level, portalKey) != null) {
         return true;
       }
     }
@@ -1108,6 +1261,58 @@ public final class PortalLinkManager {
       return false;
     }
     return portals.containsKey(portalKey);
+  }
+
+  private static String endpointSummary(Level level, PortalEndpoint endpoint) {
+    if (endpoint == null) {
+      return "null";
+    }
+
+    int loadedPositions = 0;
+    if (level != null && endpoint.dimension().equals(level.dimension())) {
+      for (BlockPos pos : endpoint.positions()) {
+        if (level.isLoaded(pos)) {
+          loadedPositions++;
+        }
+      }
+    }
+
+    return "dim=" + PortalDebugLog.dim(endpoint.dimension())
+        + ",entity=" + endpoint.entityBacked()
+        + ",facing=" + endpoint.facing()
+        + ",extension=" + endpoint.extension()
+        + ",positions=" + endpoint.positions().size()
+        + ",loadedPositions=" + loadedPositions
+        + ",first=" + (endpoint.positions().isEmpty() ? "none" : PortalDebugLog.pos(endpoint.positions().getFirst()))
+        + ",center=" + formatVec(endpoint.center());
+  }
+
+  private static String formatVec(Vec3 vec) {
+    return String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f", vec.x, vec.y, vec.z);
+  }
+
+  private static int countServerEndpoints() {
+    int count = 0;
+    for (Map<String, PortalEndpoint> endpointsByKey : SERVER_ENDPOINTS.values()) {
+      count += endpointsByKey.size();
+    }
+    return count;
+  }
+
+  private static int countSavedEndpoints(MinecraftServer server) {
+    int count = 0;
+    for (ServerLevel level : server.getAllLevels()) {
+      count += PortalSavedData.get(level).portals().size();
+    }
+    return count;
+  }
+
+  private static int size(Iterable<?> values) {
+    int count = 0;
+    for (Object ignored : values) {
+      count++;
+    }
+    return count;
   }
 
   public record PortalEndpoint(ResourceKey<Level> dimension, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,

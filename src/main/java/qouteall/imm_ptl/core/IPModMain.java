@@ -40,7 +40,6 @@ import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 import qouteall.imm_ptl.core.portal.animation.NormalAnimation;
 import qouteall.imm_ptl.core.portal.animation.RotationAnimation;
-import qouteall.imm_ptl.core.portal.custom_portal_gen.CustomPortalGenManager;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalTrackedPortal;
 import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
@@ -51,7 +50,6 @@ import qouteall.imm_ptl.core.portal.shape.BoxPortalShape;
 import qouteall.imm_ptl.core.portal.shape.RectangularPortalShape;
 import qouteall.imm_ptl.core.portal.shape.SpecialFlatPortalShape;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
-import qouteall.imm_ptl.peripheral.platform_specific.IPFeatureControl;
 import qouteall.q_misc_util.Helper;
 
 import java.io.File;
@@ -115,20 +113,12 @@ public class IPModMain {
         
         ServerTaskList.init();
 
-        CustomPortalGenManager.init(eventBus);
-
         // intrinsic animation driver types
         RotationAnimation.init();
         NormalAnimation.init();
 //        OscillationAnimation.init();
 
-        if (!IPFeatureControl.enableVanillaBehaviorChangingByDefault()) {
-            LOGGER.info("""
-                iPortal is provided by jar-in-jar.
-                The default value of 'nether portal mode', 'end portal mode' and 'enable mirror creation' in config will be respectively vanilla, vanilla and false.
-                (The default value is only used when config file is not present of missing fields. This does not change existing config.)
-                """);
-        }
+        LOGGER.info("Embedded Immersive Portals backend uses PortalGun-only defaults.");
     }
     
     private static void loadConfig() {

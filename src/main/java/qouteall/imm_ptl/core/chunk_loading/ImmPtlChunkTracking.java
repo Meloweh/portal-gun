@@ -172,6 +172,7 @@ public class ImmPtlChunkTracking {
                 chunkLoaders::add
         );
 
+        chunkLoaders.addAll(additionalChunkLoaders);
         chunkLoaders.addAll(playerInfo.additionalChunkLoaders);
 
         MinecraftServer server = player.server;
@@ -390,6 +391,10 @@ public class ImmPtlChunkTracking {
             dimTicketManager.tick(world);
         }
 
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            getPlayerInfo(player).doChunkSending(player);
+        }
+
         server.getProfiler().pop();
 
         if (updates) {
@@ -580,6 +585,8 @@ public class ImmPtlChunkTracking {
         chunkLoader.foreachChunkPos((dim, x, z, distanceToSource) -> {
             dimTicketManager.markForLoading(ChunkPos.asLong(x, z), distanceToSource, generationCounter);
         });
+
+        markAllPlayersForImmediateUpdate(server);
     }
 
     /**
@@ -589,6 +596,13 @@ public class ImmPtlChunkTracking {
             MinecraftServer server, ChunkLoader chunkLoader
     ) {
         additionalChunkLoaders.removeIf(c -> c == chunkLoader);
+        markAllPlayersForImmediateUpdate(server);
+    }
+
+    private static void markAllPlayersForImmediateUpdate(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            getPlayerInfo(player).shouldUpdateImmediately = true;
+        }
     }
 
     public static int getLoadedChunkNum(ResourceKey<Level> dimension) {

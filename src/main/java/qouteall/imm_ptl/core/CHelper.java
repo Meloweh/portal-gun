@@ -84,12 +84,11 @@ public class CHelper {
     }
     
     public static void printChat(String str) {
-        Helper.log(str);
-        printChat(Component.literal(str));
+        LOGGER.info(str);
     }
     
     public static void printChat(Component text) {
-        Minecraft.getInstance().gui.getChat().addMessage(text);
+        LOGGER.info(text.getString());
     }
     
     public static void openLinkConfirmScreen(

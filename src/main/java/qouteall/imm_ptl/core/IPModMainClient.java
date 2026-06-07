@@ -109,7 +109,7 @@ public class IPModMainClient {
 //        showIntelVideoCardWarning();
         
         showNvidiaVideoCardWarning();
-        
+
         showQuiltWarning();
         
         StableClientTimer.init();

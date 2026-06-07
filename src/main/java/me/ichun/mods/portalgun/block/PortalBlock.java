@@ -69,8 +69,9 @@ public class PortalBlock extends BaseEntityBlock {
   @Override
   public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
     if (level.getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity) {
-      PortalLinkManager.registerFromBlockEntity(level, portalBlockEntity);
-      PortalLinkManager.handleEntityInside(level, pos, entity, portalBlockEntity.getPortalKey());
+      if (PortalLinkManager.registerFromBlockEntity(level, portalBlockEntity)) {
+        PortalLinkManager.handleEntityInside(level, pos, entity, portalBlockEntity.getPortalKey());
+      }
     }
   }
 

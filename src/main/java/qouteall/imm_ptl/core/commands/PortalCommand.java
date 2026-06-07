@@ -70,7 +70,6 @@ import qouteall.imm_ptl.core.portal.shape.BoxPortalShape;
 import qouteall.imm_ptl.core.portal.shape.PortalShape;
 import qouteall.imm_ptl.core.portal.shape.SpecialFlatPortalShape;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
-import qouteall.imm_ptl.peripheral.dim_stack.DimStackManagement;
 import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.MiscHelper;
 import qouteall.q_misc_util.my_util.DQuaternion;
@@ -79,7 +78,6 @@ import qouteall.q_misc_util.my_util.IntBox;
 import qouteall.q_misc_util.my_util.Mesh2D;
 import qouteall.q_misc_util.my_util.MyTaskList;
 import qouteall.q_misc_util.my_util.Plane;
-import qouteall.q_misc_util.my_util.SignalBiArged;
 import qouteall.q_misc_util.my_util.Vec2d;
 import qouteall.q_misc_util.my_util.WithDim;
 
@@ -97,10 +95,6 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 public class PortalCommand {
-    // it needs to invoke the outer mod but the core does not have outer mod dependency
-    public static final SignalBiArged<ServerPlayer, String>
-        createCommandStickCommandSignal = new SignalBiArged<>();
-    
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static void register(
@@ -1817,18 +1811,6 @@ public class PortalCommand {
         );
         
         builder.then(Commands
-            .literal("dimension_stack")
-            .requires(commandSource -> commandSource.hasPermission(2))
-            .executes(context -> {
-                ServerPlayer player = context.getSource().getPlayerOrException();
-                
-                DimStackManagement.onDimensionStackCommandExecute(player);
-                
-                return 0;
-            })
-        );
-        
-        builder.then(Commands
             .literal("wiki")
             .executes(context -> {
                 context.getSource().getPlayerOrException().sendSystemMessage(
@@ -1838,19 +1820,6 @@ public class PortalCommand {
             })
         );
         
-        builder.then(Commands
-            .literal("create_command_stick")
-            .requires(serverCommandSource -> serverCommandSource.hasPermission(2))
-            .then(Commands.argument("command", SubCommandArgumentType.instance)
-                .executes(context -> {
-                    PortalCommand.createCommandStickCommandSignal.emit(
-                        context.getSource().getPlayerOrException(),
-                        SubCommandArgumentType.get(context, "command")
-                    );
-                    return 0;
-                })
-            )
-        );
     }
     
     private static void createCubeSurfaceUnwrapping(ServerLevel world, AABB box, double length) {

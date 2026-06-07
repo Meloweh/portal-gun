@@ -19,6 +19,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class PortalGunClientInputEvents {
   private static boolean holdingResetKey;
   private static boolean resetUsedForSpecificPortal;
+  private static boolean attackActionConsumed;
+  private static boolean useActionConsumed;
   private static ItemStack lastPortalGunStack = ItemStack.EMPTY;
 
   private PortalGunClientInputEvents() {}
@@ -31,12 +33,24 @@ public final class PortalGunClientInputEvents {
     }
 
     if (event.isAttack()) {
+      if (attackActionConsumed) {
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        return;
+      }
+      attackActionConsumed = true;
       send(holdingResetKey ? PortalGunActionPacket.Action.RESET_BLUE : PortalGunActionPacket.Action.SHOOT_BLUE);
       resetUsedForSpecificPortal |= holdingResetKey;
       event.setSwingHand(false);
       event.setCanceled(true);
     }
     else if (event.isUseItem()) {
+      if (useActionConsumed) {
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        return;
+      }
+      useActionConsumed = true;
       send(holdingResetKey ? PortalGunActionPacket.Action.RESET_ORANGE : PortalGunActionPacket.Action.SHOOT_ORANGE);
       resetUsedForSpecificPortal |= holdingResetKey;
       event.setSwingHand(false);
@@ -47,6 +61,9 @@ public final class PortalGunClientInputEvents {
   @SubscribeEvent
   public static void onKey(InputEvent.Key event) {
     Minecraft minecraft = Minecraft.getInstance();
+    if (event.getAction() == InputConstants.RELEASE && minecraft.options != null) {
+      releaseShotActionKeys(minecraft, event.getKey(), event.getScanCode());
+    }
     if (!canHandleInput(minecraft)) {
       clearResetState();
       return;
@@ -73,6 +90,9 @@ public final class PortalGunClientInputEvents {
   @SubscribeEvent
   public static void onMouseButton(InputEvent.MouseButton.Pre event) {
     Minecraft minecraft = Minecraft.getInstance();
+    if (event.getAction() == InputConstants.RELEASE && minecraft.options != null) {
+      releaseShotActionMouseButtons(minecraft, event.getButton());
+    }
     if (!canHandleInput(minecraft) || !isHoldingPortalGun(minecraft.player)) {
       return;
     }
@@ -126,6 +146,24 @@ public final class PortalGunClientInputEvents {
     Vec3 aimOrigin = player.getEyePosition(1.0F);
     Vec3 aimDirection = player.getViewVector(1.0F);
     return new PortalGunActionPacket(action, aimOrigin, aimDirection);
+  }
+
+  private static void releaseShotActionKeys(Minecraft minecraft, int key, int scanCode) {
+    if (minecraft.options.keyAttack.matches(key, scanCode)) {
+      attackActionConsumed = false;
+    }
+    if (minecraft.options.keyUse.matches(key, scanCode)) {
+      useActionConsumed = false;
+    }
+  }
+
+  private static void releaseShotActionMouseButtons(Minecraft minecraft, int button) {
+    if (minecraft.options.keyAttack.matchesMouse(button)) {
+      attackActionConsumed = false;
+    }
+    if (minecraft.options.keyUse.matchesMouse(button)) {
+      useActionConsumed = false;
+    }
   }
 
   private static void clearResetState() {

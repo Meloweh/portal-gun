@@ -27,8 +27,6 @@ import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.ducks.IEMinecraftClient;
 import qouteall.imm_ptl.core.miscellaneous.ClientPerformanceMonitor;
-import qouteall.imm_ptl.core.miscellaneous.IPortalInitialScreen;
-import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
@@ -190,10 +188,7 @@ public abstract class MixinMinecraft implements IEMinecraftClient {
         at = @At("RETURN")
     )
     private void onAddInitialScreens(List<Function<Runnable, Screen>> output, CallbackInfo ci) {
-        IPConfig config = IPConfig.getConfig();
-        if (!config.initialScreenShown) {
-            output.add(IPortalInitialScreen::new);
-        }
+        // PortalGun embeds the portal backend without exposing the Immersive Portals welcome screen.
     }
     
     @Override

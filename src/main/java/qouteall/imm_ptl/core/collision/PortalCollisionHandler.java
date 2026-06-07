@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.collision;
 
+import me.ichun.mods.portalgun.entity.PortalGunPortal;
+import me.ichun.mods.portalgun.server.PortalDebugLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -170,6 +172,7 @@ public class PortalCollisionHandler {
         Level destinationWorld = collidingPortal.getDestWorld();
         
         if (!destinationWorld.hasChunkAt(BlockPos.containing(boxOtherSide.getCenter()))) {
+            logPortalGunDestinationChunkMissing(entity, collidingPortal, destinationWorld, boxOtherSide);
             if (portalLayer <= 1) {
                 return handleOtherSideChunkNotLoaded(
                     entity, attemptedMove, collidingPortal, originalBoundingBox
@@ -237,6 +240,24 @@ public class PortalCollisionHandler {
         Vec3 result = collidingPortal.inverseTransformLocalVec(collided);
         
         return result;
+    }
+
+    private static void logPortalGunDestinationChunkMissing(Entity entity, Portal collidingPortal, Level destinationWorld, AABB boxOtherSide) {
+        if (!(collidingPortal instanceof PortalGunPortal portalGunPortal) || entity.tickCount % 20 != 0) {
+            return;
+        }
+
+        BlockPos center = BlockPos.containing(boxOtherSide.getCenter());
+        PortalDebugLog.info("collision destination chunk missing key={} side={} entity={} sourceDim={} destDim={} destCenter={} destChunk={},{} portalLayerDestLoaded={}",
+            portalGunPortal.getPortalKey(),
+            entity.level().isClientSide() ? "client" : "server",
+            entity.getType().builtInRegistryHolder().key().location(),
+            PortalDebugLog.dim(entity.level().dimension()),
+            PortalDebugLog.dim(destinationWorld.dimension()),
+            PortalDebugLog.pos(center),
+            center.getX() >> 4,
+            center.getZ() >> 4,
+            destinationWorld.hasChunkAt(center));
     }
     
     private static Vec3 handleOtherSideChunkNotLoaded(Entity entity, Vec3 attemptedMove, Portal collidingPortal, AABB originalBoundingBox) {

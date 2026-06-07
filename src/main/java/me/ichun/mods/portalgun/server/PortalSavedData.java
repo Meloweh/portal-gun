@@ -59,15 +59,19 @@ public final class PortalSavedData extends SavedData {
   }
 
   public void putPortal(PortalEndpoint endpoint) {
-    portals.put(endpoint.portalKey(), endpoint);
-    moonPortals.remove(endpoint.portalKey());
-    setDirty();
+    PortalEndpoint previous = portals.put(endpoint.portalKey(), endpoint);
+    boolean removedMoon = moonPortals.remove(endpoint.portalKey()) != null;
+    if (!endpoint.equals(previous) || removedMoon) {
+      setDirty();
+    }
   }
 
   public void putMoonPortal(MoonEndpoint endpoint) {
-    portals.remove(endpoint.portalKey());
-    moonPortals.put(endpoint.portalKey(), endpoint);
-    setDirty();
+    boolean removedPhysical = portals.remove(endpoint.portalKey()) != null;
+    MoonEndpoint previous = moonPortals.put(endpoint.portalKey(), endpoint);
+    if (!endpoint.equals(previous) || removedPhysical) {
+      setDirty();
+    }
   }
 
   public void removePortal(String portalKey) {

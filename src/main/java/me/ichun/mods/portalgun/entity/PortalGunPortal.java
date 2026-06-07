@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import me.ichun.mods.portalgun.registry.PortalGunRegistries;
+import me.ichun.mods.portalgun.server.PortalDebugLog;
 import me.ichun.mods.portalgun.server.PortalGeometry;
 import me.ichun.mods.portalgun.server.PortalLinkManager;
 import me.ichun.mods.portalgun.server.PortalLinkManager.PortalEndpoint;
@@ -398,6 +399,8 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       setIsVisible(false);
       setTeleportable(false);
       entityData.set(VISIBLE, false);
+      PortalDebugLog.info("portal entity unlinked key={} dim={} origin={} uuid={}",
+          portalKey, PortalDebugLog.dim(level().dimension()), formatVec(getOriginPos()), getUUID());
     }
     else {
       setDestinationDimension(destination.dimension());
@@ -406,6 +409,9 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
       setIsVisible(true);
       setTeleportable(true);
       entityData.set(VISIBLE, true);
+      PortalDebugLog.info("portal entity linked key={} dim={} origin={} destDim={} destOrigin={} uuid={}",
+          portalKey, PortalDebugLog.dim(level().dimension()), formatVec(getOriginPos()), PortalDebugLog.dim(destination.dimension()),
+          formatVec(portalOrigin(destination)), getUUID());
     }
 
     reloadAndSyncToClient();
@@ -413,6 +419,10 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
 
   private static int endpointSignature(PortalEndpoint endpoint) {
     return Objects.hash(endpoint.dimension(), endpoint.positions(), endpoint.facing(), endpoint.extension(), endpoint.center());
+  }
+
+  private static String formatVec(Vec3 vec) {
+    return String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f", vec.x, vec.y, vec.z);
   }
 
   private static boolean hasImmersivePortalState(CompoundTag tag) {
