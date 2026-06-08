@@ -27,9 +27,11 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final ResourceLocation PORTAL_GUN_GLOW_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg_glow.png");
   private static final Random LIGHTNING_RANDOM = new Random();
   private static final int GRAB_LIGHTNING_COLOR = 0xD9F4FF;
-  private static final double THIRD_PERSON_LIGHTNING_TIP_NODE_SIZE = 0.559D;
-  private static final double THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X = 0.5D;
-  private static final double THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
+  private static final double GRAB_LIGHTNING_TIP_NODE_SIZE = 0.559D;
+  private static final double FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X = 0.0D;
+  private static final double FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
+  private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X = 0.5D;
+  private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
 
   private final PortalGunModel model = new PortalGunModel();
 
@@ -199,36 +201,47 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     poseStack.scale(scale, scale, scale);
 
     if (firstPerson) {
-      poseStack.pushPose();
-      poseStack.translate(-71.5D, 1.5D, -10.75D);
-      poseStack.mulPose(Axis.XP.rotationDegrees(135.0F));
-      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 1000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-      renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-      poseStack.popPose();
-
-      poseStack.pushPose();
-      poseStack.translate(-73.0D, -26.0D, -0.5D);
-      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-      renderLegacyLightning(poseStack, vertices, 1.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-      poseStack.popPose();
-
-      poseStack.pushPose();
-      poseStack.translate(-70.0D, 0.5D, 12.0D);
-      poseStack.mulPose(Axis.XP.rotationDegrees(-135.0F));
-      renderLegacyLightning(poseStack, vertices, 0.0D, 0.0D, 0.0D, tick * 3000, bends, spread, heightOfBend, layerCount, layerSize, intensity);
-      renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 0.699999988079071D, intensity * 2.0F);
-      poseStack.popPose();
+      double centerX = -71.5D;
+      double centerY = -9.0D;
+      double centerZ = -0.5D;
+      double tip1X = -71.0D;
+      double tip1Y = 2.017D;
+      double tip1Z = -11.973D;
+      double tip2X = -72.5D;
+      double tip2Y = -27.46D;
+      double tip2Z = 0.0D;
+      double tip3X = -69.5D;
+      double tip3Y = 1.723D;
+      double tip3Z = 12.517D;
+      renderGrabLightningBranch(poseStack, vertices, tip1X, tip1Y, tip1Z, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningBranch(poseStack, vertices, tip2X, tip2Y, tip2Z, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningBranch(poseStack, vertices, tip3X, tip3Y, tip3Z, centerX, centerY, centerZ, tick * 5000, bends, spread, layerCount, layerSize, intensity,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, tip1X, tip1Y, tip1Z, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, tip2X, tip2Y, tip2Z, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, tip3X, tip3Y, tip3Z, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
+          FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
     }
     else {
       double centerX = -72.7D;
       double centerY = -11.0D;
       double centerZ = 0.0D;
-      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity);
-      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
-      renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
-      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F);
-      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F);
-      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F);
+      renderGrabLightningBranch(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningBranch(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningBranch(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
+      renderGrabLightningTipNode(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
+          THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
     }
 
     poseStack.pushPose();
@@ -240,9 +253,9 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     poseStack.popPose();
   }
 
-  private static void renderThirdPersonLightningBranch(PoseStack poseStack, VertexConsumer vertices,
+  private static void renderGrabLightningBranch(PoseStack poseStack, VertexConsumer vertices,
       double startX, double startY, double startZ, double endX, double endY, double endZ, int randSeed,
-      int bends, int spread, int layerCount, double layerSize, float intensity) {
+      int bends, int spread, int layerCount, double layerSize, float intensity, double tipCenterX, double tipCenterZ) {
     double deltaX = endX - startX;
     double deltaY = endY - startY;
     double deltaZ = endZ - startZ;
@@ -254,12 +267,12 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     poseStack.pushPose();
     poseStack.translate(startX, startY, startZ);
     poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) (deltaX / length), (float) (deltaY / length), (float) (deltaZ / length)));
-    renderAnchoredLightning(poseStack, vertices, randSeed, bends, spread, length, layerCount, layerSize, intensity);
+    renderAnchoredLightning(poseStack, vertices, randSeed, bends, spread, length, layerCount, layerSize, intensity, tipCenterX, tipCenterZ);
     poseStack.popPose();
   }
 
-  private static void renderThirdPersonLightningTipNode(PoseStack poseStack, VertexConsumer vertices,
-      double startX, double startY, double startZ, double endX, double endY, double endZ, int randSeed, float intensity) {
+  private static void renderGrabLightningTipNode(PoseStack poseStack, VertexConsumer vertices,
+      double startX, double startY, double startZ, double endX, double endY, double endZ, int randSeed, float intensity, double tipCenterX, double tipCenterZ) {
     double deltaX = endX - startX;
     double deltaY = endY - startY;
     double deltaZ = endZ - startZ;
@@ -271,15 +284,15 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     poseStack.pushPose();
     poseStack.translate(startX, startY, startZ);
     poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) (deltaX / length), (float) (deltaY / length), (float) (deltaZ / length)));
-    poseStack.translate(THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X, 0.0D, THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z);
+    poseStack.translate(tipCenterX, 0.0D, tipCenterZ);
     Random random = new Random(randSeed + 17);
     float flicker = 0.9F + random.nextFloat() * 0.18F;
-    renderLightningBall(poseStack, vertices, THIRD_PERSON_LIGHTNING_TIP_NODE_SIZE * flicker, intensity * flicker);
+    renderLightningBall(poseStack, vertices, GRAB_LIGHTNING_TIP_NODE_SIZE * flicker, intensity * flicker);
     poseStack.popPose();
   }
 
   private static void renderAnchoredLightning(PoseStack poseStack, VertexConsumer vertices, int randSeed,
-      int bends, int spread, double length, int layerCount, double layerSize, float intensity) {
+      int bends, int spread, double length, int layerCount, double layerSize, float intensity, double tipCenterX, double tipCenterZ) {
     float red = ((GRAB_LIGHTNING_COLOR >> 16) & 0xFF) / 255.0F * intensity;
     float green = ((GRAB_LIGHTNING_COLOR >> 8) & 0xFF) / 255.0F * intensity;
     float blue = (GRAB_LIGHTNING_COLOR & 0xFF) / 255.0F * intensity;
@@ -302,8 +315,8 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double sizeB = anchoredLightningSize(layer, layerSize, tB);
         double yA = tA * length;
         double yB = tB * length;
-        double[][] ringA = anchoredLightningRing(tA, offsetsX[i + 1], offsetsZ[i + 1], sizeA);
-        double[][] ringB = anchoredLightningRing(tB, offsetsX[i], offsetsZ[i], sizeB);
+        double[][] ringA = anchoredLightningRing(tA, offsetsX[i + 1], offsetsZ[i + 1], sizeA, tipCenterX, tipCenterZ);
+        double[][] ringB = anchoredLightningRing(tB, offsetsX[i], offsetsZ[i], sizeB, tipCenterX, tipCenterZ);
         for (int side = 0; side < 4; side++) {
           int next = (side + 1) & 3;
           drawQuad(vertices, matrix,
@@ -325,9 +338,9 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     return (0.04D + layer * layerSize * 0.8D) * endpointTaper;
   }
 
-  private static double[][] anchoredLightningRing(double t, double offsetX, double offsetZ, double size) {
+  private static double[][] anchoredLightningRing(double t, double offsetX, double offsetZ, double size, double tipCenterX, double tipCenterZ) {
     double endpointBlend = 1.0D - t;
-    return lightningRingAt(THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X * endpointBlend, THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z * endpointBlend, offsetX, offsetZ, size);
+    return lightningRingAt(tipCenterX * endpointBlend, tipCenterZ * endpointBlend, offsetX, offsetZ, size);
   }
 
   private static void renderLegacyLightning(PoseStack poseStack, VertexConsumer vertices, double x, double y, double z, int randSeed,
