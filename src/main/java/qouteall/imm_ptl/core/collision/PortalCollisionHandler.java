@@ -1,7 +1,7 @@
 package qouteall.imm_ptl.core.collision;
 
-import me.ichun.mods.portalgun.entity.PortalGunPortal;
-import me.ichun.mods.portalgun.server.PortalDebugLog;
+import github.meloweh.portalgun.entity.PortalGunPortal;
+import github.meloweh.portalgun.server.PortalDebugLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;

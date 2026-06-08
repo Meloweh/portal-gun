@@ -18,8 +18,6 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 
-def includeLegacySources = providers.gradleProperty('includeLegacySources').map { it.toBoolean() }.orElse(false)
-
 minecraft.accessTransformers.entry 'public net.minecraft.server.MinecraftServer storageSource'
 minecraft.accessTransformers.entry 'public net.minecraft.world.level.biome.BiomeManager biomeZoomSeed'
 minecraft.accessTransformers.entry 'public-f net.minecraft.util.profiling.ActiveProfiler WARNING_TIME_NANOS'
@@ -81,54 +79,9 @@ sourceSets {
     main {
         java {
             srcDir 'src/main/java'
-            if (includeLegacySources.get())
-            {
-                include '**/*.java'
-                exclude 'gnu/**'
-                exclude 'net/**'
-                exclude 'org/**'
-            }
-            else
-            {
-                // 1.12.2 sources are kept in place and will be ported in controlled slices.
-                include 'me/ichun/mods/portalgun/PortalGunMod.java'
-                include 'me/ichun/mods/portalgun/block/**/*.java'
-                include 'me/ichun/mods/portalgun/blockentity/**/*.java'
-                include 'me/ichun/mods/portalgun/client/PortalGunClientState.java'
-                include 'me/ichun/mods/portalgun/client/PortalGunClientEvents.java'
-                include 'me/ichun/mods/portalgun/client/PortalGunClientNetworkEvents.java'
-                include 'me/ichun/mods/portalgun/client/hud/**/*.java'
-                include 'me/ichun/mods/portalgun/client/input/**/*.java'
-                include 'me/ichun/mods/portalgun/client/model/PortalGunModel.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalBlockEntityRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/MoonDimensionEffects.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalFrameOverlayRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalGunClientItemExtensions.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalGunItemRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalGunPortalRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalOffscreenRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalPeekRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalProjectileRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalRenderHooks.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalRenderStageEvents.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalRenderState.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalRenderTypes.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalStencilRenderer.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalViewRequest.java'
-                include 'me/ichun/mods/portalgun/client/render/PortalWorldRenderInfo.java'
-                include 'me/ichun/mods/portalgun/client/sound/MoonPortalWindSound.java'
-                include 'me/ichun/mods/portalgun/client/sound/PortalGunGrabSound.java'
-                include 'me/ichun/mods/portalgun/config/**/*.java'
-                include 'me/ichun/mods/portalgun/entity/**/*.java'
-                include 'me/ichun/mods/portalgun/item/**/*.java'
-                include 'me/ichun/mods/portalgun/mixin/**/*.java'
-                include 'me/ichun/mods/portalgun/network/**/*.java'
-                include 'me/ichun/mods/portalgun/registry/**/*.java'
-                include 'me/ichun/mods/portalgun/server/**/*.java'
-                include 'me/ichun/mods/portalgun/world/**/*.java'
-                include 'qouteall/**/*.java'
-                include 'de/nick1st/**/*.java'
-            }
+            include 'github/meloweh/**/*.java'
+            include 'qouteall/**/*.java'
+            include 'de/nick1st/**/*.java'
         }
         resources {
             srcDir 'src/generated/resources'
