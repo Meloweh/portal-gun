@@ -554,30 +554,116 @@ public final class PortalLinkManager {
     }
   }
 
-  public static void handleEntityInside(Level level, BlockPos portalPos, Entity entity, String portalKey) {
+  public static boolean tryTeleportEntityThroughLinkedPortal(Entity entity) {
+    return teleportEntityThroughLinkedPortal(entity) != null;
+  }
+
+  public static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity) {
+    return teleportEntityThroughLinkedPortal(entity, false);
+  }
+
+  public static PortalTeleportResult teleportGrabbedEntityThroughLinkedPortal(Entity entity) {
+    return teleportEntityThroughLinkedPortal(entity, true);
+  }
+
+  private static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity, boolean allowGrabbedBlock) {
+    if (entity.level().isClientSide() || !canTriggerPortal(entity)) {
+      return null;
+    }
+    if (!allowGrabbedBlock && PortalGrabManager.isActivelyGrabbedBlock(entity)) {
+      return null;
+    }
+
+    Map<String, PortalEndpoint> byKey = getUsableEndpointsFor(entity);
+    if (!hasLinkedEndpointIn(entity.level(), byKey)) {
+      return null;
+    }
+
+    for (PortalEndpoint endpoint : List.copyOf(byKey.values())) {
+      PortalEndpoint destination = getPairedEndpoint(entity.level(), endpoint.portalKey());
+      if (destination == null || endpoint.portalKey().equals(destination.portalKey())) {
+        continue;
+      }
+      if (!shouldTriggerPortal(entity, endpoint)) {
+        continue;
+      }
+
+      monitorEntity(entity, endpoint);
+      PortalTeleportResult result = handleEntityInsideResult(entity.level(), entity, endpoint.portalKey(), allowGrabbedBlock);
+      if (result != null) {
+        return result;
+      }
+    }
+    return null;
+  }
+
+  public static boolean shouldPreventFallingBlockLandingInPortal(Entity entity) {
+    if (entity.level().isClientSide() || !canSuppressPortalCollision(entity)) {
+      return false;
+    }
+    if (entity.level().getBlockState(entity.blockPosition()).is(PortalGunRegistries.PORTAL_BLOCK.get())) {
+      return true;
+    }
+
+    Map<String, PortalEndpoint> byKey = getUsableEndpointsFor(entity);
+    if (!hasLinkedEndpointIn(entity.level(), byKey)) {
+      return false;
+    }
+
+    AABB landingBox = entity.getBoundingBox().expandTowards(entity.getDeltaMovement()).inflate(0.03D);
+    for (PortalEndpoint endpoint : byKey.values()) {
+      if (getPairedEndpoint(entity.level(), endpoint.portalKey()) == null) {
+        continue;
+      }
+      if (isCollisionBoxInPortalPassage(entity, endpoint, PortalGeometry.basis(endpoint), landingBox, collisionRemovalDepth(entity))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static Map<String, PortalEndpoint> getUsableEndpointsFor(Entity entity) {
+    Map<String, PortalEndpoint> byKey = endpoints(entity.level()).get(entity.level().dimension());
+    if (!hasLinkedEndpointIn(entity.level(), byKey) && entity.level() instanceof ServerLevel serverLevel) {
+      restoreSavedEndpoints(serverLevel);
+      refreshPortalBlockEntities(entity.level(), entity.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
+      refreshPortalEntities(entity.level(), entity.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
+      byKey = endpoints(entity.level()).get(entity.level().dimension());
+    }
+    return byKey == null ? Map.of() : byKey;
+  }
+
+  public static boolean handleEntityInside(Level level, BlockPos portalPos, Entity entity, String portalKey) {
+    return handleEntityInsideResult(level, entity, portalKey, false) != null;
+  }
+
+  private static PortalTeleportResult handleEntityInsideResult(Level level, Entity entity, String portalKey, boolean allowGrabbedBlock) {
     if (level.isClientSide() || entity.isPassenger() || entity.isVehicle() || entity.isRemoved() || entity.isOnPortalCooldown()) {
-      return;
+      return null;
+    }
+    if (!allowGrabbedBlock && PortalGrabManager.isActivelyGrabbedBlock(entity)) {
+      return null;
     }
     Integer lastPortalTick = LAST_PORTAL_TICKS.get(entity);
     if (lastPortalTick != null && entity.tickCount - lastPortalTick < TELEPORT_COOLDOWN_TICKS) {
-      return;
+      return null;
     }
     entity.getPersistentData().remove(TAG_LAST_PORTAL_TICK);
 
     PortalEndpoint source = getEndpoint(level, portalKey);
     PortalEndpoint destination = getPairedEndpoint(level, portalKey);
     if (source == null || destination == null) {
-      return;
+      return null;
     }
     if (!shouldTriggerPortal(entity, source)) {
-      return;
+      return null;
     }
     if (!(level instanceof ServerLevel sourceLevel)) {
-      return;
+      return null;
     }
     ServerLevel destinationLevel = sourceLevel.getServer().getLevel(destination.dimension());
     if (destinationLevel == null) {
-      return;
+      return null;
     }
 
     PortalTransform transform = PortalTransform.between(source, destination);
@@ -627,6 +713,7 @@ public final class PortalLinkManager {
     monitorEntity(teleportedEntity, destination);
 
     destinationLevel.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
+    return new PortalTeleportResult(teleportedEntity, source, destination);
   }
 
   public static PortalEndpoint getEndpoint(Level level, String portalKey) {
@@ -1317,6 +1404,8 @@ public final class PortalLinkManager {
 
   public record PortalEndpoint(ResourceKey<Level> dimension, String portalKey, boolean typeA, int colour, Direction facing, Direction extension,
                                List<BlockPos> positions, Vec3 center, boolean entityBacked) {}
+
+  public record PortalTeleportResult(Entity entity, PortalEndpoint source, PortalEndpoint destination) {}
 
   public record PortalCrossing(PortalEndpoint source, PortalEndpoint destination, Vec3 hitPosition, double fraction) {}
 

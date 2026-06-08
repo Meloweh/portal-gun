@@ -9,7 +9,10 @@ import java.util.Set;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.network.PortalGunActionPacket;
+import github.meloweh.portalgun.server.PortalGeometry;
 import github.meloweh.portalgun.server.PortalLinkManager;
+import github.meloweh.portalgun.server.PortalLinkManager.PortalCrossing;
+import github.meloweh.portalgun.server.PortalTransform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,12 +20,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import qouteall.imm_ptl.core.ClientWorldLoader;
 
 @EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class PortalGunClientState {
@@ -38,6 +43,10 @@ public final class PortalGunClientState {
   private static final double CLIENT_BLOCK_GRAB_MOVE_FACTOR = 1.0D;
   private static final double CLIENT_ENTITY_GRAB_MOVE_FACTOR = 0.95D;
   private static final double COLLISION_EPSILON = 1.0E-6D;
+  private static final double PORTAL_EXIT_TRACE_NUDGE = 0.05D;
+  private static final double PORTAL_ENTRY_GRAB_NUDGE = 0.12D;
+  private static final double PORTAL_GRAB_TRACE_MARGIN = 0.35D;
+  private static final int MAX_PORTAL_TRACE_DEPTH = 5;
 
   private PortalGunClientState() {}
 
@@ -281,8 +290,12 @@ public final class PortalGunClientState {
   }
 
   private static void updateClientGrab(LivingEntity grabber, Entity target, ClientGrabState grab) {
-    Vec3 focus = grabber.getEyePosition().add(grabber.getLookAngle().normalize().scale(grab.distance));
-    Vec3 requestedMotion = focus.subtract(target.getBoundingBox().getCenter());
+    GrabFocus focus = getClientGrabFocus(grabber, target, grab.distance);
+    if (target.level() != focus.level()) {
+      return;
+    }
+
+    Vec3 requestedMotion = focus.position().subtract(target.getBoundingBox().getCenter());
     double moveFactor = grab.blockEntity ? CLIENT_BLOCK_GRAB_MOVE_FACTOR : CLIENT_ENTITY_GRAB_MOVE_FACTOR;
 
     target.setNoGravity(true);
@@ -294,7 +307,7 @@ public final class PortalGunClientState {
     }
 
     target.move(MoverType.SELF, requestedMotion.scale(moveFactor));
-    Vec3 residualMotion = focus.subtract(target.getBoundingBox().getCenter());
+    Vec3 residualMotion = focus.position().subtract(target.getBoundingBox().getCenter());
     target.setDeltaMovement(grab.blockEntity ? Vec3.ZERO : residualMotion);
     target.resetFallDistance();
     target.setOnGround(false);
@@ -334,6 +347,94 @@ public final class PortalGunClientState {
     return target.level().noBlockCollision(target, target.getBoundingBox().move(motion).deflate(COLLISION_EPSILON));
   }
 
+  private static GrabFocus getClientGrabFocus(LivingEntity grabber, Entity target, double distance) {
+    Level level = grabber.level();
+    Vec3 start = grabber.getEyePosition();
+    Vec3 direction = grabber.getLookAngle().normalize();
+    double remainingDistance = distance + portalGrabTraceExtension(target);
+    String locallyIgnoredPortalKey = null;
+    PortalCrossing firstCrossing = null;
+    Level firstCrossingLevel = null;
+
+    for (int depth = 0; depth <= MAX_PORTAL_TRACE_DEPTH && remainingDistance > 1.0E-4D; depth++) {
+      Vec3 end = start.add(direction.scale(remainingDistance));
+      PortalCrossing portalCrossing = PortalLinkManager.findFirstPortalCrossing(level, start, end, locallyIgnoredPortalKey);
+      locallyIgnoredPortalKey = null;
+      if (portalCrossing == null) {
+        if (firstCrossing == null) {
+          return new GrabFocus(grabber.level(), grabber.getEyePosition().add(grabber.getLookAngle().normalize().scale(distance)));
+        }
+        return resolveClientGrabFocus(level, end, target, firstCrossing, firstCrossingLevel);
+      }
+
+      if (firstCrossing == null) {
+        firstCrossing = portalCrossing;
+        firstCrossingLevel = level;
+      }
+      double consumedDistance = start.distanceTo(portalCrossing.hitPosition());
+      remainingDistance -= consumedDistance;
+
+      PortalTransform transform = PortalTransform.between(portalCrossing.source(), portalCrossing.destination());
+      Vec3 transformedDirection = transform.transformVector(direction);
+      if (transformedDirection.lengthSqr() < 1.0E-7D) {
+        return resolveClientGrabFocus(level, portalCrossing.hitPosition(), target, firstCrossing, firstCrossingLevel);
+      }
+
+      Level destinationLevel = clientDestinationLevel(level, portalCrossing.destination());
+      if (destinationLevel == null) {
+        return resolveClientGrabFocus(level, portalCrossing.hitPosition(), target, firstCrossing, firstCrossingLevel);
+      }
+
+      direction = transformedDirection.normalize();
+      level = destinationLevel;
+      start = transform.transformPoint(portalCrossing.hitPosition()).add(direction.scale(PORTAL_EXIT_TRACE_NUDGE));
+      locallyIgnoredPortalKey = portalCrossing.destination().portalKey();
+      remainingDistance = Math.max(0.0D, remainingDistance - PORTAL_EXIT_TRACE_NUDGE);
+    }
+
+    return resolveClientGrabFocus(level, start, target, firstCrossing, firstCrossingLevel);
+  }
+
+  private static double portalGrabTraceExtension(Entity target) {
+    if (!(target instanceof FallingBlockEntity)) {
+      return 0.0D;
+    }
+    return Math.max(target.getBbWidth(), target.getBbHeight()) * 0.5D + PORTAL_GRAB_TRACE_MARGIN;
+  }
+
+  private static GrabFocus resolveClientGrabFocus(Level endLevel, Vec3 end, Entity target, PortalCrossing firstCrossing, Level firstCrossingLevel) {
+    if (target != null && shouldUseClientEntryPortalFocus(target, firstCrossing, firstCrossingLevel)) {
+      Vec3 entryFocus = firstCrossing.hitPosition()
+          .subtract(PortalGeometry.directionVector(firstCrossing.source().facing()).scale(PORTAL_ENTRY_GRAB_NUDGE));
+      return new GrabFocus(firstCrossingLevel, entryFocus);
+    }
+    return new GrabFocus(endLevel, end);
+  }
+
+  private static boolean shouldUseClientEntryPortalFocus(Entity target, PortalCrossing crossing, Level crossingLevel) {
+    if (crossing == null || crossingLevel == null || target.level() != crossingLevel) {
+      return false;
+    }
+    if (!crossing.source().dimension().equals(target.level().dimension())) {
+      return false;
+    }
+    if (!crossing.destination().dimension().equals(target.level().dimension())) {
+      return true;
+    }
+
+    Vec3 targetCenter = target.getBoundingBox().getCenter();
+    double sourceDistance = targetCenter.distanceToSqr(PortalGeometry.planeCenter(crossing.source()));
+    double destinationDistance = targetCenter.distanceToSqr(PortalGeometry.planeCenter(crossing.destination()));
+    return sourceDistance <= destinationDistance + 0.25D;
+  }
+
+  private static Level clientDestinationLevel(Level level, PortalLinkManager.PortalEndpoint destination) {
+    if (destination.dimension().equals(level.dimension())) {
+      return level;
+    }
+    return ClientWorldLoader.getOptionalWorld(destination.dimension());
+  }
+
   private static void releaseClientGrab(ClientGrabState grab) {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.level == null) {
@@ -346,6 +447,8 @@ public final class PortalGunClientState {
   }
 
   private record ClientGrabState(int targetId, float distance, boolean blockEntity) {}
+
+  private record GrabFocus(Level level, Vec3 position) {}
 
   private static final class AnimationState {
     private boolean grabLoopActive;
