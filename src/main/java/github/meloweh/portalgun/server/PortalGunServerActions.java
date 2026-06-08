@@ -57,7 +57,7 @@ public final class PortalGunServerActions {
   }
 
   private static void shoot(ServerPlayer player, ItemStack stack, boolean typeA, Vec3 aimOrigin, Vec3 aimDirection) {
-    if (player.getCooldowns().isOnCooldown(stack.getItem())) {
+    if (player.getCooldowns().isOnCooldown(stack.getItem()) || PortalGrabManager.hasActiveGrab(player)) {
       return;
     }
 
