@@ -300,7 +300,12 @@ public final class PortalGunClientState {
   }
 
   private static void updateClientGrab(LivingEntity grabber, Entity target, ClientGrabState grab) {
+    grab.refreshPortalSeparation(grabber, target);
     GrabFocus focus = getClientGrabFocus(grabber, target, grab.distance);
+    if (grab.suppressesDirectGrabFocus(focus)) {
+      holdPortalSeparatedClientGrab(grabber, target, grab);
+      return;
+    }
     if (target.level() != focus.level()) {
       return;
     }
@@ -322,6 +327,22 @@ public final class PortalGunClientState {
     target.resetFallDistance();
     target.setOnGround(false);
     target.hasImpulse = true;
+    if (target instanceof FallingBlockEntity fallingBlock) {
+      fallingBlock.time = 1;
+    }
+  }
+
+  private static void holdPortalSeparatedClientGrab(LivingEntity grabber, Entity target, ClientGrabState grab) {
+    target.setNoGravity(true);
+    target.noPhysics = grab.blockEntity;
+    target.setDeltaMovement(Vec3.ZERO);
+    target.resetFallDistance();
+    target.setOnGround(false);
+    target.hasImpulse = true;
+    if (grab.blockEntity) {
+      target.yRotO = target.getYRot();
+      target.setYRot(grabber.getYRot());
+    }
     if (target instanceof FallingBlockEntity fallingBlock) {
       fallingBlock.time = 1;
     }
@@ -418,7 +439,7 @@ public final class PortalGunClientState {
           .subtract(PortalGeometry.directionVector(firstCrossing.source().facing()).scale(PORTAL_ENTRY_GRAB_NUDGE));
       return new GrabFocus(firstCrossingLevel, entryFocus);
     }
-    return new GrabFocus(endLevel, end);
+    return new GrabFocus(endLevel, end, firstCrossing != null);
   }
 
   private static boolean shouldUseClientEntryPortalFocus(Entity target, PortalCrossing crossing, Level crossingLevel) {
@@ -541,9 +562,65 @@ public final class PortalGunClientState {
     }
   }
 
-  private record ClientGrabState(int targetId, float distance, boolean blockEntity) {}
+  private static final class ClientGrabState {
+    private final int targetId;
+    private final float distance;
+    private final boolean blockEntity;
+    private String separatedEntryPortalKey;
+    private String separatedExitPortalKey;
 
-  private record GrabFocus(Level level, Vec3 position) {}
+    private ClientGrabState(int targetId, float distance, boolean blockEntity) {
+      this.targetId = targetId;
+      this.distance = distance;
+      this.blockEntity = blockEntity;
+    }
+
+    private void refreshPortalSeparation(LivingEntity grabber, Entity target) {
+      PortalLinkManager.PortalEndpoint grabberPortal = findNearbyLinkedPortal(grabber, PORTAL_EXIT_IGNORE_DISTANCE);
+      PortalLinkManager.PortalEndpoint targetPortal = findNearbyLinkedPortal(target, PORTAL_EXIT_IGNORE_DISTANCE);
+
+      if (separatedExitPortalKey == null) {
+        inferPortalSeparation(grabber, grabberPortal, targetPortal);
+        return;
+      }
+
+      if (targetPortal != null && targetPortal.portalKey().equals(separatedEntryPortalKey)) {
+        clearPortalSeparation();
+        return;
+      }
+
+      if (grabberPortal != null && grabberPortal.portalKey().equals(separatedExitPortalKey)) {
+        clearPortalSeparation();
+      }
+    }
+
+    private void inferPortalSeparation(LivingEntity grabber, PortalLinkManager.PortalEndpoint grabberPortal,
+                                       PortalLinkManager.PortalEndpoint targetPortal) {
+      if (grabberPortal == null || targetPortal == null || grabberPortal.portalKey().equals(targetPortal.portalKey())) {
+        return;
+      }
+      PortalLinkManager.PortalEndpoint pairedGrabberPortal = PortalLinkManager.getPairedEndpoint(grabber.level(), grabberPortal.portalKey());
+      if (pairedGrabberPortal != null && pairedGrabberPortal.portalKey().equals(targetPortal.portalKey())) {
+        separatedEntryPortalKey = grabberPortal.portalKey();
+        separatedExitPortalKey = targetPortal.portalKey();
+      }
+    }
+
+    private boolean suppressesDirectGrabFocus(GrabFocus focus) {
+      return separatedExitPortalKey != null && !focus.crossedPortal();
+    }
+
+    private void clearPortalSeparation() {
+      separatedEntryPortalKey = null;
+      separatedExitPortalKey = null;
+    }
+  }
+
+  private record GrabFocus(Level level, Vec3 position, boolean crossedPortal) {
+    private GrabFocus(Level level, Vec3 position) {
+      this(level, position, false);
+    }
+  }
 
   private record Projection(double min, double max) {}
 

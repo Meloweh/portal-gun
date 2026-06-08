@@ -331,7 +331,12 @@ public final class PortalGrabManager {
     grab.updatePortalExitProtection(target);
     grab.refreshPortalContactGripGrace(target);
     grab.refreshPlayerPortalContactGripGrace(target);
+    grab.refreshPortalSeparation(target);
     GrabFocus focus = getGrabFocus(grab.player(), grab.distance(), grab.ignoredPortalKey(), target);
+    if (grab.suppressesDirectGrabFocus(focus)) {
+      holdPortalSeparatedGrab(grab, target);
+      return true;
+    }
     if (target.level() != focus.level()) {
       if (!grab.keepDuringPortalHandoff()) {
         return false;
@@ -392,6 +397,7 @@ public final class PortalGrabManager {
       }
       grab.setTarget(teleportedTarget);
       grab.startPortalHandoff(teleportResult.destination().portalKey());
+      grab.finishOrStartPortalSeparation(teleportResult.source().portalKey(), teleportResult.destination().portalKey());
       grab.setLastFocus(null);
       syncGrabbedTargetHandoff(grab.player(), teleportedTarget);
       return true;
@@ -405,6 +411,25 @@ public final class PortalGrabManager {
       return true;
     }
     return target.getBoundingBox().getCenter().distanceTo(focusPosition) <= GRIP_BREAK_DISTANCE;
+  }
+
+  private static void holdPortalSeparatedGrab(GrabState grab, Entity target) {
+    target.setNoGravity(true);
+    target.noPhysics = grab.blockEntity();
+    target.setDeltaMovement(Vec3.ZERO);
+    target.resetFallDistance();
+    target.setOnGround(false);
+    markTargetChanged(target);
+    if (target instanceof FallingBlockEntity fallingBlock) {
+      fallingBlock.dropItem = false;
+      fallingBlock.time = 1;
+      fallingBlock.setYRot(grab.player().getYRot());
+      fallingBlock.yRotO = fallingBlock.getYRot();
+      markPortalGunFallingBlock(fallingBlock);
+    }
+    grab.setLastFocus(null);
+    grab.setLastFocusMotion(Vec3.ZERO);
+    grab.setLastGrabMotion(Vec3.ZERO);
   }
 
   private static GrabFocus getGrabFocus(ServerPlayer player, double distance) {
@@ -424,7 +449,7 @@ public final class PortalGrabManager {
           .subtract(PortalGeometry.directionVector(crossing.source().facing()).scale(PORTAL_ENTRY_GRAB_NUDGE));
       return new GrabFocus(trace.firstCrossingLevel(), entryFocus);
     }
-    return new GrabFocus(trace.endLevel(), trace.end());
+    return new GrabFocus(trace.endLevel(), trace.end(), true);
   }
 
   private static double portalGrabTraceExtension(Entity target) {
@@ -669,7 +694,11 @@ public final class PortalGrabManager {
     }
   }
 
-  private record GrabFocus(Level level, Vec3 position) {}
+  private record GrabFocus(Level level, Vec3 position, boolean crossedPortal) {
+    private GrabFocus(Level level, Vec3 position) {
+      this(level, position, false);
+    }
+  }
 
   private record PortalTrace(List<TraceSegment> segments, BlockHitResult blockHit, Level blockLevel, Level endLevel, Vec3 end,
                              PortalCrossing firstCrossing, Level firstCrossingLevel) {}
@@ -687,6 +716,8 @@ public final class PortalGrabManager {
     private Vec3 lastFocusMotion = Vec3.ZERO;
     private Vec3 lastFocus;
     private String ignoredPortalKey;
+    private String separatedEntryPortalKey;
+    private String separatedExitPortalKey;
     private int portalHandoffGraceTicks;
     private int portalContactGripGraceTicks;
 
@@ -748,6 +779,54 @@ public final class PortalGrabManager {
     private void startPortalHandoff(String ignoredPortalKey) {
       this.ignoredPortalKey = ignoredPortalKey;
       this.portalHandoffGraceTicks = PORTAL_GRAB_HANDOFF_GRACE_TICKS;
+    }
+
+    private void finishOrStartPortalSeparation(String sourcePortalKey, String destinationPortalKey) {
+      if (destinationPortalKey.equals(separatedEntryPortalKey)) {
+        clearPortalSeparation();
+        return;
+      }
+      separatedEntryPortalKey = sourcePortalKey;
+      separatedExitPortalKey = destinationPortalKey;
+    }
+
+    private void refreshPortalSeparation(Entity target) {
+      PortalLinkManager.PortalEndpoint playerPortal = findNearbyLinkedPortal(player, PORTAL_EXIT_IGNORE_DISTANCE);
+      PortalLinkManager.PortalEndpoint targetPortal = findNearbyLinkedPortal(target, PORTAL_EXIT_IGNORE_DISTANCE);
+
+      if (separatedExitPortalKey == null) {
+        inferPortalSeparation(playerPortal, targetPortal);
+        return;
+      }
+
+      if (targetPortal != null && targetPortal.portalKey().equals(separatedEntryPortalKey)) {
+        clearPortalSeparation();
+        return;
+      }
+
+      if (playerPortal != null && playerPortal.portalKey().equals(separatedExitPortalKey)) {
+        clearPortalSeparation();
+      }
+    }
+
+    private void inferPortalSeparation(PortalLinkManager.PortalEndpoint playerPortal, PortalLinkManager.PortalEndpoint targetPortal) {
+      if (playerPortal == null || targetPortal == null || playerPortal.portalKey().equals(targetPortal.portalKey())) {
+        return;
+      }
+      PortalLinkManager.PortalEndpoint pairedPlayerPortal = PortalLinkManager.getPairedEndpoint(player.level(), playerPortal.portalKey());
+      if (pairedPlayerPortal != null && pairedPlayerPortal.portalKey().equals(targetPortal.portalKey())) {
+        separatedEntryPortalKey = playerPortal.portalKey();
+        separatedExitPortalKey = targetPortal.portalKey();
+      }
+    }
+
+    private boolean suppressesDirectGrabFocus(GrabFocus focus) {
+      return separatedExitPortalKey != null && !focus.crossedPortal();
+    }
+
+    private void clearPortalSeparation() {
+      separatedEntryPortalKey = null;
+      separatedExitPortalKey = null;
     }
 
     private boolean isInPortalHandoffGrace() {
