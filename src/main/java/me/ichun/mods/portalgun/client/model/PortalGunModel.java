@@ -361,8 +361,11 @@ public class PortalGunModel {
   }
 
   public void renderTube(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay) {
+    // Glass tube part 1: tube1.
     this.tube1.render(poseStack, vertexConsumer, packedLight, packedOverlay);
+    // Glass tube part 2: tube2.
     this.tube2.render(poseStack, vertexConsumer, packedLight, packedOverlay);
+    // Glass tube part 3: tube8.
     this.tube8.render(poseStack, vertexConsumer, packedLight, packedOverlay);
   }
 }

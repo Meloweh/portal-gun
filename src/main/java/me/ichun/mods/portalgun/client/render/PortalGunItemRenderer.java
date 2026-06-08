@@ -72,12 +72,12 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     float[] color = getCoreColor(stack);
     VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderCore(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
-    poseStack.popPose();
-
-    this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
-
     VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
     this.model.renderTube(poseStack, tube, packedLight, overlay);
+    poseStack.popPose();
+
+    glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
+    this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
 
     if (holdingGrabbedObject) {
       renderGrabElectricEffect(poseStack, bufferSource.getBuffer(RenderType.lightning()), holder, firstPerson, grabPoseProgress, firingOffset);
