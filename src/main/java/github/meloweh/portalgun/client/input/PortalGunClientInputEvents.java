@@ -128,8 +128,15 @@ public final class PortalGunClientInputEvents {
   }
 
   private static void send(PortalGunActionPacket.Action action) {
+    if (isShootAction(action) && PortalGunClientState.isGrabLoopActive()) {
+      return;
+    }
     PortalGunClientState.applyLocalAction(lastPortalGunStack, action);
     PortalGunNetwork.sendToServer(createActionPacket(action));
+  }
+
+  private static boolean isShootAction(PortalGunActionPacket.Action action) {
+    return action == PortalGunActionPacket.Action.SHOOT_BLUE || action == PortalGunActionPacket.Action.SHOOT_ORANGE;
   }
 
   private static PortalGunActionPacket createActionPacket(PortalGunActionPacket.Action action) {

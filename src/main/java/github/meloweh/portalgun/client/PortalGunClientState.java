@@ -21,6 +21,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
@@ -46,6 +47,8 @@ public final class PortalGunClientState {
   private static final double PORTAL_EXIT_TRACE_NUDGE = 0.05D;
   private static final double PORTAL_ENTRY_GRAB_NUDGE = 0.12D;
   private static final double PORTAL_GRAB_TRACE_MARGIN = 0.35D;
+  private static final double PORTAL_EXIT_IGNORE_DISTANCE = 2.75D;
+  private static final double PORTAL_CONTACT_MARGIN = 0.15D;
   private static final int MAX_PORTAL_TRACE_DEPTH = 5;
 
   private PortalGunClientState() {}
@@ -143,6 +146,9 @@ public final class PortalGunClientState {
     if (!PortalGunItem.isPortalGun(stack)) {
       return;
     }
+    if (isShootAction(action) && isGrabLoopActive()) {
+      return;
+    }
 
     switch (action) {
       case SHOOT_BLUE -> {
@@ -156,6 +162,10 @@ public final class PortalGunClientState {
       case RESET_BOTH, RESET_BLUE, RESET_ORANGE, GRAB, UNKNOWN -> {
       }
     }
+  }
+
+  private static boolean isShootAction(PortalGunActionPacket.Action action) {
+    return action == PortalGunActionPacket.Action.SHOOT_BLUE || action == PortalGunActionPacket.Action.SHOOT_ORANGE;
   }
 
   public static void startFiringAnimation() {
@@ -352,7 +362,7 @@ public final class PortalGunClientState {
     Vec3 start = grabber.getEyePosition();
     Vec3 direction = grabber.getLookAngle().normalize();
     double remainingDistance = distance + portalGrabTraceExtension(target);
-    String locallyIgnoredPortalKey = null;
+    String locallyIgnoredPortalKey = clientIgnoredPortalKey(grabber, target);
     PortalCrossing firstCrossing = null;
     Level firstCrossingLevel = null;
 
@@ -435,6 +445,91 @@ public final class PortalGunClientState {
     return ClientWorldLoader.getOptionalWorld(destination.dimension());
   }
 
+  private static String clientIgnoredPortalKey(LivingEntity grabber, Entity target) {
+    if (!grabber.isOnPortalCooldown()) {
+      return null;
+    }
+
+    PortalLinkManager.PortalEndpoint endpoint = findTouchingLinkedPortal(grabber);
+    if (endpoint == null) {
+      endpoint = findNearbyLinkedPortal(grabber, PORTAL_EXIT_IGNORE_DISTANCE);
+    }
+    if (endpoint == null) {
+      return null;
+    }
+
+    PortalLinkManager.PortalEndpoint targetPortal = findNearbyLinkedPortal(target, PORTAL_EXIT_IGNORE_DISTANCE);
+    return targetPortal != null && targetPortal.portalKey().equals(endpoint.portalKey()) ? endpoint.portalKey() : null;
+  }
+
+  private static PortalLinkManager.PortalEndpoint findTouchingLinkedPortal(Entity target) {
+    for (PortalLinkManager.PortalEndpoint endpoint : PortalLinkManager.getEndpoints(target.level())) {
+      PortalLinkManager.PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(target.level(), endpoint.portalKey());
+      if (destination == null || endpoint.portalKey().equals(destination.portalKey())) {
+        continue;
+      }
+      if (isTouchingPortal(target.getBoundingBox(), endpoint)) {
+        return endpoint;
+      }
+    }
+    return null;
+  }
+
+  private static PortalLinkManager.PortalEndpoint findNearbyLinkedPortal(Entity target, double maxDistance) {
+    PortalLinkManager.PortalEndpoint closest = null;
+    double closestDistance = maxDistance * maxDistance;
+    for (PortalLinkManager.PortalEndpoint endpoint : PortalLinkManager.getEndpoints(target.level())) {
+      PortalLinkManager.PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(target.level(), endpoint.portalKey());
+      if (destination == null || endpoint.portalKey().equals(destination.portalKey()) || !endpoint.dimension().equals(target.level().dimension())) {
+        continue;
+      }
+
+      Vec3 targetCenter = target.getBoundingBox().getCenter();
+      Vec3 portalCenter = PortalGeometry.planeCenter(endpoint);
+      double distance = targetCenter.distanceToSqr(portalCenter);
+      if (distance >= closestDistance) {
+        continue;
+      }
+      PortalGeometry.PortalBasis basis = PortalGeometry.basis(endpoint);
+      double planeDistance = Math.abs(targetCenter.subtract(portalCenter).dot(basis.normal()));
+      if (planeDistance <= maxDistance) {
+        closest = endpoint;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
+
+  private static boolean isTouchingPortal(AABB box, PortalLinkManager.PortalEndpoint endpoint) {
+    PortalGeometry.PortalBasis basis = PortalGeometry.basis(endpoint);
+    Vec3 center = PortalGeometry.planeCenter(endpoint);
+    PortalGeometry.PortalSpan span = PortalGeometry.span(endpoint, basis);
+    Projection right = projectAabb(box, center, basis.right());
+    Projection up = projectAabb(box, center, basis.up());
+    if (right.max() < span.minRight() - PORTAL_CONTACT_MARGIN || right.min() > span.maxRight() + PORTAL_CONTACT_MARGIN
+        || up.max() < span.minUp() - PORTAL_CONTACT_MARGIN || up.min() > span.maxUp() + PORTAL_CONTACT_MARGIN) {
+      return false;
+    }
+
+    Projection plane = projectAabb(box, center, basis.normal());
+    return plane.min() <= PORTAL_CONTACT_MARGIN && plane.max() >= -PORTAL_CONTACT_MARGIN;
+  }
+
+  private static Projection projectAabb(AABB box, Vec3 origin, Vec3 axis) {
+    double min = Double.POSITIVE_INFINITY;
+    double max = Double.NEGATIVE_INFINITY;
+    for (double x : new double[] {box.minX, box.maxX}) {
+      for (double y : new double[] {box.minY, box.maxY}) {
+        for (double z : new double[] {box.minZ, box.maxZ}) {
+          double projected = new Vec3(x, y, z).subtract(origin).dot(axis);
+          min = Math.min(min, projected);
+          max = Math.max(max, projected);
+        }
+      }
+    }
+    return new Projection(min, max);
+  }
+
   private static void releaseClientGrab(ClientGrabState grab) {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.level == null) {
@@ -449,6 +544,8 @@ public final class PortalGunClientState {
   private record ClientGrabState(int targetId, float distance, boolean blockEntity) {}
 
   private record GrabFocus(Level level, Vec3 position) {}
+
+  private record Projection(double min, double max) {}
 
   private static final class AnimationState {
     private boolean grabLoopActive;

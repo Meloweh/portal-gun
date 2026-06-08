@@ -19,6 +19,7 @@ import github.meloweh.portalgun.server.PortalLinkManager.PortalTeleportResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -329,7 +330,7 @@ public final class PortalGrabManager {
     Entity target = grab.target();
     grab.updatePortalExitProtection(target);
     grab.refreshPortalContactGripGrace(target);
-    grab.refreshPlayerPortalContactGripGrace();
+    grab.refreshPlayerPortalContactGripGrace(target);
     GrabFocus focus = getGrabFocus(grab.player(), grab.distance(), grab.ignoredPortalKey(), target);
     if (target.level() != focus.level()) {
       if (!grab.keepDuringPortalHandoff()) {
@@ -373,7 +374,9 @@ public final class PortalGrabManager {
       fallingBlock.setYRot(grab.player().getYRot());
       fallingBlock.yRotO = fallingBlock.getYRot();
     }
-    PortalTeleportResult teleportResult = grab.blockEntity() ? PortalLinkManager.teleportGrabbedEntityThroughLinkedPortal(target) : null;
+    PortalTeleportResult teleportResult = grab.blockEntity()
+        ? PortalLinkManager.teleportGrabbedEntityThroughLinkedPortal(target, grab.ignoredPortalKey())
+        : null;
     if (teleportResult != null) {
       Entity teleportedTarget = teleportResult.entity();
       teleportedTarget.setNoGravity(true);
@@ -390,6 +393,7 @@ public final class PortalGrabManager {
       grab.setTarget(teleportedTarget);
       grab.startPortalHandoff(teleportResult.destination().portalKey());
       grab.setLastFocus(null);
+      syncGrabbedTargetHandoff(grab.player(), teleportedTarget);
       return true;
     }
     if (grab.isInPortalHandoffGrace()) {
@@ -653,6 +657,18 @@ public final class PortalGrabManager {
     data.putBoolean(TAG_PORTAL_GUN_FALLING_BLOCK, true);
   }
 
+  private static void syncGrabbedTargetHandoff(ServerPlayer player, Entity target) {
+    if (!(target.level() instanceof ServerLevel targetLevel)) {
+      return;
+    }
+
+    ClientboundTeleportEntityPacket packet = new ClientboundTeleportEntityPacket(target);
+    targetLevel.getChunkSource().broadcast(target, packet);
+    if (player.level() == targetLevel) {
+      player.connection.send(packet);
+    }
+  }
+
   private record GrabFocus(Level level, Vec3 position) {}
 
   private record PortalTrace(List<TraceSegment> segments, BlockHitResult blockHit, Level blockLevel, Level endLevel, Vec3 end,
@@ -757,10 +773,23 @@ public final class PortalGrabManager {
       }
     }
 
-    private void refreshPlayerPortalContactGripGrace() {
-      if (player.isOnPortalCooldown() || isTouchingLinkedPortal(player)) {
+    private void refreshPlayerPortalContactGripGrace(Entity target) {
+      PortalLinkManager.PortalEndpoint playerPortal = findTouchingLinkedPortal(player);
+      if (playerPortal == null && player.isOnPortalCooldown()) {
+        playerPortal = findNearbyLinkedPortal(player, PORTAL_EXIT_IGNORE_DISTANCE);
+      }
+      if (player.isOnPortalCooldown() || playerPortal != null) {
         portalContactGripGraceTicks = PORTAL_CONTACT_GRIP_GRACE_TICKS;
       }
+      if (player.isOnPortalCooldown() && playerPortal != null && shouldIgnorePlayerPortal(playerPortal, target)) {
+        ignoredPortalKey = playerPortal.portalKey();
+        portalHandoffGraceTicks = Math.max(portalHandoffGraceTicks, PORTAL_GRAB_HANDOFF_GRACE_TICKS);
+      }
+    }
+
+    private boolean shouldIgnorePlayerPortal(PortalLinkManager.PortalEndpoint playerPortal, Entity target) {
+      PortalLinkManager.PortalEndpoint targetPortal = findNearbyLinkedPortal(target, PORTAL_EXIT_IGNORE_DISTANCE);
+      return targetPortal != null && targetPortal.portalKey().equals(playerPortal.portalKey());
     }
 
     private boolean keepGripDuringPortalContact() {
@@ -802,16 +831,45 @@ public final class PortalGrabManager {
   }
 
   private static boolean isTouchingLinkedPortal(Entity target) {
+    return findTouchingLinkedPortal(target) != null;
+  }
+
+  private static PortalLinkManager.PortalEndpoint findTouchingLinkedPortal(Entity target) {
     for (PortalLinkManager.PortalEndpoint endpoint : PortalLinkManager.getEndpoints(target.level())) {
       PortalLinkManager.PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(target.level(), endpoint.portalKey());
       if (destination == null || endpoint.portalKey().equals(destination.portalKey())) {
         continue;
       }
       if (isTouchingPortal(target.getBoundingBox(), endpoint)) {
-        return true;
+        return endpoint;
       }
     }
-    return false;
+    return null;
+  }
+
+  private static PortalLinkManager.PortalEndpoint findNearbyLinkedPortal(Entity target, double maxDistance) {
+    PortalLinkManager.PortalEndpoint closest = null;
+    double closestDistance = maxDistance * maxDistance;
+    for (PortalLinkManager.PortalEndpoint endpoint : PortalLinkManager.getEndpoints(target.level())) {
+      PortalLinkManager.PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(target.level(), endpoint.portalKey());
+      if (destination == null || endpoint.portalKey().equals(destination.portalKey()) || !endpoint.dimension().equals(target.level().dimension())) {
+        continue;
+      }
+
+      Vec3 targetCenter = target.getBoundingBox().getCenter();
+      Vec3 portalCenter = PortalGeometry.planeCenter(endpoint);
+      double distance = targetCenter.distanceToSqr(portalCenter);
+      if (distance >= closestDistance) {
+        continue;
+      }
+      PortalGeometry.PortalBasis basis = PortalGeometry.basis(endpoint);
+      double planeDistance = Math.abs(targetCenter.subtract(portalCenter).dot(basis.normal()));
+      if (planeDistance <= maxDistance) {
+        closest = endpoint;
+        closestDistance = distance;
+      }
+    }
+    return closest;
   }
 
   private static boolean isTouchingPortal(AABB box, PortalLinkManager.PortalEndpoint endpoint) {

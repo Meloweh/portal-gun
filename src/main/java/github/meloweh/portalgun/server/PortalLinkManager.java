@@ -559,14 +559,18 @@ public final class PortalLinkManager {
   }
 
   public static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity) {
-    return teleportEntityThroughLinkedPortal(entity, false);
+    return teleportEntityThroughLinkedPortal(entity, false, null);
   }
 
   public static PortalTeleportResult teleportGrabbedEntityThroughLinkedPortal(Entity entity) {
-    return teleportEntityThroughLinkedPortal(entity, true);
+    return teleportGrabbedEntityThroughLinkedPortal(entity, null);
   }
 
-  private static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity, boolean allowGrabbedBlock) {
+  public static PortalTeleportResult teleportGrabbedEntityThroughLinkedPortal(Entity entity, String ignoredPortalKey) {
+    return teleportEntityThroughLinkedPortal(entity, true, ignoredPortalKey);
+  }
+
+  private static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity, boolean allowGrabbedBlock, String ignoredPortalKey) {
     if (entity.level().isClientSide() || !canTriggerPortal(entity)) {
       return null;
     }
@@ -580,6 +584,9 @@ public final class PortalLinkManager {
     }
 
     for (PortalEndpoint endpoint : List.copyOf(byKey.values())) {
+      if (endpoint.portalKey().equals(ignoredPortalKey)) {
+        continue;
+      }
       PortalEndpoint destination = getPairedEndpoint(entity.level(), endpoint.portalKey());
       if (destination == null || endpoint.portalKey().equals(destination.portalKey())) {
         continue;
