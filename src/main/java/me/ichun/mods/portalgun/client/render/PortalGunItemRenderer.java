@@ -27,6 +27,9 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final ResourceLocation PORTAL_GUN_GLOW_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/model/pg_glow.png");
   private static final Random LIGHTNING_RANDOM = new Random();
   private static final int GRAB_LIGHTNING_COLOR = 0xD9F4FF;
+  private static final double THIRD_PERSON_LIGHTNING_TIP_NODE_SIZE = 0.559D;
+  private static final double THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X = 0.5D;
+  private static final double THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
 
   private final PortalGunModel model = new PortalGunModel();
 
@@ -223,6 +226,9 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity);
       renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
       renderThirdPersonLightningBranch(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity);
+      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F);
+      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F);
+      renderThirdPersonLightningTipNode(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F);
     }
 
     poseStack.pushPose();
@@ -249,6 +255,26 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     poseStack.translate(startX, startY, startZ);
     poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) (deltaX / length), (float) (deltaY / length), (float) (deltaZ / length)));
     renderAnchoredLightning(poseStack, vertices, randSeed, bends, spread, length, layerCount, layerSize, intensity);
+    poseStack.popPose();
+  }
+
+  private static void renderThirdPersonLightningTipNode(PoseStack poseStack, VertexConsumer vertices,
+      double startX, double startY, double startZ, double endX, double endY, double endZ, int randSeed, float intensity) {
+    double deltaX = endX - startX;
+    double deltaY = endY - startY;
+    double deltaZ = endZ - startZ;
+    double length = Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+    if (length <= 1.0E-5D) {
+      return;
+    }
+
+    poseStack.pushPose();
+    poseStack.translate(startX, startY, startZ);
+    poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) (deltaX / length), (float) (deltaY / length), (float) (deltaZ / length)));
+    poseStack.translate(THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X, 0.0D, THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z);
+    Random random = new Random(randSeed + 17);
+    float flicker = 0.9F + random.nextFloat() * 0.18F;
+    renderLightningBall(poseStack, vertices, THIRD_PERSON_LIGHTNING_TIP_NODE_SIZE * flicker, intensity * flicker);
     poseStack.popPose();
   }
 
@@ -301,7 +327,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
   private static double[][] anchoredLightningRing(double t, double offsetX, double offsetZ, double size) {
     double endpointBlend = 1.0D - t;
-    return lightningRingAt(0.5D * endpointBlend, 0.5D * endpointBlend, offsetX, offsetZ, size);
+    return lightningRingAt(THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_X * endpointBlend, THIRD_PERSON_LIGHTNING_TIP_FACE_CENTER_Z * endpointBlend, offsetX, offsetZ, size);
   }
 
   private static void renderLegacyLightning(PoseStack poseStack, VertexConsumer vertices, double x, double y, double z, int randSeed,
@@ -366,6 +392,48 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         {centerX + size + offsetX, centerZ + size + offsetZ},
         {centerX - size + offsetX, centerZ + size + offsetZ}
     };
+  }
+
+  private static void renderLightningBall(PoseStack poseStack, VertexConsumer vertices, double size, float intensity) {
+    float red = Math.min(1.0F, ((GRAB_LIGHTNING_COLOR >> 16) & 0xFF) / 255.0F * intensity);
+    float green = Math.min(1.0F, ((GRAB_LIGHTNING_COLOR >> 8) & 0xFF) / 255.0F * intensity);
+    float blue = Math.min(1.0F, (GRAB_LIGHTNING_COLOR & 0xFF) / 255.0F * intensity);
+    Matrix4f matrix = poseStack.last().pose();
+    drawLightningRoundedCubeLayer(vertices, matrix, size * 1.45D, red, green, blue, 0.22F);
+    drawLightningRoundedCubeLayer(vertices, matrix, size, red, green, blue, 0.55F);
+  }
+
+  private static void drawLightningRoundedCubeLayer(VertexConsumer vertices, Matrix4f matrix, double size, float red, float green, float blue, float alpha) {
+    float s = (float) size;
+    float c = s * 0.5F;
+    for (int sx : new int[] {-1, 1}) {
+      for (int sy : new int[] {-1, 1}) {
+        drawQuad(vertices, matrix,
+            sx * s, 0.0F, 0.0F,
+            sx * c, sy * c, c,
+            0.0F, sy * s, 0.0F,
+            sx * c, sy * c, -c,
+            red, green, blue, alpha);
+      }
+      for (int sz : new int[] {-1, 1}) {
+        drawQuad(vertices, matrix,
+            sx * s, 0.0F, 0.0F,
+            sx * c, c, sz * c,
+            0.0F, 0.0F, sz * s,
+            sx * c, -c, sz * c,
+            red, green, blue, alpha);
+      }
+    }
+    for (int sy : new int[] {-1, 1}) {
+      for (int sz : new int[] {-1, 1}) {
+        drawQuad(vertices, matrix,
+            0.0F, sy * s, 0.0F,
+            c, sy * c, sz * c,
+            0.0F, 0.0F, sz * s,
+            -c, sy * c, sz * c,
+            red, green, blue, alpha);
+      }
+    }
   }
 
   private static void drawQuad(VertexConsumer vertices, Matrix4f matrix,
