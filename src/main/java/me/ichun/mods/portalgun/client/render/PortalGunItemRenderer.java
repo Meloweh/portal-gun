@@ -276,8 +276,8 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double sizeB = anchoredLightningSize(layer, layerSize, tB);
         double yA = tA * length;
         double yB = tB * length;
-        double[][] ringA = lightningRing(0.0D, 0.0D, offsetsX[i + 1], offsetsZ[i + 1], sizeA);
-        double[][] ringB = lightningRing(0.0D, 0.0D, offsetsX[i], offsetsZ[i], sizeB);
+        double[][] ringA = anchoredLightningRing(tA, offsetsX[i + 1], offsetsZ[i + 1], sizeA);
+        double[][] ringB = anchoredLightningRing(tB, offsetsX[i], offsetsZ[i], sizeB);
         for (int side = 0; side < 4; side++) {
           int next = (side + 1) & 3;
           drawQuad(vertices, matrix,
@@ -292,8 +292,16 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   }
 
   private static double anchoredLightningSize(int layer, double layerSize, double t) {
+    if (t <= 0.0D || t >= 1.0D) {
+      return 0.0D;
+    }
     double endpointTaper = Math.sin(t * Math.PI);
     return (0.04D + layer * layerSize * 0.8D) * endpointTaper;
+  }
+
+  private static double[][] anchoredLightningRing(double t, double offsetX, double offsetZ, double size) {
+    double endpointBlend = 1.0D - t;
+    return lightningRingAt(0.5D * endpointBlend, 0.5D * endpointBlend, offsetX, offsetZ, size);
   }
 
   private static void renderLegacyLightning(PoseStack poseStack, VertexConsumer vertices, double x, double y, double z, int randSeed,
@@ -348,6 +356,15 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         {x + 0.5D + size + offsetX, z + 0.5D - size + offsetZ},
         {x + 0.5D + size + offsetX, z + 0.5D + size + offsetZ},
         {x + 0.5D - size + offsetX, z + 0.5D + size + offsetZ}
+    };
+  }
+
+  private static double[][] lightningRingAt(double centerX, double centerZ, double offsetX, double offsetZ, double size) {
+    return new double[][] {
+        {centerX - size + offsetX, centerZ - size + offsetZ},
+        {centerX + size + offsetX, centerZ - size + offsetZ},
+        {centerX + size + offsetX, centerZ + size + offsetZ},
+        {centerX - size + offsetX, centerZ + size + offsetZ}
     };
   }
 
