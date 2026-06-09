@@ -42,6 +42,10 @@ runs {
         workingDirectory project.file('run')
         systemProperty 'forge.logging.markers', 'REGISTRIES'
         systemProperty 'forge.logging.console.level', 'debug'
+        if (project.hasProperty('forceIpv4')) {
+            systemProperty 'java.net.preferIPv4Stack', 'true'
+            systemProperty 'java.net.preferIPv6Addresses', 'false'
+        }
         modSource project.sourceSets.main
     }
 

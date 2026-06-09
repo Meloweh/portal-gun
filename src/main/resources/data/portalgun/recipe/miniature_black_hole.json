@@ -1,5 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "pattern": [
     "PPP",
     "PNP",
@@ -14,6 +15,7 @@
     }
   },
   "result": {
-    "item": "portalgun:item_miniature_black_hole"
+    "count": 1,
+    "id": "portalgun:item_miniature_black_hole"
   }
 }
