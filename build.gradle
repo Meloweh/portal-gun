@@ -49,11 +49,22 @@ runs {
         modSource project.sourceSets.main
     }
 
-    client {
+    /*client {
         systemProperty 'forge.enabledGameTestNamespaces', mod_id
         if (project.hasProperty('quickPlayWorld')) {
             getArguments().addAll '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
         }
+    }*/
+
+    client {
+        systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+
+        if (project.hasProperty('quickPlayWorld')) {
+            arguments.addAll '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
+        }
+
+        def devUsername = project.findProperty('mcUsername') ?: "DevUser${new Random().nextInt(100000)}"
+        arguments.addAll '--username', devUsername.toString()
     }
 
     server {
