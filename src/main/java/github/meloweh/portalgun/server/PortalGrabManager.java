@@ -94,7 +94,6 @@ public final class PortalGrabManager {
       target.entity().yRotO = target.entity().getYRot();
     }
     PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGrabStatusPacket(player.getId(), target.entity().getId(), (float) distance, target.blockEntity(), true));
-    play(player, PortalGunRegistries.OBJECT_USE_START.get());
     return true;
   }
 

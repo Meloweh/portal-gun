@@ -1,10 +1,13 @@
 package github.meloweh.portalgun.client;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.sound.MoonPortalWindSound;
+import github.meloweh.portalgun.client.sound.PortalGunGrabStartSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabSound;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.PortalGunPortal;
@@ -24,7 +27,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class PortalGunClientNetworkEvents {
+  private static final Map<Integer, PortalGunGrabStartSound> GRAB_START_SOUNDS = new HashMap<>();
   private static final Map<Integer, PortalGunGrabSound> GRAB_LOOP_SOUNDS = new HashMap<>();
+  private static final Set<Integer> ACTIVE_GRAB_SOUND_PLAYERS = new HashSet<>();
   private static final Map<Integer, MoonPortalWindSound> MOON_PORTAL_WIND_LOOPS = new HashMap<>();
   private static boolean equipSoundStateInitialized;
   private static boolean wasHoldingPortalGun;
@@ -35,7 +40,7 @@ public final class PortalGunClientNetworkEvents {
   public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
     PortalGunClientState.clearPortalAvailability();
     PortalLinkManager.clearClient();
-    stopGrabLoopSounds();
+    stopGrabSounds();
     stopMoonPortalWindLoops();
     resetEquipSoundState();
   }
@@ -45,42 +50,73 @@ public final class PortalGunClientNetworkEvents {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.level != null) {
       PortalLinkManager.tickPortalCollisionMonitoring(minecraft.level, minecraft.player);
-      tickGrabLoop(minecraft);
+      tickGrabSounds(minecraft);
       tickMoonPortalWindLoops(minecraft);
       tickPortalGunEquipSound(minecraft);
     }
     else {
-      stopGrabLoopSounds();
+      stopGrabSounds();
       stopMoonPortalWindLoops();
       resetEquipSoundState();
     }
   }
 
-  private static void tickGrabLoop(Minecraft minecraft) {
-    Iterator<Map.Entry<Integer, PortalGunGrabSound>> iterator = GRAB_LOOP_SOUNDS.entrySet().iterator();
-    while (iterator.hasNext()) {
-      Map.Entry<Integer, PortalGunGrabSound> entry = iterator.next();
-      Entity entity = minecraft.level.getEntity(entry.getKey());
-      if (entry.getValue().isStopped() || !(entity instanceof Player player) || !PortalGunClientState.isGrabLoopActive(player)) {
-        entry.getValue().stopSound();
-        iterator.remove();
+  private static void tickGrabSounds(Minecraft minecraft) {
+    Iterator<Integer> activeIterator = ACTIVE_GRAB_SOUND_PLAYERS.iterator();
+    while (activeIterator.hasNext()) {
+      int entityId = activeIterator.next();
+      Entity entity = minecraft.level.getEntity(entityId);
+      if (!(entity instanceof Player player) || !PortalGunClientState.isGrabLoopActive(player)) {
+        stopGrabSoundsFor(entityId);
+        activeIterator.remove();
       }
     }
 
     for (Player player : minecraft.level.players()) {
-      if (PortalGunClientState.isGrabLoopActive(player) && !GRAB_LOOP_SOUNDS.containsKey(player.getId())) {
+      if (!PortalGunClientState.isGrabLoopActive(player)) {
+        continue;
+      }
+
+      int entityId = player.getId();
+      boolean localPlayer = player == minecraft.player;
+      if (ACTIVE_GRAB_SOUND_PLAYERS.add(entityId)) {
+        PortalGunGrabStartSound startSound = new PortalGunGrabStartSound(player, localPlayer);
+        GRAB_START_SOUNDS.put(entityId, startSound);
+        minecraft.getSoundManager().play(startSound);
+      }
+
+      PortalGunGrabSound loopSound = GRAB_LOOP_SOUNDS.get(entityId);
+      if (loopSound == null || loopSound.isStopped()) {
         PortalGunGrabSound sound = new PortalGunGrabSound(player, player == minecraft.player);
-        GRAB_LOOP_SOUNDS.put(player.getId(), sound);
+        GRAB_LOOP_SOUNDS.put(entityId, sound);
         minecraft.getSoundManager().play(sound);
       }
     }
   }
 
-  private static void stopGrabLoopSounds() {
+  private static void stopGrabSoundsFor(int entityId) {
+    PortalGunGrabStartSound startSound = GRAB_START_SOUNDS.remove(entityId);
+    if (startSound != null) {
+      startSound.stopSound();
+    }
+
+    PortalGunGrabSound loopSound = GRAB_LOOP_SOUNDS.remove(entityId);
+    if (loopSound != null) {
+      loopSound.stopSound();
+    }
+  }
+
+  private static void stopGrabSounds() {
+    for (PortalGunGrabStartSound sound : GRAB_START_SOUNDS.values()) {
+      sound.stopSound();
+    }
+    GRAB_START_SOUNDS.clear();
+
     for (PortalGunGrabSound sound : GRAB_LOOP_SOUNDS.values()) {
       sound.stopSound();
     }
     GRAB_LOOP_SOUNDS.clear();
+    ACTIVE_GRAB_SOUND_PLAYERS.clear();
   }
 
   private static void tickMoonPortalWindLoops(Minecraft minecraft) {
