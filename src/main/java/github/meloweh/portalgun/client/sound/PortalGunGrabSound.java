@@ -7,28 +7,42 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 
 public class PortalGunGrabSound extends AbstractTickableSoundInstance {
-  public PortalGunGrabSound() {
+  private final LivingEntity grabber;
+
+  public PortalGunGrabSound(LivingEntity grabber, boolean localPlayer) {
     super(PortalGunRegistries.OBJECT_USE_LOOP.get(), SoundSource.PLAYERS, RandomSource.create());
-    volume = 0.2F;
+    this.grabber = grabber;
+    volume = 0.14F;
     pitch = 1.0F;
     looping = true;
     delay = 0;
-    attenuation = SoundInstance.Attenuation.NONE;
-    relative = true;
+    attenuation = localPlayer ? SoundInstance.Attenuation.NONE : SoundInstance.Attenuation.LINEAR;
+    relative = localPlayer;
+    updatePosition();
   }
 
   @Override
   public void tick() {
     Minecraft minecraft = Minecraft.getInstance();
-    if (!PortalGunClientState.isGrabLoopActive() || minecraft.player == null || !minecraft.player.isAlive()) {
+    if (minecraft.level == null || grabber.level() != minecraft.level || !grabber.isAlive()
+        || !PortalGunClientState.isGrabLoopActive(grabber)) {
       stop();
       return;
     }
 
-    x = minecraft.player.getX();
-    y = minecraft.player.getY();
-    z = minecraft.player.getZ();
+    updatePosition();
+  }
+
+  public void stopSound() {
+    stop();
+  }
+
+  private void updatePosition() {
+    x = grabber.getX();
+    y = grabber.getY();
+    z = grabber.getZ();
   }
 }

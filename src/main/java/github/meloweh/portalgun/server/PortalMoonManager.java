@@ -72,7 +72,7 @@ public final class PortalMoonManager {
     PortalLinkManager.refreshPairedPortalEntityLink(sourceLevel, portalKey);
     targetLevel.playSound(null, BlockPos.containing(PortalGeometry.averageCenter(placement.positions())),
         typeA ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get(),
-        SoundSource.BLOCKS, 0.4F, 1.0F + (sourceLevel.getRandom().nextFloat() - sourceLevel.getRandom().nextFloat()) * 0.1F);
+        SoundSource.BLOCKS, 0.28F, 1.0F + (sourceLevel.getRandom().nextFloat() - sourceLevel.getRandom().nextFloat()) * 0.1F);
     return true;
   }
 

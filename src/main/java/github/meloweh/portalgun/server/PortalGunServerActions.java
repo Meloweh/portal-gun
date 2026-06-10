@@ -69,7 +69,7 @@ public final class PortalGunServerActions {
     PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGunAnimationPacket(player.getId(), PortalGunAnimationPacket.Animation.FIRE));
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         typeA ? PortalGunRegistries.PORTAL_GUN_FIRE_BLUE.get() : PortalGunRegistries.PORTAL_GUN_FIRE_RED.get(),
-        SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
+        SoundSource.PLAYERS, 0.14F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
   }
 
   private static void reset(ServerPlayer player, ItemStack stack, Boolean typeA) {
@@ -77,13 +77,13 @@ public final class PortalGunServerActions {
     boolean removed = PortalProjectile.removePlaceholderPortals(player.level(), stack, typeA);
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         removed ? PortalGunRegistries.PORTAL_FIZZLE.get() : PortalGunRegistries.PORTAL_FIZZLER_SHIMMY.get(),
-        SoundSource.PLAYERS, 0.2F, 1.0F);
+        SoundSource.PLAYERS, 0.14F, 1.0F);
   }
 
   private static void playGrabFailure(ServerPlayer player) {
     PortalGunNetwork.sendToTrackingAndSelf(player, new PortalGunAnimationPacket(player.getId(), PortalGunAnimationPacket.Animation.GRAB_FAIL));
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
         PortalGunRegistries.OBJECT_USE_FAILURE.get(), SoundSource.PLAYERS,
-        0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
+        0.14F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
   }
 }

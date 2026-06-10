@@ -282,7 +282,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     level().playSound(null, blockPosition(), placed
             ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
             : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
-        SoundSource.BLOCKS, placed ? 0.4F : 0.3F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+        SoundSource.BLOCKS, placed ? 0.28F : 0.21F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
   }
 
   private boolean tryCreateMoonPortal(Vec3 nextPosition) {
@@ -307,7 +307,7 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
     level().playSound(null, getX(), getY(), getZ(),
         placed ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
             : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
-        SoundSource.BLOCKS, placed ? 0.4F : 0.3F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+        SoundSource.BLOCKS, placed ? 0.28F : 0.21F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
     discard();
     return true;
   }

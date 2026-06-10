@@ -15,7 +15,7 @@ public class MoonPortalWindSound extends AbstractTickableSoundInstance {
   public MoonPortalWindSound(PortalGunPortal portal) {
     super(PortalGunRegistries.MOON_PORTAL_WIND.get(), SoundSource.BLOCKS, RandomSource.create());
     this.portal = portal;
-    volume = 0.65F;
+    volume = 0.8F;
     pitch = 1.5F;
     looping = true;
     delay = 0;

@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 public final class PortalLinkManager {
-  private static final float PORTAL_EXIT_SOUND_VOLUME = 0.21F;
+  private static final float PORTAL_EXIT_SOUND_VOLUME = 0.189F;
   private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> SERVER_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> CLIENT_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> SERVER_MOON_ENDPOINTS = new HashMap<>();

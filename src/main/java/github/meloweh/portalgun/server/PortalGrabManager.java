@@ -667,7 +667,7 @@ public final class PortalGrabManager {
 
   private static void play(ServerPlayer player, net.minecraft.sounds.SoundEvent sound) {
     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-        sound, SoundSource.PLAYERS, 0.2F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
+        sound, SoundSource.PLAYERS, 0.14F, 1.0F + (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.1F);
   }
 
   private static void markTargetChanged(Entity target) {
