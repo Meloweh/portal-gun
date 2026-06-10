@@ -31,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
 public final class PortalLinkManager {
+  private static final float PORTAL_EXIT_SOUND_VOLUME = 0.21F;
   private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> SERVER_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, PortalEndpoint>> CLIENT_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> SERVER_MOON_ENDPOINTS = new HashMap<>();
@@ -719,8 +720,13 @@ public final class PortalLinkManager {
     teleportedEntity.hasImpulse = true;
     monitorEntity(teleportedEntity, destination);
 
-    destinationLevel.playSound(null, target.x, target.y, target.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS, 0.35F, 1.0F);
+    playPortalExitSound(destinationLevel, target);
     return new PortalTeleportResult(teleportedEntity, source, destination);
+  }
+
+  public static void playPortalExitSound(Level level, Vec3 position) {
+    level.playSound(null, position.x, position.y, position.z, PortalGunRegistries.PORTAL_EXIT.get(), SoundSource.BLOCKS,
+        PORTAL_EXIT_SOUND_VOLUME, 1.0F);
   }
 
   public static PortalEndpoint getEndpoint(Level level, String portalKey) {

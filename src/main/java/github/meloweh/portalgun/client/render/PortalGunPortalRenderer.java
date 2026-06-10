@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -28,6 +29,8 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
   private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
   private static final double OCCLUSION_TARGET_OFFSET = 0.03D;
   private static final double OCCLUSION_MARGIN = 0.12D;
+  private static final int OCCLUSION_SAMPLES_PER_AXIS = 5;
+  private static final double OCCLUSION_SAMPLE_INSET = 0.08D;
 
   public PortalGunPortalRenderer(EntityRendererProvider.Context context) {
     super(context);
@@ -116,9 +119,30 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     }
 
     PortalEndpoint endpoint = portal.asEndpoint();
+    PortalBasis basis = PortalGeometry.basis(endpoint);
+    PortalSpan span = PortalGeometry.visualSpan(endpoint, basis);
     Vec3 camera = CHelper.getCurrentCameraPos();
-    Vec3 target = PortalGeometry.planeCenter(endpoint)
-        .add(PortalGeometry.directionVector(endpoint.facing()).normalize().scale(OCCLUSION_TARGET_OFFSET));
+    Vec3 planeCenter = PortalGeometry.planeCenter(endpoint);
+    Vec3 targetOffset = basis.normal().scale(OCCLUSION_TARGET_OFFSET);
+    double minRight = Mth.lerp(OCCLUSION_SAMPLE_INSET, span.minRight(), span.maxRight());
+    double maxRight = Mth.lerp(OCCLUSION_SAMPLE_INSET, span.maxRight(), span.minRight());
+    double minUp = Mth.lerp(OCCLUSION_SAMPLE_INSET, span.minUp(), span.maxUp());
+    double maxUp = Mth.lerp(OCCLUSION_SAMPLE_INSET, span.maxUp(), span.minUp());
+
+    for (int rightIndex = 0; rightIndex < OCCLUSION_SAMPLES_PER_AXIS; rightIndex++) {
+      double right = Mth.lerp(rightIndex / (double)(OCCLUSION_SAMPLES_PER_AXIS - 1), minRight, maxRight);
+      for (int upIndex = 0; upIndex < OCCLUSION_SAMPLES_PER_AXIS; upIndex++) {
+        double up = Mth.lerp(upIndex / (double)(OCCLUSION_SAMPLES_PER_AXIS - 1), minUp, maxUp);
+        Vec3 target = planeCenter.add(basis.right().scale(right)).add(basis.up().scale(up)).add(targetOffset);
+        if (!isTargetOccluded(minecraft, camera, target)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private static boolean isTargetOccluded(Minecraft minecraft, Vec3 camera, Vec3 target) {
     double targetDistance = camera.distanceTo(target);
     if (targetDistance <= OCCLUSION_MARGIN) {
       return false;

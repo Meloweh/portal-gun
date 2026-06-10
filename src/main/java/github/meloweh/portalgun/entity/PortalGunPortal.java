@@ -182,6 +182,12 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
   }
 
   @Override
+  public void onEntityTeleportedOnServer(Entity entity) {
+    super.onEntityTeleportedOnServer(entity);
+    PortalLinkManager.playPortalExitSound(entity.level(), entity.position());
+  }
+
+  @Override
   public void setPos(double x, double y, double z) {
     super.setPos(x, y, z);
     setOldPosAndRot();
