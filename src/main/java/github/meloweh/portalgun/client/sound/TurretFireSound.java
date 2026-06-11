@@ -12,9 +12,9 @@ public class TurretFireSound extends AbstractTickableSoundInstance {
   private final TurretEntity turret;
 
   public TurretFireSound(TurretEntity turret) {
-    super(PortalGunRegistries.TURRET_LOOP.get(), SoundSource.HOSTILE, RandomSource.create());
+    super(PortalGunRegistries.TURRET_FIRE.get(), SoundSource.HOSTILE, RandomSource.create());
     this.turret = turret;
-    volume = 0.45F;
+    volume = 0.85F;
     pitch = 1.0F;
     looping = true;
     delay = 0;

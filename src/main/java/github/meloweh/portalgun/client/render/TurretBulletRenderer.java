@@ -16,9 +16,9 @@ import net.minecraft.util.Mth;
 public class TurretBulletRenderer extends EntityRenderer<TurretBulletEntity> {
   private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
       PortalGunMod.MOD_ID, "textures/entity/turret_bullet.png");
-  private static final float TAIL_X = -1.35F;
-  private static final float CORE_X = -0.12F;
-  private static final float NOSE_X = 0.34F;
+  private static final float TAIL_X = 0.05F;
+  private static final float CORE_X = 1.18F;
+  private static final float NOSE_X = 1.62F;
   private static final float OUTER_WIDTH = 0.085F;
   private static final float INNER_WIDTH = 0.032F;
 
