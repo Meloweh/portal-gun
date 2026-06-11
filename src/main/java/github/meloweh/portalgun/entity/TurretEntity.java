@@ -60,6 +60,8 @@ public class TurretEntity extends Mob {
   private static final int TARGET_SCAN_INTERVAL = 5;
   private static final int TARGET_MEMORY_TICKS = 35;
   private static final int FIRE_INTERVAL = 2;
+  private static final int FIRE_BURST_SOUND_INTERVAL = 5;
+  private static final int FIRE_LOOP_SOUND_INTERVAL = 24;
   private static final float MUZZLE_FLASH_DURATION_TICKS = 1.75F;
   private static final int BURNING_EXPLOSION_TICKS = 30;
   private static final int TIPPED_LIFETIME_TICKS = 20 * 60 * 3;
@@ -76,6 +78,9 @@ public class TurretEntity extends Mob {
   private TargetSolution target;
   private int targetMemory;
   private int fireCooldown;
+  private int fireBurstSoundCooldown;
+  private int fireLoopSoundCooldown;
+  private int lastFireSound = -1;
   private int burningTicks;
   private int voiceCooldown;
   private int idleTicks;
@@ -192,6 +197,14 @@ public class TurretEntity extends Mob {
     return entityData.get(FIRING);
   }
 
+  private void setFiring(boolean firing) {
+    entityData.set(FIRING, firing);
+    if (!firing) {
+      fireBurstSoundCooldown = 0;
+      fireLoopSoundCooldown = 0;
+    }
+  }
+
   public int getFiringBarrel() {
     return entityData.get(FIRING_BARREL);
   }
@@ -234,7 +247,7 @@ public class TurretEntity extends Mob {
   public void onGrabbed(Player player) {
     grabbed = true;
     grabbedUpright = getTurretState() != TurretState.TIPPED && getTurretState() != TurretState.BURNING;
-    entityData.set(FIRING, false);
+    setFiring(false);
     if (grabbedUpright) {
       target = null;
       targetMemory = 0;
@@ -266,7 +279,7 @@ public class TurretEntity extends Mob {
     setAimRotation(player.getYRot(), 0.0F);
     alignBodyYawToBase();
     entityData.set(LASER_ACTIVE, false);
-    entityData.set(FIRING, false);
+    setFiring(false);
   }
 
   public void onReleased(Vec3 releaseMotion) {
@@ -302,7 +315,7 @@ public class TurretEntity extends Mob {
       burningTicks++;
       setTurretState(TurretState.BURNING);
       entityData.set(LASER_ACTIVE, false);
-      entityData.set(FIRING, false);
+      setFiring(false);
       if (burningTicks >= BURNING_EXPLOSION_TICKS) {
         explode();
       }
@@ -312,7 +325,7 @@ public class TurretEntity extends Mob {
 
     if (grabbed && !grabbedUpright) {
       entityData.set(LASER_ACTIVE, false);
-      entityData.set(FIRING, false);
+      setFiring(false);
       return;
     }
 
@@ -336,7 +349,7 @@ public class TurretEntity extends Mob {
 
     if (getTurretState() == TurretState.TIPPED) {
       entityData.set(LASER_ACTIVE, false);
-      entityData.set(FIRING, false);
+      setFiring(false);
       tickTipped();
       return;
     }
@@ -364,7 +377,7 @@ public class TurretEntity extends Mob {
     }
 
     if (target == null) {
-      entityData.set(FIRING, false);
+      setFiring(false);
       tickSearching();
       return;
     }
@@ -384,7 +397,7 @@ public class TurretEntity extends Mob {
       if (getDeployment() == FULL_DEPLOYMENT) {
         playVoice(PortalGunRegistries.TURRET_DEPLOY.get(), 0.85F);
       }
-      entityData.set(FIRING, false);
+      setFiring(false);
       return;
     }
 
@@ -396,7 +409,10 @@ public class TurretEntity extends Mob {
       playVoice(PortalGunRegistries.TURRET_ACTIVE.get(), 0.75F);
     }
     entityData.set(LASER_ACTIVE, true);
-    entityData.set(FIRING, getVariant() != TurretVariant.DEFECTIVE);
+    setFiring(getVariant() != TurretVariant.DEFECTIVE);
+    if (isFiring()) {
+      tickFiringSounds();
+    }
     if (--fireCooldown <= 0) {
       fireCooldown = FIRE_INTERVAL;
       if (getVariant() == TurretVariant.DEFECTIVE) {
@@ -411,7 +427,7 @@ public class TurretEntity extends Mob {
   private void tickSearching() {
     idleTicks++;
     entityData.set(LASER_ACTIVE, getDeployment() > 0);
-    entityData.set(FIRING, false);
+    setFiring(false);
     if (getDeployment() > 0) {
       if (!grabbedUpright && idleTicks > 100) {
         if (getTurretState() != TurretState.RETRACTING) {
@@ -445,7 +461,7 @@ public class TurretEntity extends Mob {
   }
 
   private void tickOracle() {
-    entityData.set(FIRING, false);
+    setFiring(false);
     if (getDeployment() < FULL_DEPLOYMENT) {
       setTurretState(TurretState.DEPLOYING);
       setDeployment(getDeployment() + 1);
@@ -668,6 +684,36 @@ public class TurretEntity extends Mob {
     TurretBulletEntity.shoot(level(), this,
         getBarrelPosition(barrel, 1.0F, BULLET_FORWARD_OFFSET), shotDirection);
     gameEvent(GameEvent.PROJECTILE_SHOOT);
+  }
+
+  private void tickFiringSounds() {
+    if (--fireLoopSoundCooldown <= 0) {
+      fireLoopSoundCooldown = FIRE_LOOP_SOUND_INTERVAL;
+      level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_LOOP.get(),
+          SoundSource.HOSTILE, 0.24F, 1.0F);
+    }
+    if (--fireBurstSoundCooldown <= 0) {
+      fireBurstSoundCooldown = FIRE_BURST_SOUND_INTERVAL;
+      level().playSound(null, getX(), getY(), getZ(), nextFireSound(),
+          SoundSource.HOSTILE, 1.0F, nextFireSoundPitch());
+    }
+  }
+
+  private SoundEvent nextFireSound() {
+    int index = random.nextInt(3);
+    if (index == lastFireSound) {
+      index = (index + 1 + random.nextInt(2)) % 3;
+    }
+    lastFireSound = index;
+    return switch (index) {
+      case 0 -> PortalGunRegistries.TURRET_FIRE_1.get();
+      case 1 -> PortalGunRegistries.TURRET_FIRE_2.get();
+      default -> PortalGunRegistries.TURRET_FIRE_3.get();
+    };
+  }
+
+  private float nextFireSoundPitch() {
+    return 1.0F / (0.9F + random.nextFloat() * 0.2F);
   }
 
   private void playVoice(SoundEvent sound, float volume) {

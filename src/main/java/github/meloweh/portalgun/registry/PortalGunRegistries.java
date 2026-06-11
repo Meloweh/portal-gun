@@ -153,6 +153,9 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_SHOT_AT = registerSound("turret.shot_at");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_TIPPED = registerSound("turret.tipped");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIRE = registerSound("turret.fire");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIRE_1 = registerSound("turret.fire_1");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIRE_2 = registerSound("turret.fire_2");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIRE_3 = registerSound("turret.fire_3");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_LAUNCHED = registerSound("turret.launched");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_ORACLE = registerSound("turret.oracle");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_DEFECTIVE = registerSound("turret.defective");

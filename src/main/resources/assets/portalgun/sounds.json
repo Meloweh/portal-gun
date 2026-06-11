@@ -240,6 +240,24 @@
     ],
     "subtitle": "subtitles.portalgun.turret.fire"
   },
+  "turret.fire_1": {
+    "sounds": [
+      "portalgun:turret/voice/turret_fire_4x_01"
+    ],
+    "subtitle": "subtitles.portalgun.turret.fire"
+  },
+  "turret.fire_2": {
+    "sounds": [
+      "portalgun:turret/voice/turret_fire_4x_02"
+    ],
+    "subtitle": "subtitles.portalgun.turret.fire"
+  },
+  "turret.fire_3": {
+    "sounds": [
+      "portalgun:turret/voice/turret_fire_4x_03"
+    ],
+    "subtitle": "subtitles.portalgun.turret.fire"
+  },
   "turret.launched": {
     "sounds": [
       "portalgun:turret/voice/turretlaunched01",
@@ -395,7 +413,7 @@
   },
   "turret.loop": {
     "sounds": [
-      "portalgun:turret/wall/turret_loop1"
+      "portalgun:turret/wall/turret_loop1_loud"
     ]
   }
 }
