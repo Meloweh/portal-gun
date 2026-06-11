@@ -27,7 +27,8 @@ public class CrossPortalViewRendering {
     
     // if rendered, return true
     public static boolean renderCrossPortalView() {
-        if (!IPGlobal.enableCrossPortalView) {
+        if (!IPGlobal.enableCrossPortalView || client.level == null || client.player == null
+            || client.cameraEntity == null || RenderStates.originalCamera == null) {
             return false;
         }
         

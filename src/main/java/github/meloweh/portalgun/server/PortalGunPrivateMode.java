@@ -15,7 +15,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 public final class PortalGunPrivateMode {
-  public static boolean PRIVATE_MODE = false;
+  public static boolean PRIVATE_MODE = true;
   public static final String[] WHITELIST = {"AuraXP", "Dev", "dev"};
 
   private static final ResourceLocation PORTAL_GUN_RECIPE_ID = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portalgun");
