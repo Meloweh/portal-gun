@@ -10,6 +10,7 @@ import github.meloweh.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -23,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.IPCGlobal;
+import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
 public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
   private static final double SURFACE_EPSILON = 0.006D;
@@ -53,6 +55,14 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     return PortalBlockEntityRenderer.OUTLINE_TEXTURE;
   }
 
+  @Override
+  public boolean shouldRender(PortalGunPortal portal, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
+    if (portal.distanceToSqr(cameraX, cameraY, cameraZ) > PortalRenderDistance.currentViewDistanceSqr()) {
+      return false;
+    }
+    return super.shouldRender(portal, frustum, cameraX, cameraY, cameraZ);
+  }
+
   private static void renderPortalOverlay(PortalGunPortal portal, float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
     int colour = portal.getColour();
     float red = ((colour >> 16) & 0xFF) / 255.0F;
@@ -60,8 +70,8 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     float blue = (colour & 0xFF) / 255.0F;
     double openScale = portal.getOpenScale(partialTick);
 
-    boolean occluded = isOccludedFromCamera(portal);
-    if (occluded) {
+    boolean renderingPortalView = PortalRendering.isRendering();
+    if (!renderingPortalView && isOccludedFromCamera(portal)) {
       VertexConsumer outline = buffer.getBuffer(PortalRenderTypes.occludedOutline());
       drawPortalQuad(outline, poseStack.last(), portal, openScale, red, green, blue, 1.0F);
       return;

@@ -137,9 +137,13 @@ public class TurretBulletEntity extends Projectile {
     if (!super.canHitEntity(entity)) {
       return false;
     }
-    return !(getOwner() instanceof TurretEntity ownerTurret
-        && entity instanceof TurretEntity targetTurret
-        && ownerTurret.hasSameOwner(targetTurret));
+    if (!(getOwner() instanceof TurretEntity ownerTurret)) {
+      return true;
+    }
+    if (ownerTurret.isOwnedBy(entity)) {
+      return false;
+    }
+    return !(entity instanceof TurretEntity targetTurret && ownerTurret.hasSameOwner(targetTurret));
   }
 
   private boolean tryBreakGlass(BlockHitResult hit) {

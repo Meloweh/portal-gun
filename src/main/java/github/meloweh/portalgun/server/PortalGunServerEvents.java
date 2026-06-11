@@ -30,7 +30,9 @@ public final class PortalGunServerEvents {
   public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
     if (event.getEntity() instanceof ServerPlayer player) {
       PortalLinkManager.syncAvailabilityTo(player);
+      PortalGunInventoryTracker.remember(player);
       PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
+      PortalGunInventoryTracker.tick(player);
     }
   }
 
@@ -45,6 +47,14 @@ public final class PortalGunServerEvents {
   public static void onPlayerTick(PlayerTickEvent.Post event) {
     if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer player) {
       PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
+      PortalGunInventoryTracker.tick(player);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+    if (event.getEntity() instanceof ServerPlayer player) {
+      PortalGunInventoryTracker.forget(player);
     }
   }
 
@@ -96,6 +106,7 @@ public final class PortalGunServerEvents {
   public static void onServerStopped(ServerStoppedEvent event) {
     PortalLinkManager.clear();
     PortalGrabManager.clear();
+    PortalGunInventoryTracker.clear();
   }
 
   @SubscribeEvent

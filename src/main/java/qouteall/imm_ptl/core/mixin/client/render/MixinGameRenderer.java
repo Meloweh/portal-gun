@@ -177,14 +177,13 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
     private void wrapRenderLevel(
         LevelRenderer instance, DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f projection, Operation<Void> original
     ) {
+        PortalFrameOverlayRenderer.beginRenderPass();
         original.call(
             instance, deltaTracker, bl, camera, gameRenderer, lightTexture, modelView, projection
         );
         
         PortalFrameOverlayRenderer.captureFrameMatrices(modelView, projection, camera.getPosition());
-        if (!PortalRendering.isRendering()) {
-            PortalFrameOverlayRenderer.renderQueuedOverlays();
-        }
+        PortalFrameOverlayRenderer.renderQueuedOverlays();
         IPCGlobal.renderer.onBeforeHandRendering(modelView);
     }
     

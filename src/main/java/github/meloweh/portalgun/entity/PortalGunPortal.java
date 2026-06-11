@@ -313,7 +313,7 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
 
   @Override
   public boolean shouldRenderAtSqrDistance(double distance) {
-    return distance < 256.0D * 256.0D;
+    return true;
   }
 
   @Override

@@ -7,7 +7,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.server.PortalGeometry;
@@ -27,30 +29,27 @@ import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 public final class PortalFrameOverlayRenderer {
   private static final double SURFACE_EPSILON = 0.006D;
   private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
-  private static final List<QueuedFrame> QUEUED_FRAMES = new ArrayList<>();
-  private static Matrix4f frameModelViewMatrix;
-  private static Matrix4f frameProjectionMatrix;
-  private static Vec3 frameCameraPosition = Vec3.ZERO;
+  private static final Deque<RenderPassFrames> RENDER_PASSES = new ArrayDeque<>();
 
   private PortalFrameOverlayRenderer() {}
 
   public static void beginFrame() {
-    QUEUED_FRAMES.clear();
-    frameModelViewMatrix = null;
-    frameProjectionMatrix = null;
-    frameCameraPosition = Vec3.ZERO;
+    RENDER_PASSES.clear();
+  }
+
+  public static void beginRenderPass() {
+    RENDER_PASSES.push(new RenderPassFrames());
   }
 
   public static void captureFrameMatrices(Matrix4f modelViewMatrix, Matrix4f projectionMatrix, Vec3 cameraPosition) {
-    if (!PortalRendering.isRendering()) {
-      frameModelViewMatrix = new Matrix4f(modelViewMatrix);
-      frameProjectionMatrix = new Matrix4f(projectionMatrix);
-      frameCameraPosition = cameraPosition;
-    }
+    RenderPassFrames pass = currentRenderPass();
+    pass.modelViewMatrix = new Matrix4f(modelViewMatrix);
+    pass.projectionMatrix = new Matrix4f(projectionMatrix);
+    pass.cameraPosition = cameraPosition;
   }
 
   public static void queueVisibleFrame(PortalGunPortal portal, float partialTick) {
-    if (!PortalRenderTypes.hasPortalShader() || PortalRendering.isRendering()) {
+    if (!PortalRenderTypes.hasPortalShader()) {
       return;
     }
 
@@ -64,7 +63,7 @@ public final class PortalFrameOverlayRenderer {
     float blue = (colour & 0xFF) / 255.0F;
     Vector3f normal = new Vector3f((float)basis.normal().x, (float)basis.normal().y, (float)basis.normal().z);
 
-    QUEUED_FRAMES.add(new QueuedFrame(
+    currentRenderPass().queuedFrames.add(new QueuedFrame(
         new QueuedVertex(planePoint(planeCenter, basis, span.minRight(), span.minUp()), span.u(span.minRight()), span.v(span.minUp())),
         new QueuedVertex(planePoint(planeCenter, basis, span.maxRight(), span.minUp()), span.u(span.maxRight()), span.v(span.minUp())),
         new QueuedVertex(planePoint(planeCenter, basis, span.maxRight(), span.maxUp()), span.u(span.maxRight()), span.v(span.maxUp())),
@@ -76,21 +75,27 @@ public final class PortalFrameOverlayRenderer {
   }
 
   public static void renderQueuedOverlays() {
-    if (QUEUED_FRAMES.isEmpty() || !PortalRenderTypes.hasPortalShader()) {
-      QUEUED_FRAMES.clear();
+    RenderPassFrames pass = RENDER_PASSES.poll();
+    if (pass == null) {
       return;
     }
-    if (frameModelViewMatrix == null || frameProjectionMatrix == null) {
+
+    if (pass.queuedFrames.isEmpty() || !PortalRenderTypes.hasPortalShader()) {
+      pass.queuedFrames.clear();
+      return;
+    }
+    if (pass.modelViewMatrix == null || pass.projectionMatrix == null) {
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.gameRenderer == null || !minecraft.gameRenderer.getMainCamera().isInitialized()) {
-        QUEUED_FRAMES.clear();
+        pass.queuedFrames.clear();
         return;
       }
-      frameModelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
-      frameProjectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
-      frameCameraPosition = minecraft.gameRenderer.getMainCamera().getPosition();
+      pass.modelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
+      pass.projectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
+      pass.cameraPosition = minecraft.gameRenderer.getMainCamera().getPosition();
     }
 
+    boolean keepPortalStencil = PortalRendering.isRendering();
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -101,7 +106,9 @@ public final class PortalFrameOverlayRenderer {
     Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
 
     try {
-      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      if (!keepPortalStencil) {
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+      }
       RenderSystem.enableDepthTest();
       GL11.glDepthFunc(GL11.GL_LEQUAL);
       RenderSystem.depthMask(false);
@@ -113,16 +120,16 @@ public final class PortalFrameOverlayRenderer {
 
       modelViewStack.pushMatrix();
       modelViewStack.identity();
-      modelViewStack.mul(frameModelViewMatrix);
+      modelViewStack.mul(pass.modelViewMatrix);
       RenderSystem.applyModelViewMatrix();
-      RenderSystem.setProjectionMatrix(frameProjectionMatrix, previousSorting);
+      RenderSystem.setProjectionMatrix(pass.projectionMatrix, previousSorting);
 
-      for (QueuedFrame frame : QUEUED_FRAMES) {
+      for (QueuedFrame frame : pass.queuedFrames) {
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-        shaderVertex(buffer, frame.p1(), frame.normal(), frame.red(), frame.green(), frame.blue());
-        shaderVertex(buffer, frame.p2(), frame.normal(), frame.red(), frame.green(), frame.blue());
-        shaderVertex(buffer, frame.p3(), frame.normal(), frame.red(), frame.green(), frame.blue());
-        shaderVertex(buffer, frame.p4(), frame.normal(), frame.red(), frame.green(), frame.blue());
+        shaderVertex(buffer, frame.p1(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p2(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p3(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p4(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
         MeshData mesh = buffer.build();
         if (mesh != null) {
           BufferUploader.drawWithShader(mesh);
@@ -130,7 +137,7 @@ public final class PortalFrameOverlayRenderer {
       }
     }
     finally {
-      QUEUED_FRAMES.clear();
+      pass.queuedFrames.clear();
       modelViewStack.popMatrix();
       RenderSystem.applyModelViewMatrix();
       RenderSystem.setProjectionMatrix(previousProjection, previousSorting);
@@ -163,8 +170,18 @@ public final class PortalFrameOverlayRenderer {
     }
   }
 
-  private static void shaderVertex(BufferBuilder vertices, QueuedVertex vertex, Vector3f normal, float red, float green, float blue) {
-    Vec3 point = vertex.point().subtract(frameCameraPosition);
+  private static RenderPassFrames currentRenderPass() {
+    RenderPassFrames pass = RENDER_PASSES.peek();
+    if (pass == null) {
+      pass = new RenderPassFrames();
+      RENDER_PASSES.push(pass);
+    }
+    return pass;
+  }
+
+  private static void shaderVertex(BufferBuilder vertices, QueuedVertex vertex, Vector3f normal, float red, float green, float blue,
+      Vec3 cameraPosition) {
+    Vec3 point = vertex.point().subtract(cameraPosition);
     vertices.addVertex((float)point.x, (float)point.y, (float)point.z)
         .setColor(red, green, blue, 0.0F)
         .setUv(vertex.u(), vertex.v())
@@ -195,4 +212,11 @@ public final class PortalFrameOverlayRenderer {
       float green, float blue) {}
 
   private record QueuedVertex(Vec3 point, float u, float v) {}
+
+  private static final class RenderPassFrames {
+    private final List<QueuedFrame> queuedFrames = new ArrayList<>();
+    private Matrix4f modelViewMatrix;
+    private Matrix4f projectionMatrix;
+    private Vec3 cameraPosition = Vec3.ZERO;
+  }
 }

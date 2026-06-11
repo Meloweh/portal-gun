@@ -83,6 +83,7 @@ public class TurretEntity extends Mob {
   private int lastFireSound = -1;
   private int burningTicks;
   private int voiceCooldown;
+  private int nextVoiceAllowedTick;
   private int idleTicks;
   private int airborneTicks;
   private int uprightReleaseGraceTicks;
@@ -229,6 +230,10 @@ public class TurretEntity extends Mob {
 
   public boolean hasSameOwner(TurretEntity other) {
     return ownerUuid != null && ownerUuid.equals(other.ownerUuid);
+  }
+
+  public boolean isOwnedBy(Entity entity) {
+    return ownerUuid != null && entity != null && ownerUuid.equals(entity.getUUID());
   }
 
   @Override
@@ -717,8 +722,26 @@ public class TurretEntity extends Mob {
   }
 
   private void playVoice(SoundEvent sound, float volume) {
+    if (tickCount < nextVoiceAllowedTick) {
+      return;
+    }
     level().playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, volume,
         0.97F + random.nextFloat() * 0.06F);
+    nextVoiceAllowedTick = tickCount + voiceDurationTicks(sound);
+  }
+
+  private static int voiceDurationTicks(SoundEvent sound) {
+    if (sound == PortalGunRegistries.TURRET_ORACLE.get()
+        || sound == PortalGunRegistries.TURRET_DEFECTIVE.get()) {
+      return 90;
+    }
+    if (sound == PortalGunRegistries.TURRET_LAUNCHED.get()
+        || sound == PortalGunRegistries.TURRET_WITNESS_DEATH.get()
+        || sound == PortalGunRegistries.TURRET_TIPPED.get()
+        || sound == PortalGunRegistries.TURRET_PICKUP.get()) {
+      return 65;
+    }
+    return 45;
   }
 
   private void explode() {
@@ -789,6 +812,17 @@ public class TurretEntity extends Mob {
 
   @Override
   protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+    if (player.isShiftKeyDown() && isOwnedBy(player)) {
+      if (!level().isClientSide()) {
+        ItemStack stack = new ItemStack(getVariantItem());
+        if (!player.getInventory().add(stack)) {
+          player.drop(stack, false);
+        }
+        discard();
+      }
+      return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
     if (getTurretState() != TurretState.TIPPED || !player.getItemInHand(hand).isEmpty()) {
       return super.mobInteract(player, hand);
     }

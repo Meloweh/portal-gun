@@ -49,7 +49,7 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
 
   @Override
   public int getViewDistance() {
-    return 96;
+    return PortalRenderDistance.currentViewDistanceBlocks();
   }
 
   static void drawPlane(VertexConsumer vertices, PoseStack.Pose pose, Direction facing, Direction extension, Direction widthDirection,
