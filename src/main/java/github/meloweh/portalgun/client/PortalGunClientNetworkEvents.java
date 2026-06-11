@@ -9,8 +9,10 @@ import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.sound.MoonPortalWindSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabStartSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabSound;
+import github.meloweh.portalgun.client.sound.TurretFireSound;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.PortalGunPortal;
+import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.server.PortalLinkManager;
@@ -31,6 +33,7 @@ public final class PortalGunClientNetworkEvents {
   private static final Map<Integer, PortalGunGrabSound> GRAB_LOOP_SOUNDS = new HashMap<>();
   private static final Set<Integer> ACTIVE_GRAB_SOUND_PLAYERS = new HashSet<>();
   private static final Map<Integer, MoonPortalWindSound> MOON_PORTAL_WIND_LOOPS = new HashMap<>();
+  private static final Map<Integer, TurretFireSound> TURRET_FIRE_LOOPS = new HashMap<>();
   private static boolean equipSoundStateInitialized;
   private static boolean wasHoldingPortalGun;
 
@@ -42,6 +45,7 @@ public final class PortalGunClientNetworkEvents {
     PortalLinkManager.clearClient();
     stopGrabSounds();
     stopMoonPortalWindLoops();
+    stopTurretFireLoops();
     resetEquipSoundState();
   }
 
@@ -52,11 +56,13 @@ public final class PortalGunClientNetworkEvents {
       PortalLinkManager.tickPortalCollisionMonitoring(minecraft.level, minecraft.player);
       tickGrabSounds(minecraft);
       tickMoonPortalWindLoops(minecraft);
+      tickTurretFireLoops(minecraft);
       tickPortalGunEquipSound(minecraft);
     }
     else {
       stopGrabSounds();
       stopMoonPortalWindLoops();
+      stopTurretFireLoops();
       resetEquipSoundState();
     }
   }
@@ -144,6 +150,33 @@ public final class PortalGunClientNetworkEvents {
       sound.stopSound();
     }
     MOON_PORTAL_WIND_LOOPS.clear();
+  }
+
+  private static void tickTurretFireLoops(Minecraft minecraft) {
+    Iterator<Map.Entry<Integer, TurretFireSound>> iterator = TURRET_FIRE_LOOPS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      Map.Entry<Integer, TurretFireSound> entry = iterator.next();
+      Entity entity = minecraft.level.getEntity(entry.getKey());
+      if (entry.getValue().isStopped() || !(entity instanceof TurretEntity turret) || !turret.isFiring()) {
+        entry.getValue().stopSound();
+        iterator.remove();
+      }
+    }
+
+    for (Entity entity : minecraft.level.entitiesForRendering()) {
+      if (entity instanceof TurretEntity turret && turret.isFiring() && !TURRET_FIRE_LOOPS.containsKey(turret.getId())) {
+        TurretFireSound sound = new TurretFireSound(turret);
+        TURRET_FIRE_LOOPS.put(turret.getId(), sound);
+        minecraft.getSoundManager().play(sound);
+      }
+    }
+  }
+
+  private static void stopTurretFireLoops() {
+    for (TurretFireSound sound : TURRET_FIRE_LOOPS.values()) {
+      sound.stopSound();
+    }
+    TURRET_FIRE_LOOPS.clear();
   }
 
   private static void tickPortalGunEquipSound(Minecraft minecraft) {

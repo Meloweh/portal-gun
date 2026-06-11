@@ -1,6 +1,7 @@
 package github.meloweh.portalgun.server;
 
 import github.meloweh.portalgun.PortalGunMod;
+import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -81,6 +82,11 @@ public final class PortalGunServerEvents {
 
   @SubscribeEvent
   public static void onLivingFall(LivingFallEvent event) {
+    if (LongFallBootsItem.isWearing(event.getEntity())) {
+      event.setDistance(0.0F);
+      event.setDamageMultiplier(0.0F);
+      return;
+    }
     if (event.getEntity().level().dimension().equals(PortalGunDimensions.MOON)) {
       event.setDistance((float)(event.getDistance() * PortalMoonManager.MOON_FALL_DISTANCE_MULTIPLIER));
     }

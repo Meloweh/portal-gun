@@ -1,0 +1,21 @@
+[
+{
+  "modid" : "PortalGun",
+  "name" : "Portal Gun",
+  "version" : "1.4.5v2",
+  "url" : "http://www.minecraftforum.net/topic/199391-/",
+  "credits" : "",
+  "authors": [
+    "iChun"
+  ],
+  "description": "Add the portal gun and many other portal elements into Minecraft.",
+  "logoFile" : "portal_logo.png",
+  "updateUrl" : "",
+  "parent" : "",
+  "screenshots": [
+  ],
+  "dependancies": [
+    "Forge"
+  ]
+}
+]

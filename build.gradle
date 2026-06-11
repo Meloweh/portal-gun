@@ -78,7 +78,7 @@ runs {
 
     data {
         workingDirectory project.file('run-data')
-        getArguments().addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        getArguments().addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('build/resources/main/').getAbsolutePath()
     }
 }
 

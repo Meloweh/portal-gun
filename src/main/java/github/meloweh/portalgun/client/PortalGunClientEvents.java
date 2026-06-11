@@ -2,10 +2,13 @@ package github.meloweh.portalgun.client;
 
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.input.PortalGunKeyMappings;
+import github.meloweh.portalgun.client.model.TurretModel;
 import github.meloweh.portalgun.client.render.MoonDimensionEffects;
 import github.meloweh.portalgun.client.render.PortalBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
 import github.meloweh.portalgun.client.render.PortalProjectileRenderer;
+import github.meloweh.portalgun.client.render.TurretBulletRenderer;
+import github.meloweh.portalgun.client.render.TurretRenderer;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -26,7 +29,14 @@ public final class PortalGunClientEvents {
   public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
     event.registerEntityRenderer(PortalGunRegistries.PORTAL_PROJECTILE.get(), PortalProjectileRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.PORTAL_GUN_PORTAL.get(), PortalGunPortalRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.SENTRY_TURRET.get(), TurretRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.TURRET_BULLET.get(), TurretBulletRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
+  }
+
+  @SubscribeEvent
+  public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+    event.registerLayerDefinition(TurretModel.LAYER, TurretModel::createBodyLayer);
   }
 
   @SubscribeEvent

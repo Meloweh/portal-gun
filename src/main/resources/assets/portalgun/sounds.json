@@ -2,31 +2,31 @@
   "portal.portal_enter": {
     "sounds": [
       "portalgun:portal/portal_enter_01",
-	  "portalgun:portal/portal_enter_02",
-	  "portalgun:portal/portal_enter_03"
+      "portalgun:portal/portal_enter_02",
+      "portalgun:portal/portal_enter_03"
     ],
     "subtitle": "subtitles.portalgun.portal.portalenter"
   },
   "portal.portal_exit": {
     "sounds": [
       "portalgun:portal/portal_exit_01",
-	  "portalgun:portal/portal_exit_02"
+      "portalgun:portal/portal_exit_02"
     ],
     "subtitle": "subtitles.portalgun.portal.portalexit"
   },
   "portal.portal_fizzle": {
     "sounds": [
       "portalgun:portal/portal_fizzle_01",
-	  "portalgun:portal/portal_fizzle_02"
+      "portalgun:portal/portal_fizzle_02"
     ],
     "subtitle": "subtitles.portalgun.portal.portalfizzle"
   },
   "portal.portal_invalid_surface": {
     "sounds": [
       "portalgun:portal/portal_invalid_surface_01",
-	  "portalgun:portal/portal_invalid_surface_02",
-	  "portalgun:portal/portal_invalid_surface_03",
-	  "portalgun:portal/portal_invalid_surface_04"
+      "portalgun:portal/portal_invalid_surface_02",
+      "portalgun:portal/portal_invalid_surface_03",
+      "portalgun:portal/portal_invalid_surface_04"
     ],
     "subtitle": "subtitles.portalgun.portal.portalinvalid"
   },
@@ -94,16 +94,16 @@
   "portalgun.wpn_portal_gun_fire_blue": {
     "sounds": [
       "portalgun:portalgun/wpn_portal_gun_fire_blue_01",
-	  "portalgun:portalgun/wpn_portal_gun_fire_blue_02",
-	  "portalgun:portalgun/wpn_portal_gun_fire_blue_03"
+      "portalgun:portalgun/wpn_portal_gun_fire_blue_02",
+      "portalgun:portalgun/wpn_portal_gun_fire_blue_03"
     ],
     "subtitle": "subtitles.portalgun.portalgun.fire"
   },
   "portalgun.wpn_portal_gun_fire_red": {
     "sounds": [
       "portalgun:portalgun/wpn_portal_gun_fire_red_01",
-	  "portalgun:portalgun/wpn_portal_gun_fire_red_02",
-	  "portalgun:portalgun/wpn_portal_gun_fire_red_03"
+      "portalgun:portalgun/wpn_portal_gun_fire_red_02",
+      "portalgun:portalgun/wpn_portal_gun_fire_red_03"
     ],
     "subtitle": "subtitles.portalgun.portalgun.fire"
   },
@@ -112,5 +112,290 @@
       "portalgun:portalgun/wpn_portalgun_activation_01"
     ],
     "subtitle": "subtitles.portalgun.portalgun.equip"
+  },
+  "turret.active": {
+    "sounds": [
+      "portalgun:turret/floor/turret_active_1",
+      "portalgun:turret/floor/turret_active_2",
+      "portalgun:turret/floor/turret_active_3",
+      "portalgun:turret/floor/turret_active_4",
+      "portalgun:turret/floor/turret_active_5",
+      "portalgun:turret/floor/turret_active_6",
+      "portalgun:turret/floor/turret_active_7",
+      "portalgun:turret/floor/turret_active_8"
+    ],
+    "subtitle": "subtitles.portalgun.turret.active"
+  },
+  "turret.autosearch": {
+    "sounds": [
+      "portalgun:turret/floor/turret_autosearch_1",
+      "portalgun:turret/floor/turret_autosearch_2",
+      "portalgun:turret/floor/turret_autosearch_3",
+      "portalgun:turret/floor/turret_autosearch_4",
+      "portalgun:turret/floor/turret_autosearch_5",
+      "portalgun:turret/floor/turret_autosearch_6"
+    ],
+    "subtitle": "subtitles.portalgun.turret.search"
+  },
+  "turret.collide": {
+    "sounds": [
+      "portalgun:turret/floor/turret_collide_1",
+      "portalgun:turret/floor/turret_collide_2",
+      "portalgun:turret/floor/turret_collide_3",
+      "portalgun:turret/floor/turret_collide_4",
+      "portalgun:turret/floor/turret_collide_5"
+    ],
+    "subtitle": "subtitles.portalgun.turret.collide"
+  },
+  "turret.deploy": {
+    "sounds": [
+      "portalgun:turret/floor/turret_deploy_1",
+      "portalgun:turret/floor/turret_deploy_2",
+      "portalgun:turret/floor/turret_deploy_3",
+      "portalgun:turret/floor/turret_deploy_4",
+      "portalgun:turret/floor/turret_deploy_5",
+      "portalgun:turret/floor/turret_deploy_6"
+    ],
+    "subtitle": "subtitles.portalgun.turret.deploy"
+  },
+  "turret.disabled": {
+    "sounds": [
+      "portalgun:turret/floor/turret_disabled_1",
+      "portalgun:turret/floor/turret_disabled_2",
+      "portalgun:turret/floor/turret_disabled_3",
+      "portalgun:turret/floor/turret_disabled_4",
+      "portalgun:turret/floor/turret_disabled_5",
+      "portalgun:turret/floor/turret_disabled_6",
+      "portalgun:turret/floor/turret_disabled_7",
+      "portalgun:turret/floor/turret_disabled_8"
+    ],
+    "subtitle": "subtitles.portalgun.turret.disabled"
+  },
+  "turret.fizzler": {
+    "sounds": [
+      "portalgun:turret/floor/turret_fizzler_1"
+    ],
+    "subtitle": "subtitles.portalgun.turret.fizzle"
+  },
+  "turret.pickup": {
+    "sounds": [
+      "portalgun:turret/floor/turret_pickup_1",
+      "portalgun:turret/floor/turret_pickup_10",
+      "portalgun:turret/floor/turret_pickup_2",
+      "portalgun:turret/floor/turret_pickup_3",
+      "portalgun:turret/floor/turret_pickup_4",
+      "portalgun:turret/floor/turret_pickup_5",
+      "portalgun:turret/floor/turret_pickup_6",
+      "portalgun:turret/floor/turret_pickup_7",
+      "portalgun:turret/floor/turret_pickup_8",
+      "portalgun:turret/floor/turret_pickup_9"
+    ],
+    "subtitle": "subtitles.portalgun.turret.pickup"
+  },
+  "turret.retire": {
+    "sounds": [
+      "portalgun:turret/floor/turret_retire_1",
+      "portalgun:turret/floor/turret_retire_2",
+      "portalgun:turret/floor/turret_retire_3",
+      "portalgun:turret/floor/turret_retire_4",
+      "portalgun:turret/floor/turret_retire_5",
+      "portalgun:turret/floor/turret_retire_6",
+      "portalgun:turret/floor/turret_retire_7"
+    ],
+    "subtitle": "subtitles.portalgun.turret.retire"
+  },
+  "turret.search": {
+    "sounds": [
+      "portalgun:turret/floor/turret_search_1",
+      "portalgun:turret/floor/turret_search_2",
+      "portalgun:turret/floor/turret_search_3",
+      "portalgun:turret/floor/turret_search_4"
+    ],
+    "subtitle": "subtitles.portalgun.turret.search"
+  },
+  "turret.shot_at": {
+    "sounds": [
+      "portalgun:turret/floor/turret_shotat_1",
+      "portalgun:turret/floor/turret_shotat_2",
+      "portalgun:turret/floor/turret_shotat_3"
+    ],
+    "subtitle": "subtitles.portalgun.turret.damaged"
+  },
+  "turret.tipped": {
+    "sounds": [
+      "portalgun:turret/floor/turret_tipped_1",
+      "portalgun:turret/floor/turret_tipped_2",
+      "portalgun:turret/floor/turret_tipped_3",
+      "portalgun:turret/floor/turret_tipped_4",
+      "portalgun:turret/floor/turret_tipped_5",
+      "portalgun:turret/floor/turret_tipped_6"
+    ],
+    "subtitle": "subtitles.portalgun.turret.tipped"
+  },
+  "turret.fire": {
+    "sounds": [
+      "portalgun:turret/voice/turret_fire_4x_01",
+      "portalgun:turret/voice/turret_fire_4x_02",
+      "portalgun:turret/voice/turret_fire_4x_03"
+    ],
+    "subtitle": "subtitles.portalgun.turret.fire"
+  },
+  "turret.launched": {
+    "sounds": [
+      "portalgun:turret/voice/turretlaunched01",
+      "portalgun:turret/voice/turretlaunched02",
+      "portalgun:turret/voice/turretlaunched03",
+      "portalgun:turret/voice/turretlaunched04",
+      "portalgun:turret/voice/turretlaunched05",
+      "portalgun:turret/voice/turretlaunched06",
+      "portalgun:turret/voice/turretlaunched07",
+      "portalgun:turret/voice/turretlaunched08",
+      "portalgun:turret/voice/turretlaunched09",
+      "portalgun:turret/voice/turretlaunched10",
+      "portalgun:turret/voice/turretlaunched11"
+    ],
+    "subtitle": "subtitles.portalgun.turret.launched"
+  },
+  "turret.oracle": {
+    "sounds": [
+      "portalgun:turret/voice/different_turret01",
+      "portalgun:turret/voice/different_turret02",
+      "portalgun:turret/voice/different_turret03",
+      "portalgun:turret/voice/different_turret04",
+      "portalgun:turret/voice/different_turret05",
+      "portalgun:turret/voice/different_turret06",
+      "portalgun:turret/voice/different_turret07",
+      "portalgun:turret/voice/different_turret08",
+      "portalgun:turret/voice/different_turret09",
+      "portalgun:turret/voice/different_turret10",
+      "portalgun:turret/voice/different_turret11",
+      "portalgun:turret/voice/turret_protect_humans01"
+    ],
+    "subtitle": "subtitles.portalgun.turret.oracle"
+  },
+  "turret.defective": {
+    "sounds": [
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail01",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail02",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail03",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail04",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail05",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail06",
+      "portalgun:turret/voice/sp_sabotage_factory_good_fail07",
+      "portalgun:turret/voice/sp_sabotage_factory_good_pass01",
+      "portalgun:turret/voice/sp_sabotage_factory_good_prerange01",
+      "portalgun:turret/voice/sp_sabotage_factory_template01"
+    ],
+    "subtitle": "subtitles.portalgun.turret.defective"
+  },
+  "turret.witness_death": {
+    "sounds": [
+      "portalgun:turret/voice/turretwitnessdeath01",
+      "portalgun:turret/voice/turretwitnessdeath02",
+      "portalgun:turret/voice/turretwitnessdeath03",
+      "portalgun:turret/voice/turretwitnessdeath04",
+      "portalgun:turret/voice/turretwitnessdeath05",
+      "portalgun:turret/voice/turretwitnessdeath06",
+      "portalgun:turret/voice/turretwitnessdeath07",
+      "portalgun:turret/voice/turretwitnessdeath08",
+      "portalgun:turret/voice/turretwitnessdeath09",
+      "portalgun:turret/voice/turretwitnessdeath10",
+      "portalgun:turret/voice/turretwitnessdeath11",
+      "portalgun:turret/voice/turretwitnessdeath12",
+      "portalgun:turret/voice/turretwitnessdeath13",
+      "portalgun:turret/voice/turretwitnessdeath14",
+      "portalgun:turret/voice/turretwitnessdeath15"
+    ],
+    "subtitle": "subtitles.portalgun.turret.witness"
+  },
+  "turret.squashed": {
+    "sounds": [
+      "portalgun:turret/voice/turretsquashed01",
+      "portalgun:turret/voice/turretsquashed02",
+      "portalgun:turret/voice/turretsquashed03",
+      "portalgun:turret/voice/turretsquashed04",
+      "portalgun:turret/voice/turretsquashed05",
+      "portalgun:turret/voice/turretsquashed06"
+    ],
+    "subtitle": "subtitles.portalgun.turret.squashed"
+  },
+  "turret.shot_by_laser": {
+    "sounds": [
+      "portalgun:turret/voice/turretshotbylaser01",
+      "portalgun:turret/voice/turretshotbylaser02",
+      "portalgun:turret/voice/turretshotbylaser03",
+      "portalgun:turret/voice/turretshotbylaser04",
+      "portalgun:turret/voice/turretshotbylaser05",
+      "portalgun:turret/voice/turretshotbylaser06",
+      "portalgun:turret/voice/turretshotbylaser07",
+      "portalgun:turret/voice/turretshotbylaser08",
+      "portalgun:turret/voice/turretshotbylaser09",
+      "portalgun:turret/voice/turretshotbylaser10"
+    ],
+    "subtitle": "subtitles.portalgun.turret.damaged"
+  },
+  "turret.light_bridge_block": {
+    "sounds": [
+      "portalgun:turret/voice/turretlightbridgeblock01",
+      "portalgun:turret/voice/turretlightbridgeblock02",
+      "portalgun:turret/voice/turretlightbridgeblock03",
+      "portalgun:turret/voice/turretlightbridgeblock04"
+    ],
+    "subtitle": "subtitles.portalgun.turret.blocked"
+  },
+  "turret.stuck_in_tube": {
+    "sounds": [
+      "portalgun:turret/voice/turretstuckintube01",
+      "portalgun:turret/voice/turretstuckintube02",
+      "portalgun:turret/voice/turretstuckintube03",
+      "portalgun:turret/voice/turretstuckintube04",
+      "portalgun:turret/voice/turretstuckintube05",
+      "portalgun:turret/voice/turretstuckintube06",
+      "portalgun:turret/voice/turretstuckintube07",
+      "portalgun:turret/voice/turretstuckintube08",
+      "portalgun:turret/voice/turretstuckintube09",
+      "portalgun:turret/voice/turretstuckintubegoodbye01",
+      "portalgun:turret/voice/turretstuckintubetakemewith01",
+      "portalgun:turret/voice/turretstuckintubetakemewith02"
+    ],
+    "subtitle": "subtitles.portalgun.turret.stuck"
+  },
+  "turret.mechanical_deploy": {
+    "sounds": [
+      "portalgun:turret/floor/deploy"
+    ]
+  },
+  "turret.mechanical_retract": {
+    "sounds": [
+      "portalgun:turret/floor/retract"
+    ]
+  },
+  "turret.mechanical_active": {
+    "sounds": [
+      "portalgun:turret/floor/active"
+    ]
+  },
+  "turret.alarm": {
+    "sounds": [
+      "portalgun:turret/floor/alarm",
+      "portalgun:turret/floor/alert"
+    ],
+    "subtitle": "subtitles.portalgun.turret.alarm"
+  },
+  "turret.ping": {
+    "sounds": [
+      "portalgun:turret/floor/ping"
+    ]
+  },
+  "turret.die": {
+    "sounds": [
+      "portalgun:turret/floor/die"
+    ],
+    "subtitle": "subtitles.portalgun.turret.die"
+  },
+  "turret.loop": {
+    "sounds": [
+      "portalgun:turret/wall/turret_loop1"
+    ]
   }
 }

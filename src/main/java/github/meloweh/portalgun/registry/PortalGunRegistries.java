@@ -1,26 +1,40 @@
 package github.meloweh.portalgun.registry;
 
+import java.util.EnumMap;
+import java.util.List;
+import net.minecraft.Util;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.block.PortalBlock;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
+import github.meloweh.portalgun.entity.TurretBulletEntity;
+import github.meloweh.portalgun.entity.TurretEntity;
+import github.meloweh.portalgun.entity.TurretVariant;
+import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
+import github.meloweh.portalgun.item.TurretItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -31,6 +45,21 @@ public final class PortalGunRegistries {
   public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, PortalGunMod.MOD_ID);
   public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, PortalGunMod.MOD_ID);
   public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(BuiltInRegistries.ARMOR_MATERIAL, PortalGunMod.MOD_ID);
+
+  public static final DeferredHolder<ArmorMaterial, ArmorMaterial> LONG_FALL_ARMOR_MATERIAL = ARMOR_MATERIALS.register("long_fall", () ->
+      new ArmorMaterial(
+          Util.make(new EnumMap<>(ArmorItem.Type.class), defense -> {
+            for (ArmorItem.Type type : ArmorItem.Type.values()) {
+              defense.put(type, type == ArmorItem.Type.BOOTS ? 3 : 0);
+            }
+          }),
+          10,
+          SoundEvents.ARMOR_EQUIP_IRON,
+          () -> Ingredient.of(Items.DIAMOND),
+          List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall"))),
+          2.0F,
+          0.0F));
 
   public static final DeferredHolder<Block, Block> MOON_ROCK = BLOCKS.register("moon_rock", () -> new Block(BlockBehaviour.Properties.of()
       .mapColor(MapColor.SAND)
@@ -41,6 +70,15 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
+  public static final DeferredHolder<Item, Item> LONG_FALL_BOOT = ITEMS.register("long_fall_boot", () -> new Item(new Item.Properties()));
+  public static final DeferredHolder<Item, LongFallBootsItem> LONG_FALL_BOOTS = ITEMS.register("long_fall_boots",
+      () -> new LongFallBootsItem(new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33))));
+  public static final DeferredHolder<Item, TurretItem> SENTRY_TURRET_ITEM = ITEMS.register("sentry_turret",
+      () -> new TurretItem(TurretVariant.SENTRY, new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, TurretItem> ORACLE_TURRET_ITEM = ITEMS.register("oracle_turret",
+      () -> new TurretItem(TurretVariant.ORACLE, new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, TurretItem> DEFECTIVE_TURRET_ITEM = ITEMS.register("defective_turret",
+      () -> new TurretItem(TurretVariant.DEFECTIVE, new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
@@ -71,6 +109,21 @@ public final class PortalGunRegistries {
           .updateInterval(1)
           .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal").toString()));
 
+  public static final DeferredHolder<EntityType<?>, EntityType<TurretEntity>> SENTRY_TURRET = ENTITY_TYPES.register("sentry_turret", () ->
+      EntityType.Builder.<TurretEntity>of(TurretEntity::new, MobCategory.MISC)
+          .sized(0.5F, 1.4F)
+          .eyeHeight(0.78F)
+          .clientTrackingRange(10)
+          .updateInterval(1)
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "sentry_turret").toString()));
+
+  public static final DeferredHolder<EntityType<?>, EntityType<TurretBulletEntity>> TURRET_BULLET = ENTITY_TYPES.register("turret_bullet", () ->
+      EntityType.Builder.<TurretBulletEntity>of(TurretBulletEntity::new, MobCategory.MISC)
+          .sized(0.125F, 0.125F)
+          .clientTrackingRange(10)
+          .updateInterval(1)
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "turret_bullet").toString()));
+
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_ENTER = registerSound("portal.portal_enter");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_EXIT = registerSound("portal.portal_exit");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_FIZZLE = registerSound("portal.portal_fizzle");
@@ -88,6 +141,33 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_BLUE = registerSound("portalgun.wpn_portal_gun_fire_blue");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_RED = registerSound("portalgun.wpn_portal_gun_fire_red");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_ACTIVATION = registerSound("portalgun.wpn_portalgun_activation");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_ACTIVE = registerSound("turret.active");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_AUTOSEARCH = registerSound("turret.autosearch");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_COLLIDE = registerSound("turret.collide");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_DEPLOY = registerSound("turret.deploy");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_DISABLED = registerSound("turret.disabled");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIZZLER = registerSound("turret.fizzler");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_PICKUP = registerSound("turret.pickup");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_RETIRE = registerSound("turret.retire");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_SEARCH = registerSound("turret.search");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_SHOT_AT = registerSound("turret.shot_at");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_TIPPED = registerSound("turret.tipped");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_FIRE = registerSound("turret.fire");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_LAUNCHED = registerSound("turret.launched");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_ORACLE = registerSound("turret.oracle");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_DEFECTIVE = registerSound("turret.defective");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_WITNESS_DEATH = registerSound("turret.witness_death");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_SQUASHED = registerSound("turret.squashed");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_SHOT_BY_LASER = registerSound("turret.shot_by_laser");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_LIGHT_BRIDGE_BLOCK = registerSound("turret.light_bridge_block");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_STUCK_IN_TUBE = registerSound("turret.stuck_in_tube");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_MECHANICAL_DEPLOY = registerSound("turret.mechanical_deploy");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_MECHANICAL_RETRACT = registerSound("turret.mechanical_retract");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_MECHANICAL_ACTIVE = registerSound("turret.mechanical_active");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_ALARM = registerSound("turret.alarm");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_PING = registerSound("turret.ping");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_DIE = registerSound("turret.die");
+  public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_LOOP = registerSound("turret.loop");
 
   private PortalGunRegistries() {}
 
@@ -97,7 +177,9 @@ public final class PortalGunRegistries {
     BLOCK_ENTITY_TYPES.register(modEventBus);
     ENTITY_TYPES.register(modEventBus);
     SOUND_EVENTS.register(modEventBus);
+    ARMOR_MATERIALS.register(modEventBus);
     modEventBus.addListener(PortalGunRegistries::addCreativeTabContents);
+    modEventBus.addListener(PortalGunRegistries::registerEntityAttributes);
   }
 
   private static DeferredHolder<SoundEvent, SoundEvent> registerSound(String name) {
@@ -109,6 +191,11 @@ public final class PortalGunRegistries {
       event.accept(PortalGunItem.createGlobalStack(PORTAL_GUN.get(), "Chell"));
       event.accept(PortalGunItem.createGlobalStack(PORTAL_GUN.get(), "Atlas"));
       event.accept(PortalGunItem.createGlobalStack(PORTAL_GUN.get(), "P-body"));
+      event.accept(LONG_FALL_BOOT.get());
+      event.accept(LONG_FALL_BOOTS.get());
+      event.accept(SENTRY_TURRET_ITEM.get());
+      event.accept(ORACLE_TURRET_ITEM.get());
+      event.accept(DEFECTIVE_TURRET_ITEM.get());
     }
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
       event.accept(ENDER_PEARL_DUST.get());
@@ -117,5 +204,9 @@ public final class PortalGunRegistries {
     else if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
       event.accept(MOON_ROCK_ITEM.get());
     }
+  }
+
+  private static void registerEntityAttributes(EntityAttributeCreationEvent event) {
+    event.put(SENTRY_TURRET.get(), TurretEntity.createAttributes().build());
   }
 }

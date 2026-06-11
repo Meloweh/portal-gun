@@ -7,6 +7,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLDedicatedServerSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.data.loading.DatagenModLoader;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import qouteall.imm_ptl.core.IPModMain;
 import qouteall.imm_ptl.core.commands.AxisArgumentType;
@@ -27,7 +28,7 @@ public class IPModEntry {
         modEventBus.addListener(EntityRenderersEvent.RegisterRenderers.class, IPModEntryClient::initPortalRenderers);
         modEventBus.addListener(FMLDedicatedServerSetupEvent.class, event -> new IPModEntryDedicatedServer().onInitializeServer());
 
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.dist.isClient() && !DatagenModLoader.isRunningDataGen()) {
             new IPModEntryClient().onInitializeClient(modEventBus);
         }
 

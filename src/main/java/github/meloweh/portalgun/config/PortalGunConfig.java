@@ -19,6 +19,16 @@ public final class PortalGunConfig {
   public static final ModConfigSpec.BooleanValue CAN_PORTAL_PROJECTILES_CHUNKLOAD;
   public static final ModConfigSpec.BooleanValue MOON_PORTALS;
   public static final ModConfigSpec.IntValue MOON_PORTAL_RANGE;
+  public static final ModConfigSpec.IntValue TURRET_RANGE;
+  public static final ModConfigSpec.DoubleValue TURRET_DAMAGE;
+  public static final ModConfigSpec.BooleanValue TURRET_INVINCIBLE;
+  public static final ModConfigSpec.DoubleValue TURRET_EXPLOSION_POWER;
+  public static final ModConfigSpec.IntValue TURRET_TARGET_MODE;
+  public static final ModConfigSpec.BooleanValue TURRET_DROPS;
+  public static final ModConfigSpec.IntValue TURRET_BULLETS_BREAK_GLASS;
+  public static final ModConfigSpec.BooleanValue TURRET_SEES_THROUGH_PORTALS;
+  public static final ModConfigSpec.BooleanValue RENDER_TURRET_LASER;
+  public static final ModConfigSpec.IntValue TURRET_ORACLE_CHANCE;
 
   static {
     ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -68,6 +78,30 @@ public final class PortalGunConfig {
     MOON_PORTAL_RANGE = builder
         .comment("Range of celestial portal suction/repulsion in blocks. 0 disables vacuum forces while still allowing celestial portals.")
         .defineInRange("moonPortalRange", 8, 0, 32);
+    builder.pop();
+    builder.push("turrets");
+    TURRET_RANGE = builder.comment("Turret targeting and firing range in blocks.")
+        .defineInRange("range", 20, 1, 128);
+    TURRET_DAMAGE = builder.comment("Damage dealt by each turret bullet.")
+        .defineInRange("damage", 9.0D, 0.0D, 100.0D);
+    TURRET_INVINCIBLE = builder.comment("Prevent turrets from taking damage.")
+        .define("invincible", false);
+    TURRET_EXPLOSION_POWER = builder.comment("Explosion power when a burning turret detonates.")
+        .defineInRange("explosionPower", 1.5D, 0.0D, 16.0D);
+    TURRET_TARGET_MODE = builder
+        .comment("1 attacks all valid living targets; 2 ignores players and tamed pets; 3 also ignores animals and villagers; 4 also ignores hostile mobs.")
+        .defineInRange("targetMode", 1, 1, 4);
+    TURRET_DROPS = builder.comment("Drop the corresponding turret item on death.")
+        .define("drops", true);
+    TURRET_BULLETS_BREAK_GLASS = builder.comment("0 disables glass breaking, 1 breaks panes, 2 breaks panes and glass blocks.")
+        .defineInRange("bulletsBreakGlass", 1, 0, 2);
+    TURRET_SEES_THROUGH_PORTALS = builder.comment("Allow turrets to acquire and fire at targets through linked portals.")
+        .define("seesThroughPortals", true);
+    RENDER_TURRET_LASER = builder.comment("Render the turret targeting laser.")
+        .define("renderLaser", true);
+    TURRET_ORACLE_CHANCE = builder
+        .comment("Chance denominator for a placed sentry turret to become an Oracle turret. 0 is always, 20 is 1 in 21, -1 disables random conversion.")
+        .defineInRange("oracleChance", 20, -1, 10000);
     builder.pop();
     COMMON_SPEC = builder.build();
   }
