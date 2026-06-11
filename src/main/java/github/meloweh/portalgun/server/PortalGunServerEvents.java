@@ -30,13 +30,13 @@ public final class PortalGunServerEvents {
   public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
     if (event.getEntity() instanceof ServerPlayer player) {
       PortalLinkManager.syncAvailabilityTo(player);
-      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
+      PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
     }
   }
 
   @SubscribeEvent
   public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
-    if (PortalGunPrivateMode.shouldRejectPortalGunPickup(event.getPlayer(), event.getItemEntity().getItem())) {
+    if (PortalGunPrivateMode.shouldRejectRestrictedItemPickup(event.getPlayer(), event.getItemEntity().getItem())) {
       event.setCanPickup(TriState.FALSE);
     }
   }
@@ -44,7 +44,7 @@ public final class PortalGunServerEvents {
   @SubscribeEvent
   public static void onPlayerTick(PlayerTickEvent.Post event) {
     if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer player) {
-      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
+      PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
     }
   }
 

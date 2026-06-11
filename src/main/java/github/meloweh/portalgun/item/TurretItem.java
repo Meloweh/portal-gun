@@ -4,6 +4,7 @@ import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
+import github.meloweh.portalgun.server.PortalGunPrivateMode;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -28,6 +29,10 @@ public class TurretItem extends Item {
   public InteractionResult useOn(UseOnContext context) {
     Level level = context.getLevel();
     Player player = context.getPlayer();
+    if (player != null && !PortalGunPrivateMode.canOwnRestrictedItems(player)) {
+      return InteractionResult.FAIL;
+    }
+
     Vec3 position = Vec3.atBottomCenterOf(context.getClickedPos().relative(context.getClickedFace()));
     float playerYaw = player == null ? 0.0F : player.getYRot();
     float yaw = Mth.wrapDegrees(Math.round(playerYaw / 45.0F) * 45.0F);
@@ -39,8 +44,11 @@ public class TurretItem extends Item {
       placedVariant = TurretVariant.ORACLE;
     }
     turret.setVariant(placedVariant);
+    if (player != null) {
+      turret.setOwner(player);
+    }
     turret.moveTo(position.x, position.y, position.z, yaw, 0.0F);
-    turret.setBaseYaw(yaw);
+    turret.initializePlacedYaw(yaw);
     if (!level.noCollision(turret)) {
       return InteractionResult.FAIL;
     }

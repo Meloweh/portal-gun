@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.item.PortalGunItem;
+import github.meloweh.portalgun.item.TurretItem;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +20,14 @@ public final class PortalGunPrivateMode {
   public static final String[] WHITELIST = {"AuraXP", "Dev", "dev"};
 
   private static final ResourceLocation PORTAL_GUN_RECIPE_ID = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portalgun");
+  private static final List<ResourceLocation> RESTRICTED_RECIPE_IDS = List.of(
+      PORTAL_GUN_RECIPE_ID,
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "sentry_turret"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "defective_turret_from_oracle"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "defective_turret_from_sentry"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boot"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boots"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boots_disassembly"));
 
   private PortalGunPrivateMode() {}
 
@@ -43,8 +52,23 @@ public final class PortalGunPrivateMode {
     return !PRIVATE_MODE || isWhitelisted(player);
   }
 
+  public static boolean canOwnRestrictedItems(Player player) {
+    return !PRIVATE_MODE || isWhitelisted(player);
+  }
+
   public static boolean shouldRejectPortalGunPickup(Player player, ItemStack stack) {
     return PRIVATE_MODE && PortalGunItem.isPortalGun(stack) && !isWhitelisted(player);
+  }
+
+  public static boolean shouldRejectRestrictedItemPickup(Player player, ItemStack stack) {
+    return PRIVATE_MODE && isRestrictedItem(stack) && !isWhitelisted(player);
+  }
+
+  public static boolean isRestrictedItem(ItemStack stack) {
+    return PortalGunItem.isPortalGun(stack)
+        || stack.is(PortalGunRegistries.LONG_FALL_BOOT.get())
+        || stack.is(PortalGunRegistries.LONG_FALL_BOOTS.get())
+        || stack.getItem() instanceof TurretItem;
   }
 
   public static boolean hasPortalGun(Player player) {
@@ -58,20 +82,24 @@ public final class PortalGunPrivateMode {
   }
 
   public static boolean removeUnauthorizedPortalGuns(ServerPlayer player) {
-    if (canOwnPortalGun(player)) {
+    return removeUnauthorizedRestrictedItems(player);
+  }
+
+  public static boolean removeUnauthorizedRestrictedItems(ServerPlayer player) {
+    if (canOwnRestrictedItems(player)) {
       return false;
     }
 
     boolean removed = false;
     Inventory inventory = player.getInventory();
     for (int i = 0; i < inventory.getContainerSize(); i++) {
-      if (PortalGunItem.isPortalGun(inventory.getItem(i))) {
+      if (isRestrictedItem(inventory.getItem(i))) {
         inventory.setItem(i, ItemStack.EMPTY);
         removed = true;
       }
     }
 
-    if (PortalGunItem.isPortalGun(player.containerMenu.getCarried())) {
+    if (isRestrictedItem(player.containerMenu.getCarried())) {
       player.containerMenu.setCarried(ItemStack.EMPTY);
       removed = true;
     }
@@ -107,7 +135,7 @@ public final class PortalGunPrivateMode {
     List<RecipeHolder<?>> recipes = new ArrayList<>();
     int removed = 0;
     for (RecipeHolder<?> recipe : recipeManager.getRecipes()) {
-      if (isPortalGunRecipe(recipe, registries)) {
+      if (isRestrictedRecipe(recipe, registries)) {
         removed++;
       }
       else {
@@ -117,11 +145,11 @@ public final class PortalGunPrivateMode {
 
     if (removed > 0) {
       recipeManager.replaceRecipes(recipes);
-      PortalGunMod.LOGGER.info("Private mode removed {} portal gun recipe(s)", removed);
+      PortalGunMod.LOGGER.info("Private mode removed {} restricted Portal Gun recipe(s)", removed);
     }
   }
 
-  private static boolean isPortalGunRecipe(RecipeHolder<?> recipe, HolderLookup.Provider registries) {
-    return PORTAL_GUN_RECIPE_ID.equals(recipe.id()) || PortalGunItem.isPortalGun(recipe.value().getResultItem(registries));
+  private static boolean isRestrictedRecipe(RecipeHolder<?> recipe, HolderLookup.Provider registries) {
+    return RESTRICTED_RECIPE_IDS.contains(recipe.id()) || isRestrictedItem(recipe.value().getResultItem(registries));
   }
 }

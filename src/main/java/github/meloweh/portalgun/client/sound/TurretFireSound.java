@@ -16,7 +16,7 @@ public class TurretFireSound extends AbstractTickableSoundInstance {
     this.turret = turret;
     volume = 0.85F;
     pitch = 1.0F;
-    looping = true;
+    looping = false;
     delay = 0;
     attenuation = SoundInstance.Attenuation.LINEAR;
     updatePosition();

@@ -9,6 +9,7 @@ import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.sound.MoonPortalWindSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabStartSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabSound;
+import github.meloweh.portalgun.client.sound.TurretFireLoopSound;
 import github.meloweh.portalgun.client.sound.TurretFireSound;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.PortalGunPortal;
@@ -33,7 +34,9 @@ public final class PortalGunClientNetworkEvents {
   private static final Map<Integer, PortalGunGrabSound> GRAB_LOOP_SOUNDS = new HashMap<>();
   private static final Set<Integer> ACTIVE_GRAB_SOUND_PLAYERS = new HashSet<>();
   private static final Map<Integer, MoonPortalWindSound> MOON_PORTAL_WIND_LOOPS = new HashMap<>();
-  private static final Map<Integer, TurretFireSound> TURRET_FIRE_LOOPS = new HashMap<>();
+  private static final Map<Integer, TurretFireLoopSound> TURRET_FIRE_LOOPS = new HashMap<>();
+  private static final Map<Integer, Integer> TURRET_FIRE_COOLDOWNS = new HashMap<>();
+  private static final int TURRET_FIRE_SOUND_INTERVAL_TICKS = 7;
   private static boolean equipSoundStateInitialized;
   private static boolean wasHoldingPortalGun;
 
@@ -153,30 +156,58 @@ public final class PortalGunClientNetworkEvents {
   }
 
   private static void tickTurretFireLoops(Minecraft minecraft) {
-    Iterator<Map.Entry<Integer, TurretFireSound>> iterator = TURRET_FIRE_LOOPS.entrySet().iterator();
-    while (iterator.hasNext()) {
-      Map.Entry<Integer, TurretFireSound> entry = iterator.next();
+    Iterator<Map.Entry<Integer, TurretFireLoopSound>> loopIterator = TURRET_FIRE_LOOPS.entrySet().iterator();
+    while (loopIterator.hasNext()) {
+      Map.Entry<Integer, TurretFireLoopSound> entry = loopIterator.next();
       Entity entity = minecraft.level.getEntity(entry.getKey());
       if (entry.getValue().isStopped() || !(entity instanceof TurretEntity turret) || !turret.isFiring()) {
         entry.getValue().stopSound();
-        iterator.remove();
+        loopIterator.remove();
       }
     }
 
+    Iterator<Map.Entry<Integer, Integer>> iterator = TURRET_FIRE_COOLDOWNS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      Map.Entry<Integer, Integer> entry = iterator.next();
+      Entity entity = minecraft.level.getEntity(entry.getKey());
+      if (!(entity instanceof TurretEntity turret) || !turret.isFiring()) {
+        iterator.remove();
+        continue;
+      }
+
+      int cooldown = entry.getValue() - 1;
+      if (cooldown <= 0) {
+        playTurretFireSound(minecraft, turret);
+        cooldown = TURRET_FIRE_SOUND_INTERVAL_TICKS;
+      }
+      entry.setValue(cooldown);
+    }
+
     for (Entity entity : minecraft.level.entitiesForRendering()) {
-      if (entity instanceof TurretEntity turret && turret.isFiring() && !TURRET_FIRE_LOOPS.containsKey(turret.getId())) {
-        TurretFireSound sound = new TurretFireSound(turret);
-        TURRET_FIRE_LOOPS.put(turret.getId(), sound);
-        minecraft.getSoundManager().play(sound);
+      if (entity instanceof TurretEntity turret && turret.isFiring()) {
+        if (!TURRET_FIRE_LOOPS.containsKey(turret.getId())) {
+          TurretFireLoopSound loopSound = new TurretFireLoopSound(turret);
+          TURRET_FIRE_LOOPS.put(turret.getId(), loopSound);
+          minecraft.getSoundManager().play(loopSound);
+        }
+        if (!TURRET_FIRE_COOLDOWNS.containsKey(turret.getId())) {
+          playTurretFireSound(minecraft, turret);
+          TURRET_FIRE_COOLDOWNS.put(turret.getId(), TURRET_FIRE_SOUND_INTERVAL_TICKS);
+        }
       }
     }
   }
 
+  private static void playTurretFireSound(Minecraft minecraft, TurretEntity turret) {
+    minecraft.getSoundManager().play(new TurretFireSound(turret));
+  }
+
   private static void stopTurretFireLoops() {
-    for (TurretFireSound sound : TURRET_FIRE_LOOPS.values()) {
+    for (TurretFireLoopSound sound : TURRET_FIRE_LOOPS.values()) {
       sound.stopSound();
     }
     TURRET_FIRE_LOOPS.clear();
+    TURRET_FIRE_COOLDOWNS.clear();
   }
 
   private static void tickPortalGunEquipSound(Minecraft minecraft) {

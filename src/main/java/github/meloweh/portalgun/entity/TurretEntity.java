@@ -2,9 +2,11 @@ package github.meloweh.portalgun.entity;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
+import github.meloweh.portalgun.server.PortalGunPrivateMode;
 import github.meloweh.portalgun.server.PortalLinkManager;
 import github.meloweh.portalgun.server.PortalLinkManager.PortalEndpoint;
 import github.meloweh.portalgun.server.PortalRayTrace;
@@ -23,6 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -57,9 +60,13 @@ public class TurretEntity extends Mob {
   private static final int TARGET_SCAN_INTERVAL = 5;
   private static final int TARGET_MEMORY_TICKS = 35;
   private static final int FIRE_INTERVAL = 2;
-  private static final int MUZZLE_FLASH_TICKS = 1;
+  private static final float MUZZLE_FLASH_DURATION_TICKS = 1.75F;
   private static final int BURNING_EXPLOSION_TICKS = 30;
+  private static final int TIPPED_LIFETIME_TICKS = 20 * 60 * 3;
+  private static final int UPRIGHT_GRAB_RELEASE_GRACE_TICKS = 10;
   private static final float AIM_ARC = 40.0F;
+  private static final float SEARCH_SCAN_SPEED = 1.35F;
+  private static final float SEARCH_PITCH_SPEED = 1.5F;
   private static final double MODEL_AIM_HEIGHT = 13.5D / 16.0D;
   private static final double MODEL_BARREL_FORWARD_OFFSET = 3.8D / 16.0D;
   private static final double BARREL_SIDE_OFFSET = 0.23D;
@@ -73,9 +80,18 @@ public class TurretEntity extends Mob {
   private int voiceCooldown;
   private int idleTicks;
   private int airborneTicks;
-  private int muzzleFlashTicks;
+  private int uprightReleaseGraceTicks;
+  private float muzzleFlashAge = MUZZLE_FLASH_DURATION_TICKS;
+  private float searchYawOffset;
+  private float searchYawVelocity = SEARCH_SCAN_SPEED;
+  private float searchPitch;
   private int nextBarrel;
+  private int tippedTicks;
+  private UUID ownerUuid;
+  private String ownerName = "";
   private boolean grabbed;
+  private boolean grabbedUpright;
+  private boolean searchScanInitialized;
 
   public TurretEntity(EntityType<? extends TurretEntity> type, Level level) {
     super(type, level);
@@ -116,8 +132,12 @@ public class TurretEntity extends Mob {
   }
 
   private void setTurretState(TurretState state) {
-    if (getTurretState() != state) {
+    TurretState current = getTurretState();
+    if (current != state) {
       entityData.set(STATE, (byte) state.ordinal());
+      if (current == TurretState.TIPPED || state == TurretState.TIPPED) {
+        tippedTicks = 0;
+      }
     }
   }
 
@@ -139,6 +159,29 @@ public class TurretEntity extends Mob {
 
   public void setBaseYaw(float yaw) {
     entityData.set(BASE_YAW, Mth.wrapDegrees(yaw));
+    alignBodyYawToBase();
+  }
+
+  public void initializePlacedYaw(float yaw) {
+    yaw = Mth.wrapDegrees(yaw);
+    setBaseYaw(yaw);
+    setYRot(yaw);
+    yRotO = yaw;
+    setYHeadRot(yaw);
+    yHeadRotO = yaw;
+    setXRot(0.0F);
+    xRotO = 0.0F;
+    alignBodyYawToBase();
+  }
+
+  public void alignBodyYawToBase() {
+    float yaw = getBaseYaw();
+    yBodyRot = yaw;
+    yBodyRotO = yaw;
+  }
+
+  public float getRelativeAimYaw() {
+    return Mth.wrapDegrees(getYRot() - getBaseYaw());
   }
 
   public boolean isLaserActive() {
@@ -158,38 +201,85 @@ public class TurretEntity extends Mob {
   }
 
   public boolean hasMuzzleFlash() {
-    return muzzleFlashTicks > 0;
+    return muzzleFlashAge < MUZZLE_FLASH_DURATION_TICKS;
+  }
+
+  public float getMuzzleFlashIntensity(float partialTick) {
+    float age = muzzleFlashAge + partialTick;
+    return Mth.clamp(1.0F - age / MUZZLE_FLASH_DURATION_TICKS, 0.0F, 1.0F);
+  }
+
+  public void setOwner(Player player) {
+    ownerUuid = player.getUUID();
+    ownerName = player.getGameProfile().getName();
+  }
+
+  public boolean hasSameOwner(TurretEntity other) {
+    return ownerUuid != null && ownerUuid.equals(other.ownerUuid);
   }
 
   @Override
   public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
     super.onSyncedDataUpdated(key);
-    if (level().isClientSide() && FIRING_BARREL.equals(key)) {
-      muzzleFlashTicks = MUZZLE_FLASH_TICKS;
+    if (level().isClientSide()) {
+      if (BASE_YAW.equals(key)) {
+        alignBodyYawToBase();
+      }
+      else if (FIRING_BARREL.equals(key)) {
+        muzzleFlashAge = 0.0F;
+      }
     }
   }
 
   public void onGrabbed(Player player) {
     grabbed = true;
-    target = null;
-    targetMemory = 0;
-    entityData.set(LASER_ACTIVE, false);
+    grabbedUpright = getTurretState() != TurretState.TIPPED && getTurretState() != TurretState.BURNING;
     entityData.set(FIRING, false);
-    setTurretState(TurretState.TIPPED);
+    if (grabbedUpright) {
+      target = null;
+      targetMemory = 0;
+      idleTicks = 0;
+      setDeployment(FULL_DEPLOYMENT);
+      setBaseYaw(player.getYRot());
+      centerAimOnBase();
+      setTurretState(TurretState.SEARCHING);
+      entityData.set(LASER_ACTIVE, true);
+      searchScanInitialized = false;
+    }
+    else {
+      target = null;
+      targetMemory = 0;
+      entityData.set(LASER_ACTIVE, false);
+      setTurretState(TurretState.TIPPED);
+    }
     playVoice(PortalGunRegistries.TURRET_PICKUP.get(), 0.8F);
   }
 
   public void onGrabbedTick(Player player) {
     grabbed = true;
+    if (grabbedUpright) {
+      setBaseYaw(player.getYRot());
+      entityData.set(LASER_ACTIVE, true);
+      return;
+    }
     setBaseYaw(player.getYRot());
     setAimRotation(player.getYRot(), 0.0F);
-    yBodyRot = getBaseYaw();
+    alignBodyYawToBase();
     entityData.set(LASER_ACTIVE, false);
     entityData.set(FIRING, false);
   }
 
   public void onReleased(Vec3 releaseMotion) {
+    if (grabbedUpright) {
+      grabbed = false;
+      grabbedUpright = false;
+      uprightReleaseGraceTicks = UPRIGHT_GRAB_RELEASE_GRACE_TICKS;
+      setTurretState(getDeployment() > 0 ? TurretState.SEARCHING : TurretState.RETRACTED);
+      searchScanInitialized = false;
+      return;
+    }
     grabbed = false;
+    grabbedUpright = false;
     if (releaseMotion.horizontalDistanceSqr() > 0.035D || Math.abs(releaseMotion.y) > 0.2D) {
       setTurretState(TurretState.TIPPED);
       playVoice(PortalGunRegistries.TURRET_LAUNCHED.get(), 0.85F);
@@ -199,11 +289,11 @@ public class TurretEntity extends Mob {
   @Override
   public void tick() {
     super.tick();
-    yBodyRot = getBaseYaw();
+    alignBodyYawToBase();
 
     if (level().isClientSide()) {
-      if (muzzleFlashTicks > 0) {
-        muzzleFlashTicks--;
+      if (muzzleFlashAge < MUZZLE_FLASH_DURATION_TICKS) {
+        muzzleFlashAge = Math.min(MUZZLE_FLASH_DURATION_TICKS, muzzleFlashAge + 1.0F);
       }
       return;
     }
@@ -220,13 +310,18 @@ public class TurretEntity extends Mob {
     }
     burningTicks = 0;
 
-    if (grabbed) {
+    if (grabbed && !grabbedUpright) {
       entityData.set(LASER_ACTIVE, false);
       entityData.set(FIRING, false);
       return;
     }
 
-    if (!onGround() && getDeltaMovement().horizontalDistanceSqr() > 0.02D) {
+    if (!grabbed && uprightReleaseGraceTicks > 0) {
+      uprightReleaseGraceTicks--;
+    }
+
+    if (!grabbedUpright && uprightReleaseGraceTicks <= 0
+        && !onGround() && getDeltaMovement().horizontalDistanceSqr() > 0.02D) {
       setTurretState(TurretState.TIPPED);
     }
     if (!onGround()) {
@@ -261,6 +356,7 @@ public class TurretEntity extends Mob {
         target = acquired;
         targetMemory = TARGET_MEMORY_TICKS;
         idleTicks = 0;
+        searchScanInitialized = false;
       }
       else if ((targetMemory -= TARGET_SCAN_INTERVAL) <= 0) {
         target = null;
@@ -317,29 +413,31 @@ public class TurretEntity extends Mob {
     entityData.set(LASER_ACTIVE, getDeployment() > 0);
     entityData.set(FIRING, false);
     if (getDeployment() > 0) {
-      if (idleTicks > 100) {
+      if (!grabbedUpright && idleTicks > 100) {
         if (getTurretState() != TurretState.RETRACTING) {
           level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_MECHANICAL_RETRACT.get(),
               SoundSource.NEUTRAL, 0.65F, 1.0F);
           playVoice(PortalGunRegistries.TURRET_RETIRE.get(), 0.7F);
         }
         setTurretState(TurretState.RETRACTING);
+        centerAimOnBase();
         setDeployment(getDeployment() - 1);
         if (getDeployment() == 0) {
           setTurretState(TurretState.RETRACTED);
           entityData.set(LASER_ACTIVE, false);
+          centerAimOnBase();
         }
         return;
       }
       setTurretState(TurretState.SEARCHING);
-      float searchYaw = getBaseYaw() + Mth.sin(tickCount * 0.055F) * AIM_ARC;
-      setAimRotation(searchYaw, -2.0F);
+      tickSearchAim();
       if (tickCount % 80 == 0) {
         playVoice(random.nextBoolean() ? PortalGunRegistries.TURRET_AUTOSEARCH.get() : PortalGunRegistries.TURRET_SEARCH.get(), 0.65F);
       }
     }
     else {
       setTurretState(TurretState.RETRACTED);
+      centerAimOnBase();
       if (tickCount % 40 == 0) {
         targetMemory--;
       }
@@ -365,6 +463,10 @@ public class TurretEntity extends Mob {
   }
 
   private void tickTipped() {
+    if (++tippedTicks >= TIPPED_LIFETIME_TICKS) {
+      kill();
+      return;
+    }
     if (onGround() && getDeltaMovement().horizontalDistanceSqr() < 0.0025D) {
       if (--voiceCooldown <= 0) {
         voiceCooldown = 100 + random.nextInt(100);
@@ -450,10 +552,13 @@ public class TurretEntity extends Mob {
 
   private boolean canTarget(LivingEntity candidate) {
     if (candidate == this || !candidate.isAlive() || candidate.isRemoved() || candidate.getType().is(IGNORED_TARGETS)
-        || candidate instanceof TurretEntity) {
+        || candidate instanceof TurretEntity turret && !canTargetTurret(turret)) {
       return false;
     }
     if (candidate instanceof Player player && (player.isCreative() || player.isSpectator())) {
+      return false;
+    }
+    if (candidate instanceof Player player && PortalGunPrivateMode.isPrivateMode() && PortalGunPrivateMode.isWhitelisted(player)) {
       return false;
     }
 
@@ -465,6 +570,10 @@ public class TurretEntity extends Mob {
       return false;
     }
     return mode < 4 || !(candidate instanceof Enemy);
+  }
+
+  private boolean canTargetTurret(TurretEntity turret) {
+    return ownerUuid != null && turret.ownerUuid != null && !hasSameOwner(turret);
   }
 
   private boolean isInsideAimArc(Vec3 direction) {
@@ -485,6 +594,43 @@ public class TurretEntity extends Mob {
     setYRot(yaw);
     setYHeadRot(yaw);
     setXRot(pitch);
+  }
+
+  private void centerAimOnBase() {
+    setAimRotation(getBaseYaw(), 0.0F);
+  }
+
+  private void tickSearchAim() {
+    if (!searchScanInitialized) {
+      searchYawOffset = Mth.clamp(getRelativeAimYaw(), -AIM_ARC, AIM_ARC);
+      searchPitch = Mth.clamp(getXRot(), -45.0F, 45.0F);
+      if (Math.abs(searchYawOffset) >= AIM_ARC - SEARCH_SCAN_SPEED) {
+        searchYawVelocity = searchYawOffset > 0.0F ? -SEARCH_SCAN_SPEED : SEARCH_SCAN_SPEED;
+      }
+      else if (Math.abs(searchYawVelocity) < 1.0E-4F) {
+        searchYawVelocity = SEARCH_SCAN_SPEED;
+      }
+      searchScanInitialized = true;
+    }
+
+    setAimRotation(getBaseYaw() + searchYawOffset, searchPitch);
+    searchPitch = approach(searchPitch, -2.0F, SEARCH_PITCH_SPEED);
+    searchYawOffset += searchYawVelocity;
+    if (searchYawOffset > AIM_ARC) {
+      searchYawOffset = AIM_ARC;
+      searchYawVelocity = -SEARCH_SCAN_SPEED;
+    }
+    else if (searchYawOffset < -AIM_ARC) {
+      searchYawOffset = -AIM_ARC;
+      searchYawVelocity = SEARCH_SCAN_SPEED;
+    }
+  }
+
+  private static float approach(float value, float target, float step) {
+    if (value < target) {
+      return Math.min(value + step, target);
+    }
+    return Math.max(value - step, target);
   }
 
   private Vec3 getAimOrigin() {
@@ -542,7 +688,7 @@ public class TurretEntity extends Mob {
 
   @Override
   public boolean hurt(DamageSource source, float amount) {
-    if (PortalGunConfig.TURRET_INVINCIBLE.get()) {
+    if (PortalGunConfig.TURRET_INVINCIBLE.get() && !source.is(DamageTypes.GENERIC_KILL)) {
       return false;
     }
     boolean hurt = super.hurt(source, amount);
@@ -619,6 +765,12 @@ public class TurretEntity extends Mob {
     setBaseYaw(tag.getFloat("baseYaw"));
     burningTicks = tag.getInt("burningTicks");
     idleTicks = tag.getInt("idleTicks");
+    tippedTicks = tag.getInt("tippedTicks");
+    ownerUuid = tag.hasUUID("ownerUuid") ? tag.getUUID("ownerUuid") : null;
+    ownerName = tag.getString("ownerName");
+    if (getDeployment() == 0 || getTurretState() == TurretState.RETRACTED) {
+      centerAimOnBase();
+    }
   }
 
   @Override
@@ -630,6 +782,11 @@ public class TurretEntity extends Mob {
     tag.putFloat("baseYaw", getBaseYaw());
     tag.putInt("burningTicks", burningTicks);
     tag.putInt("idleTicks", idleTicks);
+    tag.putInt("tippedTicks", tippedTicks);
+    if (ownerUuid != null) {
+      tag.putUUID("ownerUuid", ownerUuid);
+      tag.putString("ownerName", ownerName);
+    }
   }
 
   @Override

@@ -132,6 +132,16 @@ public class TurretBulletEntity extends Projectile {
         PortalGunConfig.TURRET_DAMAGE.get().floatValue());
   }
 
+  @Override
+  protected boolean canHitEntity(Entity entity) {
+    if (!super.canHitEntity(entity)) {
+      return false;
+    }
+    return !(getOwner() instanceof TurretEntity ownerTurret
+        && entity instanceof TurretEntity targetTurret
+        && ownerTurret.hasSameOwner(targetTurret));
+  }
+
   private boolean tryBreakGlass(BlockHitResult hit) {
     if (!(level() instanceof ServerLevel serverLevel)) {
       return false;

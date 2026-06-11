@@ -135,7 +135,7 @@ public class TurretModel extends HierarchicalModel<TurretEntity> {
     rightSupport.x = retraction < 0.5F ? -0.5F : -retraction;
     leftSupport.x = retraction < 0.5F ? 0.5F : retraction;
 
-    float yaw = netHeadYaw * Mth.DEG_TO_RAD;
+    float yaw = turret.getRelativeAimYaw() * Mth.DEG_TO_RAD;
     float pitch = headPitch * Mth.DEG_TO_RAD;
     rightArm.yRot = yaw;
     rightArm.xRot = pitch;

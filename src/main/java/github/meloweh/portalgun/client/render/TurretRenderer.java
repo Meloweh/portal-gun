@@ -21,8 +21,8 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
   private static final double MODEL_EYE_HEIGHT = 13.5D / 16.0D;
   private static final double LASER_HALF_WIDTH = 0.006D;
   private static final double MUZZLE_FLASH_START_OFFSET = 0.055D;
-  private static final double MUZZLE_FLASH_LENGTH = 0.14D;
-  private static final double MUZZLE_FLASH_HALF_WIDTH = 0.045D;
+  private static final double MUZZLE_FLASH_LENGTH = 0.168D;
+  private static final double MUZZLE_FLASH_HALF_WIDTH = 0.054D;
   private static final ResourceLocation STANDARD_TEXTURE = ResourceLocation.fromNamespaceAndPath(
       PortalGunMod.MOD_ID, "textures/entity/turret.png");
   private static final ResourceLocation DEFECTIVE_TEXTURE = ResourceLocation.fromNamespaceAndPath(
@@ -65,6 +65,10 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
     if (!turret.hasMuzzleFlash()) {
       return;
     }
+    float intensity = turret.getMuzzleFlashIntensity(partialTick);
+    if (intensity <= 0.0F) {
+      return;
+    }
     int barrel = turret.getFiringBarrel();
     if (barrel < 0 || barrel > 3) {
       return;
@@ -79,9 +83,11 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
     double width = MUZZLE_FLASH_HALF_WIDTH * (0.8D + ((seed >>> 16) & 3) * 0.12D);
     VertexConsumer vertices = buffer.getBuffer(RenderType.lightning());
     renderTaperedCross(vertices, poseStack.last(), start, end, width, width * 0.2D,
-        1.0F, 0.74F, 0.08F, 0.95F, 0.0F, roll);
+        1.0F, 0.86F, 0.12F, intensity, 0.0F, roll);
     renderTaperedCross(vertices, poseStack.last(), start, end, width * 0.45D, width * 0.08D,
-        1.0F, 0.98F, 0.72F, 0.9F, 0.0F, roll + Mth.PI / 4.0F);
+        1.0F, 1.0F, 0.82F, intensity, 0.0F, roll + Mth.PI / 4.0F);
+    renderTaperedCross(vertices, poseStack.last(), start, end, width * 0.22D, width * 0.04D,
+        1.0F, 1.0F, 1.0F, 0.92F * intensity, 0.0F, roll + Mth.PI / 2.0F);
   }
 
   private static void renderFadingBeam(VertexConsumer vertices, PoseStack.Pose pose, Vec3 start, Vec3 end,
