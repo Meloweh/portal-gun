@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "IGI",
-    " RI",
-    " II"
+    "III",
+    "RGR",
+    "III"
   ],
   "key": {
     "G": {

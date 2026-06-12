@@ -21,10 +21,10 @@ import org.joml.Matrix4f;
 public class SpringPlatformBlockEntityRenderer implements BlockEntityRenderer<SpringPlatformBlockEntity> {
   private static final ResourceLocation WHITE_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
       "textures/block/spring_platform_white.png");
-  private static final int BLACK = 0x15191B;
-  private static final int DARK_GREY = 0x252A2D;
-  private static final int MID_GREY = 0x3C4143;
-  private static final int WHITE = 0xF4F4F0;
+  private static final int BLACK = 0x151515;
+  private static final int DARK_GREY = 0x282828;
+  private static final int MID_GREY = 0x414141;
+  private static final int WHITE = 0xF4F4F4;
   private static final int CYAN = 0x00F4F4;
   private static final float LAUNCH_ANIMATION_TICKS = 12.0F;
   private static final float LAUNCH_LIFT = 0.34F;

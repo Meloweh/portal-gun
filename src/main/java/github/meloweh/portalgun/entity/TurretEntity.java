@@ -588,6 +588,9 @@ public class TurretEntity extends Mob {
     if (candidate instanceof Player player && PortalGunPrivateMode.isPrivateMode() && PortalGunPrivateMode.isWhitelisted(player)) {
       return false;
     }
+    if (isOwnedBy(candidate)) {
+      return false;
+    }
     if (isOwnedPet(candidate)) {
       return false;
     }

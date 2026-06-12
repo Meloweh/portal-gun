@@ -38,9 +38,9 @@ public class SpringPlatformBlock extends BaseEntityBlock {
   public static final BooleanProperty SECONDARY = BooleanProperty.create("secondary");
   private static final String LAUNCH_COOLDOWN_TAG = "portalgunSpringPlatformCooldown";
   private static final int LAUNCH_COOLDOWN_TICKS = 10;
-  private static final double HORIZONTAL_STRENGTH = 1.0D;
-  private static final double VERTICAL_STRENGTH = 1.08D;
-  private static final double WALL_UPWARD_BIAS = 0.0D;
+  private static final double HORIZONTAL_STRENGTH = 1.5D;
+  private static final double VERTICAL_STRENGTH = 1.5D;
+  private static final double WALL_UPWARD_BIAS = 1.5D;
   private static final VoxelShape UP_SHAPE = box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D);
   private static final VoxelShape DOWN_SHAPE = box(0.0D, 14.0D, 0.0D, 16.0D, 16.0D, 16.0D);
   private static final VoxelShape NORTH_SHAPE = box(0.0D, 0.0D, 14.0D, 16.0D, 16.0D, 16.0D);
