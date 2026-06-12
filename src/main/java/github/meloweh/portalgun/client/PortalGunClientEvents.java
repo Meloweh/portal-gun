@@ -7,6 +7,7 @@ import github.meloweh.portalgun.client.render.MoonDimensionEffects;
 import github.meloweh.portalgun.client.render.PortalBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
 import github.meloweh.portalgun.client.render.PortalProjectileRenderer;
+import github.meloweh.portalgun.client.render.SpringPlatformBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.TurretBulletRenderer;
 import github.meloweh.portalgun.client.render.TurretRenderer;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
@@ -32,6 +33,7 @@ public final class PortalGunClientEvents {
     event.registerEntityRenderer(PortalGunRegistries.SENTRY_TURRET.get(), TurretRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_BULLET.get(), TurretBulletRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
+    event.registerBlockEntityRenderer(PortalGunRegistries.SPRING_PLATFORM_BLOCK_ENTITY.get(), SpringPlatformBlockEntityRenderer::new);
   }
 
   @SubscribeEvent

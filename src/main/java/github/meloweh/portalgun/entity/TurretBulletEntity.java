@@ -143,6 +143,9 @@ public class TurretBulletEntity extends Projectile {
     if (ownerTurret.isOwnedBy(entity)) {
       return false;
     }
+    if (ownerTurret.isOwnedPet(entity)) {
+      return false;
+    }
     return !(entity instanceof TurretEntity targetTurret && ownerTurret.hasSameOwner(targetTurret));
   }
 

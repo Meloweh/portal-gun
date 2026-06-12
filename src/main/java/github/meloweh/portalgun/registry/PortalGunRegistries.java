@@ -7,6 +7,7 @@ import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.block.PortalBlock;
 import github.meloweh.portalgun.block.SpringPlatformBlock;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
+import github.meloweh.portalgun.blockentity.SpringPlatformBlockEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
 import github.meloweh.portalgun.entity.TurretBulletEntity;
@@ -104,6 +105,8 @@ public final class PortalGunRegistries {
 
   public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortalBlockEntity>> PORTAL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("portal", () ->
       BlockEntityType.Builder.of(PortalBlockEntity::new, PORTAL_BLOCK.get()).build(null));
+  public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpringPlatformBlockEntity>> SPRING_PLATFORM_BLOCK_ENTITY =
+      BLOCK_ENTITY_TYPES.register("spring_platform", () -> BlockEntityType.Builder.of(SpringPlatformBlockEntity::new, SPRING_PLATFORM.get()).build(null));
 
   public static final DeferredHolder<EntityType<?>, EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)

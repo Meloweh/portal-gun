@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -158,11 +159,25 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
       return false;
     }
 
-    BlockHitResult hit = minecraft.level.clip(new ClipContext(camera, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
-    if (hit.getType() == HitResult.Type.MISS) {
-      return false;
+    Vec3 from = camera;
+    Vec3 direction = target.subtract(camera).normalize();
+    for (int ignoredFluidHits = 0; ignoredFluidHits < 8; ignoredFluidHits++) {
+      BlockHitResult hit = minecraft.level.clip(new ClipContext(from, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
+      if (hit.getType() == HitResult.Type.MISS) {
+        return false;
+      }
+
+      BlockState hitState = minecraft.level.getBlockState(hit.getBlockPos());
+      if (!hitState.getFluidState().isEmpty()) {
+        from = hit.getLocation().add(direction.scale(0.05D));
+        if (from.distanceToSqr(camera) + OCCLUSION_MARGIN * OCCLUSION_MARGIN >= targetDistance * targetDistance) {
+          return false;
+        }
+        continue;
+      }
+      return camera.distanceTo(hit.getLocation()) + OCCLUSION_MARGIN < targetDistance;
     }
-    return camera.distanceTo(hit.getLocation()) + OCCLUSION_MARGIN < targetDistance;
+    return false;
   }
 
   private static void vertex(VertexConsumer vertices, PoseStack.Pose pose, Vec3 point, float u, float v, Vec3 normal, float red,

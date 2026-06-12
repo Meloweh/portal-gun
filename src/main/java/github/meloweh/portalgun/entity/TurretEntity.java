@@ -31,6 +31,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -38,6 +39,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -62,6 +64,9 @@ public class TurretEntity extends Mob {
   private static final int FIRE_INTERVAL = 2;
   private static final int FIRE_BURST_SOUND_INTERVAL = 5;
   private static final int FIRE_LOOP_SOUND_INTERVAL = 24;
+  private static final int SEARCH_VOICE_INTERVAL = 800;
+  private static final float TURRET_SOUND_VOLUME_MULTIPLIER = 0.8F;
+  private static final float VOICE_VOLUME_MULTIPLIER = 0.6F;
   private static final float MUZZLE_FLASH_DURATION_TICKS = 1.75F;
   private static final int BURNING_EXPLOSION_TICKS = 30;
   private static final int TIPPED_LIFETIME_TICKS = 20 * 60 * 3;
@@ -236,6 +241,10 @@ public class TurretEntity extends Mob {
     return ownerUuid != null && entity != null && ownerUuid.equals(entity.getUUID());
   }
 
+  public boolean isOwnedPet(Entity entity) {
+    return ownerUuid != null && entity instanceof OwnableEntity ownable && ownerUuid.equals(ownable.getOwnerUUID());
+  }
+
   @Override
   public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
     super.onSyncedDataUpdated(key);
@@ -394,8 +403,7 @@ public class TurretEntity extends Mob {
 
     if (getDeployment() < FULL_DEPLOYMENT) {
       if (getDeployment() == 0) {
-        level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_MECHANICAL_DEPLOY.get(),
-            SoundSource.NEUTRAL, 0.7F, 1.0F);
+        playTurretSound(PortalGunRegistries.TURRET_MECHANICAL_DEPLOY.get(), SoundSource.NEUTRAL, 0.7F, 1.0F);
       }
       setTurretState(TurretState.DEPLOYING);
       setDeployment(getDeployment() + 1);
@@ -409,8 +417,7 @@ public class TurretEntity extends Mob {
     boolean becameActive = getTurretState() != TurretState.ACTIVE;
     setTurretState(TurretState.ACTIVE);
     if (becameActive) {
-      level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_MECHANICAL_ACTIVE.get(),
-          SoundSource.NEUTRAL, 0.55F, 1.0F);
+      playTurretSound(PortalGunRegistries.TURRET_MECHANICAL_ACTIVE.get(), SoundSource.NEUTRAL, 0.55F, 1.0F);
       playVoice(PortalGunRegistries.TURRET_ACTIVE.get(), 0.75F);
     }
     entityData.set(LASER_ACTIVE, true);
@@ -436,8 +443,7 @@ public class TurretEntity extends Mob {
     if (getDeployment() > 0) {
       if (!grabbedUpright && idleTicks > 100) {
         if (getTurretState() != TurretState.RETRACTING) {
-          level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_MECHANICAL_RETRACT.get(),
-              SoundSource.NEUTRAL, 0.65F, 1.0F);
+          playTurretSound(PortalGunRegistries.TURRET_MECHANICAL_RETRACT.get(), SoundSource.NEUTRAL, 0.65F, 1.0F);
           playVoice(PortalGunRegistries.TURRET_RETIRE.get(), 0.7F);
         }
         setTurretState(TurretState.RETRACTING);
@@ -452,7 +458,7 @@ public class TurretEntity extends Mob {
       }
       setTurretState(TurretState.SEARCHING);
       tickSearchAim();
-      if (tickCount % 80 == 0) {
+      if (tickCount % SEARCH_VOICE_INTERVAL == 0) {
         playVoice(random.nextBoolean() ? PortalGunRegistries.TURRET_AUTOSEARCH.get() : PortalGunRegistries.TURRET_SEARCH.get(), 0.65F);
       }
     }
@@ -478,7 +484,7 @@ public class TurretEntity extends Mob {
     }
 
     if (--voiceCooldown <= 0) {
-      voiceCooldown = 180 + random.nextInt(260);
+      voiceCooldown = 1800 + random.nextInt(2600);
       playVoice(PortalGunRegistries.TURRET_ORACLE.get(), 0.9F);
     }
   }
@@ -490,7 +496,7 @@ public class TurretEntity extends Mob {
     }
     if (onGround() && getDeltaMovement().horizontalDistanceSqr() < 0.0025D) {
       if (--voiceCooldown <= 0) {
-        voiceCooldown = 100 + random.nextInt(100);
+        voiceCooldown = 1000 + random.nextInt(1000);
         playVoice(PortalGunRegistries.TURRET_TIPPED.get(), 0.75F);
       }
     }
@@ -580,6 +586,9 @@ public class TurretEntity extends Mob {
       return false;
     }
     if (candidate instanceof Player player && PortalGunPrivateMode.isPrivateMode() && PortalGunPrivateMode.isWhitelisted(player)) {
+      return false;
+    }
+    if (isOwnedPet(candidate)) {
       return false;
     }
 
@@ -694,13 +703,11 @@ public class TurretEntity extends Mob {
   private void tickFiringSounds() {
     if (--fireLoopSoundCooldown <= 0) {
       fireLoopSoundCooldown = FIRE_LOOP_SOUND_INTERVAL;
-      level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.TURRET_LOOP.get(),
-          SoundSource.HOSTILE, 0.24F, 1.0F);
+      playTurretSound(PortalGunRegistries.TURRET_LOOP.get(), SoundSource.HOSTILE, 0.24F, 1.0F);
     }
     if (--fireBurstSoundCooldown <= 0) {
       fireBurstSoundCooldown = FIRE_BURST_SOUND_INTERVAL;
-      level().playSound(null, getX(), getY(), getZ(), nextFireSound(),
-          SoundSource.HOSTILE, 1.0F, nextFireSoundPitch());
+      playTurretSound(nextFireSound(), SoundSource.HOSTILE, 1.0F, nextFireSoundPitch());
     }
   }
 
@@ -721,11 +728,16 @@ public class TurretEntity extends Mob {
     return 1.0F / (0.9F + random.nextFloat() * 0.2F);
   }
 
+  private void playTurretSound(SoundEvent sound, SoundSource source, float volume, float pitch) {
+    level().playSound(null, getX(), getY(), getZ(), sound, source, volume * TURRET_SOUND_VOLUME_MULTIPLIER, pitch);
+  }
+
   private void playVoice(SoundEvent sound, float volume) {
     if (tickCount < nextVoiceAllowedTick) {
       return;
     }
-    level().playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, volume,
+    level().playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL,
+        volume * VOICE_VOLUME_MULTIPLIER * TURRET_SOUND_VOLUME_MULTIPLIER,
         0.97F + random.nextFloat() * 0.06F);
     nextVoiceAllowedTick = tickCount + voiceDurationTicks(sound);
   }
@@ -762,9 +774,12 @@ public class TurretEntity extends Mob {
     }
     boolean hurt = super.hurt(source, amount);
     if (hurt && isAlive()) {
-      playVoice(PortalGunRegistries.TURRET_SHOT_AT.get(), 0.8F);
-      if (source.getDirectEntity() != null) {
-        Vec3 impact = position().subtract(source.getDirectEntity().position());
+      Entity directEntity = source.getDirectEntity();
+      if (directEntity instanceof Projectile) {
+        playVoice(PortalGunRegistries.TURRET_SHOT_AT.get(), 0.8F);
+      }
+      if (directEntity != null) {
+        Vec3 impact = position().subtract(directEntity.position());
         if (impact.horizontalDistanceSqr() > 0.01D) {
           setTurretState(TurretState.TIPPED);
         }
@@ -795,6 +810,11 @@ public class TurretEntity extends Mob {
   @Override
   protected SoundEvent getDeathSound() {
     return PortalGunRegistries.TURRET_DIE.get();
+  }
+
+  @Override
+  protected float getSoundVolume() {
+    return super.getSoundVolume() * TURRET_SOUND_VOLUME_MULTIPLIER;
   }
 
   @Override

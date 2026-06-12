@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,11 +32,11 @@ public final class PortalFluidTransfer {
       }
 
       ServerLevel destinationLevel = level.getServer().getLevel(destination.dimension());
-      if (destinationLevel == null || destinationLevel.dimensionType().ultraWarm()) {
+      if (destinationLevel == null) {
         continue;
       }
 
-      transferWater(level, source, destinationLevel, destination);
+      transferFluid(level, source, destinationLevel, destination);
     }
     cleanupInactiveOutlets(level);
   }
@@ -46,7 +45,7 @@ public final class PortalFluidTransfer {
     ACTIVE_OUTLETS.clear();
   }
 
-  public static boolean isMaintainedPortalWaterOutlet(Level level, BlockPos pos) {
+  public static boolean isMaintainedPortalFluidOutlet(Level level, BlockPos pos) {
     if (!(level instanceof ServerLevel serverLevel)) {
       return false;
     }
@@ -60,10 +59,10 @@ public final class PortalFluidTransfer {
     return lastActive != null && serverLevel.getGameTime() - lastActive <= OUTLET_STALE_TICKS;
   }
 
-  private static void transferWater(ServerLevel sourceLevel, PortalEndpoint source, ServerLevel destinationLevel, PortalEndpoint destination) {
+  private static void transferFluid(ServerLevel sourceLevel, PortalEndpoint source, ServerLevel destinationLevel, PortalEndpoint destination) {
     for (BlockPos sourcePortalPos : source.positions()) {
-      FluidState sourceWater = strongestTouchingWater(sourceLevel, sourcePortalPos, source.facing());
-      if (sourceWater == null) {
+      FluidState sourceFluid = strongestTouchingFluid(sourceLevel, sourcePortalPos, source.facing());
+      if (sourceFluid == null || !canFlowIntoDimension(sourceFluid, destinationLevel)) {
         continue;
       }
 
@@ -72,36 +71,36 @@ public final class PortalFluidTransfer {
         continue;
       }
 
-      BlockPos destinationWaterPos = destinationWaterPos(destination, destinationPortalPos);
-      FluidState flowingWater = flowingWaterThroughPortal(sourceWater, destination.facing());
-      if (flowingWater != null) {
-        placeWater(destinationLevel, destinationWaterPos, flowingWater);
+      BlockPos destinationFluidPos = destinationFluidPos(destination, destinationPortalPos);
+      FluidState outgoingFluid = flowingFluidThroughPortal(sourceFluid, destination.facing());
+      if (outgoingFluid != null) {
+        placeFluid(destinationLevel, destinationFluidPos, outgoingFluid);
         if (destination.entityBacked()) {
-          maintainOutlet(destinationLevel, destinationWaterPos, flowingWater);
+          maintainOutlet(destinationLevel, destinationFluidPos, outgoingFluid);
         }
       }
     }
   }
 
-  private static BlockPos destinationWaterPos(PortalEndpoint destination, BlockPos destinationPortalPos) {
+  private static BlockPos destinationFluidPos(PortalEndpoint destination, BlockPos destinationPortalPos) {
     return destination.entityBacked() ? destinationPortalPos : destinationPortalPos.relative(destination.facing());
   }
 
-  private static FluidState strongestTouchingWater(ServerLevel level, BlockPos portalPos, Direction facing) {
-    FluidState best = strongestWater(null, waterSourceCandidate(level, portalPos));
-    return strongestWater(best, level.getFluidState(portalPos.relative(facing)));
+  private static FluidState strongestTouchingFluid(ServerLevel level, BlockPos portalPos, Direction facing) {
+    FluidState best = strongestFluid(null, fluidSourceCandidate(level, portalPos));
+    return strongestFluid(best, level.getFluidState(portalPos.relative(facing)));
   }
 
-  private static FluidState waterSourceCandidate(ServerLevel level, BlockPos pos) {
+  private static FluidState fluidSourceCandidate(ServerLevel level, BlockPos pos) {
     FluidState fluid = level.getFluidState(pos);
-    if (!fluid.isSource() && isMaintainedPortalWaterOutlet(level, pos)) {
+    if (!fluid.isSource() && isMaintainedPortalFluidOutlet(level, pos)) {
       return Fluids.EMPTY.defaultFluidState();
     }
     return fluid;
   }
 
-  private static FluidState strongestWater(FluidState best, FluidState candidate) {
-    if (!candidate.is(FluidTags.WATER)) {
+  private static FluidState strongestFluid(FluidState best, FluidState candidate) {
+    if (candidate.isEmpty()) {
       return best;
     }
     if (best == null || candidate.isSource() && !best.isSource() || candidate.getAmount() > best.getAmount()) {
@@ -133,40 +132,40 @@ public final class PortalFluidTransfer {
     return nearestDistance <= DESTINATION_CELL_MAX_DISTANCE_SQR ? nearest : null;
   }
 
-  private static boolean placeWater(ServerLevel level, BlockPos pos, FluidState sourceWater) {
+  private static boolean placeFluid(ServerLevel level, BlockPos pos, FluidState sourceFluid) {
     if (!level.isLoaded(pos)) {
       return false;
     }
 
     BlockState existing = level.getBlockState(pos);
     FluidState existingFluid = existing.getFluidState();
-    if (!existing.isAir() && !existingFluid.is(FluidTags.WATER)) {
+    if (!existing.isAir() && !existingFluid.getType().isSame(sourceFluid.getType())) {
       return false;
     }
     if (existing.is(PortalGunRegistries.PORTAL_BLOCK.get())) {
       return false;
     }
-    if (existingFluid.is(FluidTags.WATER) && (existingFluid.isSource() || existingFluid.getAmount() >= sourceWater.getAmount())) {
+    if (existingFluid.getType().isSame(sourceFluid.getType()) && (existingFluid.isSource() || existingFluid.getAmount() >= sourceFluid.getAmount())) {
       return false;
     }
 
-    BlockState water = sourceWater.createLegacyBlock();
-    if (!level.setBlock(pos, water, Block.UPDATE_ALL)) {
+    BlockState fluidBlock = sourceFluid.createLegacyBlock();
+    if (!level.setBlock(pos, fluidBlock, Block.UPDATE_ALL)) {
       return false;
     }
 
-    FluidState placedFluid = water.getFluidState();
+    FluidState placedFluid = fluidBlock.getFluidState();
     level.scheduleTick(pos, placedFluid.getType(), placedFluid.getType().getTickDelay(level));
     return true;
   }
 
-  private static void maintainOutlet(ServerLevel level, BlockPos pos, FluidState expectedWater) {
-    if (!level.isLoaded(pos) || expectedWater.isSource() || !expectedWater.is(FluidTags.WATER)) {
+  private static void maintainOutlet(ServerLevel level, BlockPos pos, FluidState expectedFluid) {
+    if (!level.isLoaded(pos) || expectedFluid.isSource() || expectedFluid.isEmpty()) {
       return;
     }
 
     FluidState existingFluid = level.getFluidState(pos);
-    if (!existingFluid.is(FluidTags.WATER) || existingFluid.isSource()) {
+    if (!existingFluid.getType().isSame(expectedFluid.getType()) || existingFluid.isSource()) {
       return;
     }
 
@@ -190,7 +189,7 @@ public final class PortalFluidTransfer {
       }
 
       FluidState fluid = level.getFluidState(entry.getKey());
-      if (fluid.is(FluidTags.WATER) && !fluid.isSource()) {
+      if (!fluid.isEmpty() && !fluid.isSource()) {
         level.scheduleTick(entry.getKey(), fluid.getType(), 1);
       }
       iterator.remove();
@@ -201,13 +200,19 @@ public final class PortalFluidTransfer {
     }
   }
 
-  private static FluidState flowingWaterThroughPortal(FluidState sourceWater, Direction destinationFacing) {
-    int outgoingAmount = Math.min(7, sourceWater.getAmount() - 1);
+  private static boolean canFlowIntoDimension(FluidState sourceFluid, ServerLevel destinationLevel) {
+    return !destinationLevel.dimensionType().ultraWarm() || !sourceFluid.getType().isSame(Fluids.WATER);
+  }
+
+  private static FluidState flowingFluidThroughPortal(FluidState sourceFluid, Direction destinationFacing) {
+    if (!(sourceFluid.getType() instanceof FlowingFluid flowingFluid)) {
+      return null;
+    }
+
+    int outgoingAmount = Math.min(7, sourceFluid.getAmount() - 1);
     if (outgoingAmount <= 0) {
       return null;
     }
-    return Fluids.FLOWING_WATER.defaultFluidState()
-        .setValue(FlowingFluid.LEVEL, outgoingAmount)
-        .setValue(FlowingFluid.FALLING, destinationFacing == Direction.DOWN);
+    return flowingFluid.getFlowing(outgoingAmount, destinationFacing == Direction.DOWN);
   }
 }

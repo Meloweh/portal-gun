@@ -1,5 +1,6 @@
 package github.meloweh.portalgun.server;
 
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,12 +35,15 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.slf4j.Logger;
 
 public final class PortalGrabManager {
+  private static final Logger LOGGER = LogUtils.getLogger();
   private static final Map<UUID, GrabState> ACTIVE_GRABS = new HashMap<>();
   private static final String TAG_PORTAL_GUN_FALLING_BLOCK = "portalgunGrabbedBlock";
   private static final double TRACE_DISTANCE = 5.0D;
@@ -158,8 +162,7 @@ public final class PortalGrabManager {
     }
 
     Optional<BlockPos> snapPosition = findReleasedBlockSnapPosition(block);
-    if (snapPosition.isPresent() && block.level().setBlock(snapPosition.get(), block.getBlockState(), 3)) {
-      block.discard();
+    if (snapPosition.isPresent() && placeGrabbedBlock(block, snapPosition.get())) {
       return true;
     }
     return false;
@@ -234,11 +237,20 @@ public final class PortalGrabManager {
     if (state.isAir() || state.is(PortalGunRegistries.PORTAL_BLOCK.get()) || state.liquid() || state.getDestroySpeed(level, pos) < 0.0F) {
       return null;
     }
-    if (state.hasBlockEntity() || state.getCollisionShape(level, pos).isEmpty()) {
+    if (!state.hasBlockEntity() && state.getCollisionShape(level, pos).isEmpty()) {
       return null;
     }
 
+    CompoundTag blockEntityData = null;
+    if (state.hasBlockEntity()) {
+      BlockEntity existingBlockEntity = level.getBlockEntity(pos);
+      if (existingBlockEntity != null) {
+        blockEntityData = existingBlockEntity.saveWithoutMetadata(level.registryAccess());
+      }
+    }
+
     FallingBlockEntity blockEntity = FallingBlockEntity.fall(level, pos, state);
+    blockEntity.blockData = blockEntityData;
     blockEntity.dropItem = false;
     blockEntity.time = 1;
     blockEntity.setNoGravity(true);
@@ -488,11 +500,43 @@ public final class PortalGrabManager {
       return false;
     }
 
-    if (block.level().setBlock(snapPosition.get(), block.getBlockState(), 3)) {
-      block.discard();
+    if (placeGrabbedBlock(block, snapPosition.get())) {
       return true;
     }
     return false;
+  }
+
+  private static boolean placeGrabbedBlock(FallingBlockEntity block, BlockPos pos) {
+    if (!block.level().setBlock(pos, block.getBlockState(), 3)) {
+      return false;
+    }
+    restoreGrabbedBlockEntityData(block, pos);
+    block.discard();
+    return true;
+  }
+
+  private static void restoreGrabbedBlockEntityData(FallingBlockEntity block, BlockPos pos) {
+    if (block.blockData == null || !block.getBlockState().hasBlockEntity()) {
+      return;
+    }
+
+    BlockEntity blockEntity = block.level().getBlockEntity(pos);
+    if (blockEntity == null) {
+      return;
+    }
+
+    CompoundTag restoredData = blockEntity.saveWithoutMetadata(block.level().registryAccess());
+    for (String key : block.blockData.getAllKeys()) {
+      restoredData.put(key, block.blockData.get(key).copy());
+    }
+
+    try {
+      blockEntity.loadWithComponents(restoredData, block.level().registryAccess());
+    }
+    catch (Exception exception) {
+      LOGGER.error("Failed to restore grabbed block entity data at {}", pos, exception);
+    }
+    blockEntity.setChanged();
   }
 
   private static boolean isTouchingSnapSurface(FallingBlockEntity block) {
