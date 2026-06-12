@@ -6,6 +6,7 @@
   "mixins": [
     "BlockCollisionsMixin",
     "FallingBlockEntityMixin",
+    "FlowingFluidMixin",
     "MoonGravityMixin"
   ],
   "client": [

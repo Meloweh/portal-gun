@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.Util;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.block.PortalBlock;
+import github.meloweh.portalgun.block.SpringPlatformBlock;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
@@ -13,6 +14,7 @@ import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
+import github.meloweh.portalgun.item.SpringPlatformItem;
 import github.meloweh.portalgun.item.TurretItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -66,6 +68,12 @@ public final class PortalGunRegistries {
       .sound(SoundType.STONE)
       .strength(3.0F, 9.0F)
       .requiresCorrectToolForDrops()));
+  public static final DeferredHolder<Block, SpringPlatformBlock> SPRING_PLATFORM = BLOCKS.register("spring_platform", () ->
+      new SpringPlatformBlock(BlockBehaviour.Properties.of()
+          .mapColor(MapColor.METAL)
+          .sound(SoundType.METAL)
+          .strength(1.5F, 6.0F)
+          .noOcclusion()));
 
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
@@ -79,6 +87,8 @@ public final class PortalGunRegistries {
       () -> new TurretItem(TurretVariant.ORACLE, new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, TurretItem> DEFECTIVE_TURRET_ITEM = ITEMS.register("defective_turret",
       () -> new TurretItem(TurretVariant.DEFECTIVE, new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, SpringPlatformItem> SPRING_PLATFORM_ITEM = ITEMS.register("spring_platform",
+      () -> new SpringPlatformItem(SPRING_PLATFORM.get(), new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
@@ -199,6 +209,7 @@ public final class PortalGunRegistries {
       event.accept(SENTRY_TURRET_ITEM.get());
       event.accept(ORACLE_TURRET_ITEM.get());
       event.accept(DEFECTIVE_TURRET_ITEM.get());
+      event.accept(SPRING_PLATFORM_ITEM.get());
     }
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
       event.accept(ENDER_PEARL_DUST.get());

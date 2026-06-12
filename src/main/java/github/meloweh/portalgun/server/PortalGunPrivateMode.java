@@ -27,7 +27,8 @@ public final class PortalGunPrivateMode {
       ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "defective_turret_from_sentry"),
       ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boot"),
       ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boots"),
-      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boots_disassembly"));
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "long_fall_boots_disassembly"),
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "spring_platform"));
 
   private PortalGunPrivateMode() {}
 
@@ -68,6 +69,7 @@ public final class PortalGunPrivateMode {
     return PortalGunItem.isPortalGun(stack)
         || stack.is(PortalGunRegistries.LONG_FALL_BOOT.get())
         || stack.is(PortalGunRegistries.LONG_FALL_BOOTS.get())
+        || stack.is(PortalGunRegistries.SPRING_PLATFORM_ITEM.get())
         || stack.getItem() instanceof TurretItem;
   }
 

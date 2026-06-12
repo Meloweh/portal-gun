@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "portalgun:spring_platform",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "portalgun:spring_platform",
+              "properties": {
+                "secondary": "false"
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

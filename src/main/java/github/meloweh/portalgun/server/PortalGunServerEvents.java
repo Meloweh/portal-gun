@@ -62,6 +62,7 @@ public final class PortalGunServerEvents {
   public static void onLevelTick(LevelTickEvent.Post event) {
     PortalLinkManager.tickPortalTriggers(event.getLevel());
     if (event.getLevel() instanceof ServerLevel serverLevel) {
+      PortalFluidTransfer.tick(serverLevel);
       PortalGrabManager.tick(serverLevel);
       PortalMoonManager.tick(serverLevel);
     }
@@ -105,6 +106,7 @@ public final class PortalGunServerEvents {
   @SubscribeEvent
   public static void onServerStopped(ServerStoppedEvent event) {
     PortalLinkManager.clear();
+    PortalFluidTransfer.clear();
     PortalGrabManager.clear();
     PortalGunInventoryTracker.clear();
   }
