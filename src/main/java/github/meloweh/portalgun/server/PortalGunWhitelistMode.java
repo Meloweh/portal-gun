@@ -18,7 +18,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
 
 public final class PortalGunWhitelistMode {
   public static boolean WHITELIST_MODE = false;
-  public static final String[] WHITELIST = {"AuraXP", "Dev", "dev"};
+  public static final String[] WHITELIST = {"AuraXP"};
 
   private PortalGunWhitelistMode() {}
 
@@ -36,7 +36,14 @@ public final class PortalGunWhitelistMode {
   }
 
   public static boolean isWhitelisted(Player player) {
-    return isWhitelisted(player.getGameProfile().getName());
+    if (isWhitelisted(player.getGameProfile().getName())) {
+      return true;
+    }
+
+    if (player instanceof ServerPlayer serverPlayer) {
+      return serverPlayer.server.getPlayerList().getWhiteList().isWhiteListed(serverPlayer.getGameProfile());
+    }
+    return false;
   }
 
   public static boolean canOwnPortalGun(Player player) {

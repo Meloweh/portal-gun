@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_long_fall_boots": {
+      "conditions": {
+        "items": [
+          {
+            "items": "portalgun:long_fall_boots"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "portalgun:long_fall_boots_disassembly"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_long_fall_boots"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "portalgun:long_fall_boots_disassembly"
+    ]
+  }
+}

@@ -63,7 +63,7 @@ runs {
             arguments.addAll '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
         }
 
-        def devUsername = project.findProperty('mcUsername') ?: "DevUser${new Random().nextInt(100000)}"
+        def devUsername = project.findProperty('mcUsername') ?: "Dev"
         arguments.addAll '--username', devUsername.toString()
     }
 

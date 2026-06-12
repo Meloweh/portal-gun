@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_oracle_turret": {
+      "conditions": {
+        "items": [
+          {
+            "items": "portalgun:oracle_turret"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "portalgun:defective_turret_from_oracle"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_oracle_turret"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "portalgun:defective_turret_from_oracle"
+    ]
+  }
+}
