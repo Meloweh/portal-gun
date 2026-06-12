@@ -8,14 +8,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.common.util.TriState;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -31,14 +30,15 @@ public final class PortalGunServerEvents {
     if (event.getEntity() instanceof ServerPlayer player) {
       PortalLinkManager.syncAvailabilityTo(player);
       PortalGunInventoryTracker.remember(player);
-      PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
+      PortalGunWhitelistMode.syncRecipeVisibility(player);
+      PortalGunWhitelistMode.removeUnauthorizedModItems(player);
       PortalGunInventoryTracker.tick(player);
     }
   }
 
   @SubscribeEvent
   public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
-    if (PortalGunPrivateMode.shouldRejectRestrictedItemPickup(event.getPlayer(), event.getItemEntity().getItem())) {
+    if (PortalGunWhitelistMode.shouldRejectModItemPickup(event.getPlayer(), event.getItemEntity().getItem())) {
       event.setCanPickup(TriState.FALSE);
     }
   }
@@ -46,7 +46,7 @@ public final class PortalGunServerEvents {
   @SubscribeEvent
   public static void onPlayerTick(PlayerTickEvent.Post event) {
     if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer player) {
-      PortalGunPrivateMode.removeUnauthorizedRestrictedItems(player);
+      PortalGunWhitelistMode.removeUnauthorizedModItems(player);
       PortalGunInventoryTracker.tick(player);
     }
   }
@@ -112,15 +112,12 @@ public final class PortalGunServerEvents {
   }
 
   @SubscribeEvent
-  public static void onServerStarted(ServerStartedEvent event) {
-    PortalGunPrivateMode.filterPrivateRecipes(event.getServer().getRecipeManager(), event.getServer().registryAccess());
-  }
+  public static void onDatapackSync(OnDatapackSyncEvent event) {
+    if (event.getPlayer() != null) {
+      return;
+    }
 
-  @SubscribeEvent
-  public static void onAddReloadListener(AddReloadListenerEvent event) {
-    event.addListener((barrier, resourceManager, preparationsProfiler, reloadProfiler, backgroundExecutor, gameExecutor) ->
-        barrier.wait(null).thenRunAsync(() ->
-            PortalGunPrivateMode.filterPrivateRecipes(event.getServerResources().getRecipeManager(), event.getRegistryAccess()),
-            gameExecutor));
+    var players = event.getRelevantPlayers().toList();
+    event.getPlayerList().getServer().execute(() -> PortalGunWhitelistMode.syncRecipeVisibility(players));
   }
 }

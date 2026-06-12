@@ -20,13 +20,13 @@ public final class PortalGunServerActions {
     ItemStack stack = getHeldPortalGun(player);
     if (stack.isEmpty()) {
       if (action == PortalGunActionPacket.Action.GRAB) {
-        PortalGunPrivateMode.grantPortalGunFromGrab(player);
+        PortalGunWhitelistMode.grantPortalGunFromGrab(player);
       }
       return;
     }
 
-    if (!PortalGunPrivateMode.canOwnPortalGun(player)) {
-      PortalGunPrivateMode.removeUnauthorizedPortalGuns(player);
+    if (!PortalGunWhitelistMode.canOwnPortalGun(player)) {
+      PortalGunWhitelistMode.removeUnauthorizedPortalGunItems(player);
       return;
     }
 

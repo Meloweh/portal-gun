@@ -6,7 +6,7 @@ import java.util.UUID;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
-import github.meloweh.portalgun.server.PortalGunPrivateMode;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import github.meloweh.portalgun.server.PortalLinkManager;
 import github.meloweh.portalgun.server.PortalLinkManager.PortalEndpoint;
 import github.meloweh.portalgun.server.PortalRayTrace;
@@ -585,7 +585,7 @@ public class TurretEntity extends Mob {
     if (candidate instanceof Player player && (player.isCreative() || player.isSpectator())) {
       return false;
     }
-    if (candidate instanceof Player player && PortalGunPrivateMode.isPrivateMode() && PortalGunPrivateMode.isWhitelisted(player)) {
+    if (candidate instanceof Player player && PortalGunWhitelistMode.isWhitelistMode() && PortalGunWhitelistMode.isWhitelisted(player)) {
       return false;
     }
     if (isOwnedBy(candidate)) {

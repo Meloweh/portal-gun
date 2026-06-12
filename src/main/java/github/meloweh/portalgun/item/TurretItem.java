@@ -4,7 +4,7 @@ import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
-import github.meloweh.portalgun.server.PortalGunPrivateMode;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -29,7 +29,7 @@ public class TurretItem extends Item {
   public InteractionResult useOn(UseOnContext context) {
     Level level = context.getLevel();
     Player player = context.getPlayer();
-    if (player != null && !PortalGunPrivateMode.canOwnRestrictedItems(player)) {
+    if (player != null && !PortalGunWhitelistMode.canOwnModItems(player)) {
       return InteractionResult.FAIL;
     }
 

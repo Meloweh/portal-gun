@@ -5,9 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BlockCollisionsMixin",
+    "CraftingMenuMixin",
     "FallingBlockEntityMixin",
     "FlowingFluidMixin",
-    "MoonGravityMixin"
+    "MoonGravityMixin",
+    "SlotMixin"
   ],
   "client": [
     "FallingBlockRendererMixin",
