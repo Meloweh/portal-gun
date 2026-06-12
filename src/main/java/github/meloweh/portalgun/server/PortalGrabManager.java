@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import github.meloweh.portalgun.config.PortalGunConfig;
+import github.meloweh.portalgun.entity.PortalGunCarriedBlockData;
 import github.meloweh.portalgun.entity.PortalProjectile;
 import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.item.PortalGunItem;
@@ -34,6 +35,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -173,7 +175,8 @@ public final class PortalGrabManager {
       return null;
     }
 
-    Result trace = PortalRayTrace.trace(player, player.getEyePosition(), player.getLookAngle(), TRACE_DISTANCE, true, null);
+    Result trace = PortalRayTrace.trace(player.level(), player, player.getEyePosition(), player.getLookAngle(),
+        TRACE_DISTANCE, true, null, ClipContext.Block.OUTLINE);
     for (Segment segment : trace.segments()) {
       Entity entity = findEntityTarget(segment.level(), player, segment.start(), segment.end(), strength);
       if (entity != null) {
@@ -237,7 +240,7 @@ public final class PortalGrabManager {
     if (state.isAir() || state.is(PortalGunRegistries.PORTAL_BLOCK.get()) || state.liquid() || state.getDestroySpeed(level, pos) < 0.0F) {
       return null;
     }
-    if (!state.hasBlockEntity() && state.getCollisionShape(level, pos).isEmpty()) {
+    if (!state.hasBlockEntity() && state.getShape(level, pos).isEmpty()) {
       return null;
     }
 
@@ -247,10 +250,14 @@ public final class PortalGrabManager {
       if (existingBlockEntity != null) {
         blockEntityData = existingBlockEntity.saveWithoutMetadata(level.registryAccess());
       }
+      level.removeBlockEntity(pos);
     }
 
     FallingBlockEntity blockEntity = FallingBlockEntity.fall(level, pos, state);
     blockEntity.blockData = blockEntityData;
+    if (blockEntity instanceof PortalGunCarriedBlockData carriedBlockData && state.hasBlockEntity()) {
+      carriedBlockData.portalgun$setCarriedBlockEntityData(blockEntityData);
+    }
     blockEntity.dropItem = false;
     blockEntity.time = 1;
     blockEntity.setNoGravity(true);
@@ -516,7 +523,8 @@ public final class PortalGrabManager {
   }
 
   private static void restoreGrabbedBlockEntityData(FallingBlockEntity block, BlockPos pos) {
-    if (block.blockData == null || !block.getBlockState().hasBlockEntity()) {
+    CompoundTag carriedData = carriedBlockEntityData(block);
+    if (carriedData == null || !block.getBlockState().hasBlockEntity()) {
       return;
     }
 
@@ -526,8 +534,8 @@ public final class PortalGrabManager {
     }
 
     CompoundTag restoredData = blockEntity.saveWithoutMetadata(block.level().registryAccess());
-    for (String key : block.blockData.getAllKeys()) {
-      restoredData.put(key, block.blockData.get(key).copy());
+    for (String key : carriedData.getAllKeys()) {
+      restoredData.put(key, carriedData.get(key).copy());
     }
 
     try {
@@ -537,6 +545,16 @@ public final class PortalGrabManager {
       LOGGER.error("Failed to restore grabbed block entity data at {}", pos, exception);
     }
     blockEntity.setChanged();
+  }
+
+  private static CompoundTag carriedBlockEntityData(FallingBlockEntity block) {
+    if (block.blockData != null) {
+      return block.blockData;
+    }
+    if (block instanceof PortalGunCarriedBlockData carriedBlockData && block.getBlockState().hasBlockEntity()) {
+      return carriedBlockData.portalgun$getCarriedBlockEntityData();
+    }
+    return null;
   }
 
   private static boolean isTouchingSnapSurface(FallingBlockEntity block) {
@@ -673,6 +691,9 @@ public final class PortalGrabManager {
   private static void markPortalGunFallingBlock(FallingBlockEntity block) {
     CompoundTag data = block.getPersistentData();
     data.putBoolean(TAG_PORTAL_GUN_FALLING_BLOCK, true);
+    if (block instanceof PortalGunCarriedBlockData carriedBlockData && block.getBlockState().hasBlockEntity()) {
+      carriedBlockData.portalgun$setCarriedBlockEntityData(carriedBlockEntityData(block));
+    }
   }
 
   private static void syncGrabbedTargetHandoff(ServerPlayer player, Entity target) {

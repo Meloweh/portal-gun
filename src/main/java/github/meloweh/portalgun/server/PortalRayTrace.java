@@ -23,6 +23,11 @@ public final class PortalRayTrace {
 
   public static Result trace(Level initialLevel, Entity source, Vec3 start, Vec3 direction, double distance,
       boolean stopAtBlocks, String ignoredPortalKey) {
+    return trace(initialLevel, source, start, direction, distance, stopAtBlocks, ignoredPortalKey, ClipContext.Block.COLLIDER);
+  }
+
+  public static Result trace(Level initialLevel, Entity source, Vec3 start, Vec3 direction, double distance,
+      boolean stopAtBlocks, String ignoredPortalKey, ClipContext.Block blockClipMode) {
     Level level = initialLevel;
     Vec3 normalizedDirection = direction.normalize();
     double remainingDistance = distance;
@@ -34,7 +39,7 @@ public final class PortalRayTrace {
     for (int depth = 0; depth <= MAX_PORTAL_DEPTH && remainingDistance > 1.0E-4D; depth++) {
       Vec3 end = start.add(normalizedDirection.scale(remainingDistance));
       BlockHitResult blockHit = stopAtBlocks
-          ? level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source))
+          ? level.clip(new ClipContext(start, end, blockClipMode, ClipContext.Fluid.NONE, source))
           : null;
       Vec3 blockedEnd = blockHit != null && blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : end;
       PortalCrossing crossing = PortalLinkManager.findFirstPortalCrossing(level, start, blockedEnd, locallyIgnoredPortalKey);
