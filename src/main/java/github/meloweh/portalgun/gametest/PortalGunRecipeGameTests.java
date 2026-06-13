@@ -6,6 +6,7 @@ import github.meloweh.portalgun.registry.PortalGunRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -46,6 +47,10 @@ public final class PortalGunRecipeGameTests {
 
     ItemStack longFallBoots = new ItemStack(PortalGunRegistries.LONG_FALL_BOOTS.get());
     helper.assertTrue(!longFallBoots.isDamageableItem(), "Long Fall Boots must be indestructible");
+    helper.assertTrue(longFallBoots.isEnchantable(), "Long Fall Boots must support enchanting");
+    helper.assertTrue(longFallBoots.is(ItemTags.FOOT_ARMOR), "Long Fall Boots must be classified as foot armor");
+    helper.assertTrue(longFallBoots.is(ItemTags.FOOT_ARMOR_ENCHANTABLE),
+        "Long Fall Boots must support normal boot enchantments");
 
     helper.succeed();
   }
