@@ -898,6 +898,11 @@ public class TurretEntity extends Mob {
   }
 
   @Override
+  public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+    return false;
+  }
+
+  @Override
   public MobCategory getClassification(boolean forSpawnCount) {
     return MobCategory.MISC;
   }

@@ -25,12 +25,12 @@ public final class PortalGunRecipeGameTests {
     assertCrafts(helper, "sentry_turret", grid(
         Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT,
         Items.IRON_INGOT, Items.REDSTONE, Items.IRON_INGOT,
-        Items.IRON_BARS, null, Items.IRON_BARS), PortalGunRegistries.SENTRY_TURRET_ITEM.get());
+        Items.OBSIDIAN, null, Items.OBSIDIAN), PortalGunRegistries.SENTRY_TURRET_ITEM.get());
 
     assertCrafts(helper, "long_fall_boot", grid(
         Items.IRON_INGOT, null, Items.IRON_INGOT,
-        Items.IRON_INGOT, Items.IRON_BARS, Items.IRON_INGOT,
-        Items.IRON_INGOT, Items.IRON_BARS, Items.IRON_INGOT), PortalGunRegistries.LONG_FALL_BOOT.get());
+        Items.IRON_INGOT, Items.OBSIDIAN, Items.IRON_INGOT,
+        Items.IRON_INGOT, Items.OBSIDIAN, Items.IRON_INGOT), PortalGunRegistries.LONG_FALL_BOOT.get());
 
     assertCrafts(helper, "long_fall_boots", CraftingInput.of(2, 1, List.of(
         new ItemStack(PortalGunRegistries.LONG_FALL_BOOT.get()),
@@ -43,6 +43,9 @@ public final class PortalGunRecipeGameTests {
         Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT,
         Items.REDSTONE, Items.GLASS, Items.REDSTONE,
         Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT), PortalGunRegistries.SPRING_PLATFORM_ITEM.get());
+
+    ItemStack longFallBoots = new ItemStack(PortalGunRegistries.LONG_FALL_BOOTS.get());
+    helper.assertTrue(!longFallBoots.isDamageableItem(), "Long Fall Boots must be indestructible");
 
     helper.succeed();
   }

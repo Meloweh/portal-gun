@@ -81,7 +81,7 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<Item, PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
   public static final DeferredHolder<Item, Item> LONG_FALL_BOOT = ITEMS.register("long_fall_boot", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, LongFallBootsItem> LONG_FALL_BOOTS = ITEMS.register("long_fall_boots",
-      () -> new LongFallBootsItem(new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33))));
+      () -> new LongFallBootsItem(new Item.Properties()));
   public static final DeferredHolder<Item, TurretItem> SENTRY_TURRET_ITEM = ITEMS.register("sentry_turret",
       () -> new TurretItem(TurretVariant.SENTRY, new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, TurretItem> ORACLE_TURRET_ITEM = ITEMS.register("oracle_turret",
