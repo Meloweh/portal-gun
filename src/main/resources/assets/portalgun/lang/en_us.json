@@ -8,9 +8,12 @@
   "item.portalgun.oracle_turret": "Oracle Turret",
   "item.portalgun.defective_turret": "Defective Turret",
   "item.portalgun.spring_platform": "Aerial Faith Plate",
+  "item.portalgun.aperture_dispenser": "Aperture Dispenser",
   "block.portalgun.block_portal": "Portal Block",
   "block.portalgun.moon_rock": "Moon Rock",
   "block.portalgun.spring_platform": "Aerial Faith Plate",
+  "block.portalgun.aperture_dispenser": "Aperture Dispenser",
+  "container.portalgun.aperture_dispenser": "Aperture Dispenser",
   "dimension.portalgun.moon": "Moon",
 
   "item.portalgun.item.dustEnderPearl.name": "Ender Pearl Dust",

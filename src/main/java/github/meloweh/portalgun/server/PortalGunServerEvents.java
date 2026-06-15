@@ -10,15 +10,22 @@ import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.CommandEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
@@ -97,6 +104,55 @@ public final class PortalGunServerEvents {
       event.setCancellationResult(InteractionResult.FAIL);
       event.setCanceled(true);
     }
+  }
+
+  @SubscribeEvent
+  public static void onAnvilUpdate(AnvilUpdateEvent event) {
+    ItemStack left = event.getLeft();
+    ItemStack right = event.getRight();
+    if (!left.is(PortalGunRegistries.LONG_FALL_BOOTS.get()) || !right.is(PortalGunRegistries.LONG_FALL_BOOTS.get())) {
+      return;
+    }
+
+    ItemStack result = left.copy();
+    result.setCount(1);
+    ItemEnchantments.Mutable mergedEnchantments = new ItemEnchantments.Mutable(EnchantmentHelper.getEnchantmentsForCrafting(result));
+    ItemEnchantments rightEnchantments = EnchantmentHelper.getEnchantmentsForCrafting(right);
+    int operationCost = 0;
+    boolean changed = false;
+
+    for (var entry : rightEnchantments.entrySet()) {
+      Holder<Enchantment> enchantmentHolder = entry.getKey();
+      Enchantment enchantment = enchantmentHolder.value();
+      int currentLevel = mergedEnchantments.getLevel(enchantmentHolder);
+      int incomingLevel = entry.getIntValue();
+      int mergedLevel = currentLevel == incomingLevel ? incomingLevel + 1 : Math.max(currentLevel, incomingLevel);
+      mergedLevel = Math.min(mergedLevel, enchantment.getMaxLevel());
+      if (mergedLevel <= currentLevel || !left.supportsEnchantment(enchantmentHolder)
+          || conflictsWithExisting(mergedEnchantments, enchantmentHolder)) {
+        continue;
+      }
+
+      mergedEnchantments.set(enchantmentHolder, mergedLevel);
+      operationCost += enchantment.getAnvilCost() * mergedLevel;
+      changed = true;
+    }
+
+    int renameCost = applyAnvilName(event.getName(), left, result);
+    changed |= renameCost > 0;
+    operationCost += renameCost;
+    if (!changed) {
+      return;
+    }
+
+    EnchantmentHelper.setEnchantments(result, mergedEnchantments.toImmutable());
+    int repairCost = Math.max(
+        left.getOrDefault(DataComponents.REPAIR_COST, Integer.valueOf(0)),
+        right.getOrDefault(DataComponents.REPAIR_COST, Integer.valueOf(0)));
+    result.set(DataComponents.REPAIR_COST, AnvilMenu.calculateIncreasedRepairCost(repairCost));
+    event.setOutput(result);
+    event.setCost(Math.max(1L, event.getCost() + operationCost));
+    event.setMaterialCost(1);
   }
 
   @SubscribeEvent
@@ -203,5 +259,28 @@ public final class PortalGunServerEvents {
     }
     return stack.getItem() instanceof SpawnEggItem spawnEgg
         && spawnEgg.getType(stack) == PortalGunRegistries.SENTRY_TURRET.get();
+  }
+
+  private static boolean conflictsWithExisting(ItemEnchantments.Mutable existingEnchantments, Holder<Enchantment> candidate) {
+    for (Holder<Enchantment> existing : existingEnchantments.keySet()) {
+      if (!existing.equals(candidate) && !Enchantment.areCompatible(candidate, existing)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static int applyAnvilName(String name, ItemStack source, ItemStack result) {
+    if (name != null && !StringUtil.isBlank(name)) {
+      if (!name.equals(source.getHoverName().getString())) {
+        result.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        return 1;
+      }
+    }
+    else if (source.has(DataComponents.CUSTOM_NAME)) {
+      result.remove(DataComponents.CUSTOM_NAME);
+      return 1;
+    }
+    return 0;
   }
 }

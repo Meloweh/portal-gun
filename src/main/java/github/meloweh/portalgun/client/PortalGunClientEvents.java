@@ -3,6 +3,7 @@ package github.meloweh.portalgun.client;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.input.PortalGunKeyMappings;
 import github.meloweh.portalgun.client.model.TurretModel;
+import github.meloweh.portalgun.client.render.ApertureDispenserBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.MoonDimensionEffects;
 import github.meloweh.portalgun.client.render.PortalBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
@@ -11,11 +12,13 @@ import github.meloweh.portalgun.client.render.SpringPlatformBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.TurretBulletRenderer;
 import github.meloweh.portalgun.client.render.TurretLaserSegmentRenderer;
 import github.meloweh.portalgun.client.render.TurretRenderer;
+import github.meloweh.portalgun.client.screen.ApertureDispenserScreen;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -36,6 +39,7 @@ public final class PortalGunClientEvents {
     event.registerEntityRenderer(PortalGunRegistries.TURRET_LASER_SEGMENT.get(), TurretLaserSegmentRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.SPRING_PLATFORM_BLOCK_ENTITY.get(), SpringPlatformBlockEntityRenderer::new);
+    event.registerBlockEntityRenderer(PortalGunRegistries.APERTURE_DISPENSER_BLOCK_ENTITY.get(), ApertureDispenserBlockEntityRenderer::new);
   }
 
   @SubscribeEvent
@@ -51,6 +55,11 @@ public final class PortalGunClientEvents {
   }
 
   @SubscribeEvent
+  public static void registerMenuScreens(RegisterMenuScreensEvent event) {
+    event.register(PortalGunRegistries.APERTURE_DISPENSER_MENU.get(), ApertureDispenserScreen::new);
+  }
+
+  @SubscribeEvent
   public static void registerDimensionEffects(RegisterDimensionSpecialEffectsEvent event) {
     event.register(PortalGunDimensions.MOON_EFFECTS, new MoonDimensionEffects());
   }
@@ -59,6 +68,7 @@ public final class PortalGunClientEvents {
   public static void setupClient(FMLClientSetupEvent event) {
     event.enqueueWork(() -> {
       ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent());
+      ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.APERTURE_DISPENSER.get(), RenderType.cutout());
     });
   }
 }

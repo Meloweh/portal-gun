@@ -1,0 +1,606 @@
+package github.meloweh.portalgun.blockentity;
+
+import java.util.UUID;
+import github.meloweh.portalgun.block.ApertureDispenserBlock;
+import github.meloweh.portalgun.entity.PortalGunCarriedBlockData;
+import github.meloweh.portalgun.entity.TurretEntity;
+import github.meloweh.portalgun.entity.TurretEntity.TurretState;
+import github.meloweh.portalgun.item.TurretItem;
+import github.meloweh.portalgun.menu.ApertureDispenserMenu;
+import github.meloweh.portalgun.mixin.FallingBlockEntityAccessor;
+import github.meloweh.portalgun.registry.PortalGunRegistries;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
+
+public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
+  private static final int CONTAINER_SIZE = 9;
+  private static final int DEFAULT_RESPAWN_COOLDOWN_TICKS = 40;
+  private static final int RELOAD_ANIMATION_TICKS = 18;
+  private static final int RELEASE_ANIMATION_TICKS = 10;
+  private static final int HATCH_OPEN_TICKS = 12;
+  private static final double RELEASE_DOWNWARD_SPEED = -0.08D;
+
+  private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
+  private ItemStack displayStack = ItemStack.EMPTY;
+  private boolean autoRespawn = true;
+  private boolean loaded;
+  private boolean pendingManualRelease;
+  private int respawnCooldownTicks = DEFAULT_RESPAWN_COOLDOWN_TICKS;
+  private int cooldownRemaining;
+  private int reloadTicksRemaining;
+  private int releaseTicksRemaining;
+  private int hatchOpenTicks;
+  private int blockedReleaseTicks;
+  private int displaySlot = -1;
+  private long reloadStartGameTime = Long.MIN_VALUE;
+  private long releaseStartGameTime = Long.MIN_VALUE;
+  private UUID trackedPayloadUuid;
+  private UUID ownerUuid;
+  private String ownerName = "";
+  private final ContainerData settingsData = new ContainerData() {
+    @Override
+    public int get(int index) {
+      return switch (index) {
+        case 0 -> autoRespawn ? 1 : 0;
+        case 1 -> respawnCooldownTicks;
+        default -> 0;
+      };
+    }
+
+    @Override
+    public void set(int index, int value) {
+      switch (index) {
+        case 0 -> setAutoRespawn(value != 0);
+        case 1 -> setRespawnCooldownTicks(value);
+        default -> {
+        }
+      }
+    }
+
+    @Override
+    public int getCount() {
+      return 2;
+    }
+  };
+
+  public ApertureDispenserBlockEntity(BlockPos pos, BlockState state) {
+    super(PortalGunRegistries.APERTURE_DISPENSER_BLOCK_ENTITY.get(), pos, state);
+  }
+
+  public static void serverTick(Level level, BlockPos pos, BlockState state, ApertureDispenserBlockEntity dispenser) {
+    if (level instanceof ServerLevel serverLevel) {
+      dispenser.tickServer(serverLevel, state);
+    }
+  }
+
+  public void setOwner(Player player) {
+    ownerUuid = player.getUUID();
+    ownerName = player.getGameProfile().getName();
+    setChanged();
+  }
+
+  public void setAutoRespawn(boolean autoRespawn) {
+    if (this.autoRespawn != autoRespawn) {
+      this.autoRespawn = autoRespawn;
+      setChanged();
+    }
+  }
+
+  public void setRespawnCooldownTicks(int respawnCooldownTicks) {
+    int clamped = Mth.clamp(respawnCooldownTicks, 0, 20 * 60);
+    if (this.respawnCooldownTicks != clamped) {
+      this.respawnCooldownTicks = clamped;
+      cooldownRemaining = Math.min(cooldownRemaining, clamped);
+      setChanged();
+    }
+  }
+
+  public ItemStack getDisplayStack() {
+    return displayStack;
+  }
+
+  public long getReloadStartGameTime() {
+    return reloadStartGameTime;
+  }
+
+  public boolean isLoaded() {
+    return loaded;
+  }
+
+  public int getReloadAnimationTicks() {
+    return RELOAD_ANIMATION_TICKS;
+  }
+
+  public boolean isReleasing() {
+    return releaseStartGameTime != Long.MIN_VALUE;
+  }
+
+  public float getReloadProgress(float partialTick) {
+    if (level == null || displayStack.isEmpty()) {
+      return 0.0F;
+    }
+    if (loaded || reloadStartGameTime == Long.MIN_VALUE) {
+      return 1.0F;
+    }
+
+    float age = (level.getGameTime() - reloadStartGameTime) + partialTick;
+    return Mth.clamp(age / RELOAD_ANIMATION_TICKS, 0.0F, 1.0F);
+  }
+
+  public float getReleaseProgress(float partialTick) {
+    if (level == null || displayStack.isEmpty() || releaseStartGameTime == Long.MIN_VALUE) {
+      return 0.0F;
+    }
+
+    float age = (level.getGameTime() - releaseStartGameTime) + partialTick;
+    return Mth.clamp(age / RELEASE_ANIMATION_TICKS, 0.0F, 1.0F);
+  }
+
+  public void requestManualRelease() {
+    if (releaseTicksRemaining > 0) {
+      return;
+    }
+
+    pendingManualRelease = true;
+    if (loaded) {
+      beginReleaseLoadedPayload();
+      return;
+    }
+    scheduleReloadIfNeeded();
+    sync();
+  }
+
+  private void tickServer(ServerLevel serverLevel, BlockState state) {
+    if (!state.getBlock().equals(PortalGunRegistries.APERTURE_DISPENSER.get())) {
+      return;
+    }
+
+    if (hatchOpenTicks > 0 && --hatchOpenTicks == 0) {
+      setOpenState(false);
+    }
+
+    if (trackedPayloadUuid != null && isTrackedPayloadGone(serverLevel)) {
+      trackedPayloadUuid = null;
+      setChanged();
+    }
+
+    if (cooldownRemaining > 0 && --cooldownRemaining == 0) {
+      startReload();
+    }
+
+    if (reloadTicksRemaining > 0 && --reloadTicksRemaining == 0) {
+      loaded = !displayStack.isEmpty();
+      sync();
+    }
+
+    if (releaseTicksRemaining > 0) {
+      if (--releaseTicksRemaining == 0) {
+        completeReleaseLoadedPayload(serverLevel);
+      }
+      return;
+    }
+
+    if (blockedReleaseTicks > 0) {
+      blockedReleaseTicks--;
+    }
+
+    if (loaded && (pendingManualRelease || autoRespawn && trackedPayloadUuid == null) && blockedReleaseTicks <= 0) {
+      beginReleaseLoadedPayload();
+      return;
+    }
+
+    if (!loaded && reloadTicksRemaining <= 0 && cooldownRemaining <= 0) {
+      scheduleReloadIfNeeded();
+    }
+  }
+
+  private void scheduleReloadIfNeeded() {
+    if (loaded || reloadTicksRemaining > 0 || releaseTicksRemaining > 0 || cooldownRemaining > 0 || nextPayloadSlot() < 0) {
+      return;
+    }
+
+    cooldownRemaining = Math.max(0, respawnCooldownTicks);
+    if (cooldownRemaining == 0) {
+      startReload();
+    }
+    else {
+      displayStack = ItemStack.EMPTY;
+      sync();
+    }
+  }
+
+  private void startReload() {
+    int payloadSlot = nextPayloadSlot();
+    if (payloadSlot < 0) {
+      clearLoadedPayload();
+      return;
+    }
+
+    displaySlot = payloadSlot;
+    displayStack = payloadStackFor(payloadSlot);
+    loaded = false;
+    reloadTicksRemaining = RELOAD_ANIMATION_TICKS;
+    reloadStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
+    sync();
+  }
+
+  private void beginReleaseLoadedPayload() {
+    if (!(level instanceof ServerLevel serverLevel) || displayStack.isEmpty()) {
+      pendingManualRelease = false;
+      return;
+    }
+
+    if (!hasLoadedPayloadSource()) {
+      clearLoadedPayload();
+      return;
+    }
+
+    Entity payload = createReleasedPayload(serverLevel, displayStack);
+    if (payload == null) {
+      pendingManualRelease = false;
+      serverLevel.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 0.6F, 1.0F);
+      return;
+    }
+
+    if (!serverLevel.noCollision(payload)) {
+      pendingManualRelease = false;
+      blockedReleaseTicks = 10;
+      return;
+    }
+
+    pendingManualRelease = false;
+    releaseTicksRemaining = RELEASE_ANIMATION_TICKS;
+    releaseStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
+    hatchOpenTicks = RELEASE_ANIMATION_TICKS + HATCH_OPEN_TICKS;
+    setOpenState(true);
+    sync();
+  }
+
+  private void completeReleaseLoadedPayload(ServerLevel serverLevel) {
+    releaseTicksRemaining = 0;
+    releaseStartGameTime = Long.MIN_VALUE;
+
+    if (displayStack.isEmpty()) {
+      pendingManualRelease = false;
+      sync();
+      return;
+    }
+
+    if (!hasLoadedPayloadSource()) {
+      clearLoadedPayload();
+      return;
+    }
+
+    Entity payload = createReleasedPayload(serverLevel, displayStack);
+    if (payload == null) {
+      pendingManualRelease = false;
+      serverLevel.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 0.6F, 1.0F);
+      sync();
+      return;
+    }
+
+    if (!serverLevel.noCollision(payload)) {
+      blockedReleaseTicks = 10;
+      sync();
+      return;
+    }
+
+    if (!serverLevel.addFreshEntity(payload)) {
+      pendingManualRelease = false;
+      serverLevel.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 0.6F, 1.0F);
+      sync();
+      return;
+    }
+
+    consumeLoadedPayloadSource();
+    trackedPayloadUuid = payload.getUUID();
+    displayStack = ItemStack.EMPTY;
+    displaySlot = -1;
+    loaded = false;
+    pendingManualRelease = false;
+    cooldownRemaining = Math.max(0, respawnCooldownTicks);
+    reloadTicksRemaining = 0;
+    reloadStartGameTime = Long.MIN_VALUE;
+    releaseTicksRemaining = 0;
+    releaseStartGameTime = Long.MIN_VALUE;
+    hatchOpenTicks = HATCH_OPEN_TICKS;
+    setOpenState(true);
+    setChanged();
+    sync();
+    serverLevel.playSound(null, worldPosition, SoundEvents.DISPENSER_DISPENSE, SoundSource.BLOCKS, 0.7F, 0.9F);
+  }
+
+  private Entity createReleasedPayload(ServerLevel serverLevel, ItemStack payloadStack) {
+    if (payloadStack.getItem() instanceof TurretItem turretItem) {
+      return createReleasedTurret(serverLevel, turretItem);
+    }
+    if (payloadStack.getItem() instanceof BlockItem blockItem) {
+      return createReleasedBlock(serverLevel, blockItem, payloadStack);
+    }
+    return null;
+  }
+
+  private TurretEntity createReleasedTurret(ServerLevel serverLevel, TurretItem turretItem) {
+    TurretEntity turret = new TurretEntity(PortalGunRegistries.SENTRY_TURRET.get(), serverLevel);
+    turret.setVariant(turretItem.getVariant());
+    if (ownerUuid != null) {
+      turret.setOwner(ownerUuid, ownerName);
+    }
+
+    float yaw = getReleaseYaw();
+    double x = worldPosition.getX() + 0.5D;
+    double y = worldPosition.getY() - turret.getBbHeight();
+    double z = worldPosition.getZ() + 0.5D;
+    turret.moveTo(x, y, z, yaw, 0.0F);
+    turret.initializePlacedYaw(yaw);
+    turret.setDeltaMovement(0.0D, RELEASE_DOWNWARD_SPEED, 0.0D);
+    return turret;
+  }
+
+  private FallingBlockEntity createReleasedBlock(ServerLevel serverLevel, BlockItem blockItem, ItemStack payloadStack) {
+    Block block = blockItem.getBlock();
+    if (block == Blocks.AIR) {
+      return null;
+    }
+
+    BlockState state = block.defaultBlockState();
+    if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+      state = state.setValue(BlockStateProperties.WATERLOGGED, false);
+    }
+
+    double x = worldPosition.getX() + 0.5D;
+    double y = worldPosition.getY() - 1.0D;
+    double z = worldPosition.getZ() + 0.5D;
+    FallingBlockEntity fallingBlock = new FallingBlockEntity(EntityType.FALLING_BLOCK, serverLevel);
+    ((FallingBlockEntityAccessor) fallingBlock).portalgun$setBlockState(state);
+    fallingBlock.blocksBuilding = true;
+    fallingBlock.setPos(x, y, z);
+    fallingBlock.setDeltaMovement(Vec3.ZERO);
+    fallingBlock.xo = x;
+    fallingBlock.yo = y;
+    fallingBlock.zo = z;
+    fallingBlock.setStartPos(fallingBlock.blockPosition());
+    fallingBlock.setDeltaMovement(0.0D, RELEASE_DOWNWARD_SPEED, 0.0D);
+    fallingBlock.dropItem = true;
+    fallingBlock.time = 1;
+    CustomData blockEntityData = payloadStack.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY);
+    if (!blockEntityData.isEmpty() && state.hasBlockEntity()) {
+      CompoundTag tag = blockEntityData.copyTag();
+      fallingBlock.blockData = tag;
+      if (fallingBlock instanceof PortalGunCarriedBlockData carriedBlockData) {
+        carriedBlockData.portalgun$setCarriedBlockEntityData(tag);
+      }
+    }
+    return fallingBlock;
+  }
+
+  private float getReleaseYaw() {
+    BlockState state = getBlockState();
+    if (state.hasProperty(ApertureDispenserBlock.FACING)) {
+      return state.getValue(ApertureDispenserBlock.FACING).toYRot();
+    }
+    return 0.0F;
+  }
+
+  private boolean isTrackedPayloadGone(ServerLevel serverLevel) {
+    Entity tracked = findTrackedPayload(serverLevel);
+    if (tracked == null || tracked.isRemoved() || !tracked.isAlive()) {
+      return true;
+    }
+    return tracked instanceof TurretEntity turret && turret.getTurretState() == TurretState.TIPPED;
+  }
+
+  private Entity findTrackedPayload(ServerLevel serverLevel) {
+    if (trackedPayloadUuid == null || serverLevel.getServer() == null) {
+      return null;
+    }
+    for (ServerLevel level : serverLevel.getServer().getAllLevels()) {
+      Entity entity = level.getEntity(trackedPayloadUuid);
+      if (entity != null) {
+        return entity;
+      }
+    }
+    return null;
+  }
+
+  private int nextPayloadSlot() {
+    for (int slot = 0; slot < items.size(); slot++) {
+      if (isSupportedPayload(items.get(slot))) {
+        return slot;
+      }
+    }
+    return -1;
+  }
+
+  private ItemStack payloadStackFor(int slot) {
+    if (slot < 0 || slot >= items.size()) {
+      return ItemStack.EMPTY;
+    }
+    ItemStack payload = items.get(slot).copy();
+    payload.setCount(1);
+    return payload;
+  }
+
+  private boolean hasLoadedPayloadSource() {
+    if (displayStack.isEmpty() || displaySlot < 0 || displaySlot >= items.size()) {
+      return false;
+    }
+    ItemStack source = items.get(displaySlot);
+    return !source.isEmpty() && ItemStack.isSameItemSameComponents(source, displayStack);
+  }
+
+  private void consumeLoadedPayloadSource() {
+    if (!hasLoadedPayloadSource()) {
+      return;
+    }
+    ItemStack source = items.get(displaySlot);
+    source.shrink(1);
+    if (source.isEmpty()) {
+      items.set(displaySlot, ItemStack.EMPTY);
+    }
+    setChanged();
+  }
+
+  private void clearLoadedPayload() {
+    displayStack = ItemStack.EMPTY;
+    displaySlot = -1;
+    loaded = false;
+    pendingManualRelease = false;
+    reloadTicksRemaining = 0;
+    reloadStartGameTime = Long.MIN_VALUE;
+    releaseTicksRemaining = 0;
+    releaseStartGameTime = Long.MIN_VALUE;
+    sync();
+  }
+
+  public static boolean isSupportedPayload(ItemStack stack) {
+    return stack.getItem() instanceof BlockItem || stack.getItem() instanceof TurretItem;
+  }
+
+  private void setOpenState(boolean open) {
+    if (level == null) {
+      return;
+    }
+
+    BlockState state = getBlockState();
+    if (state.hasProperty(ApertureDispenserBlock.OPEN) && state.getValue(ApertureDispenserBlock.OPEN) != open) {
+      level.setBlock(worldPosition, state.setValue(ApertureDispenserBlock.OPEN, open), Block.UPDATE_CLIENTS);
+    }
+  }
+
+  private void sync() {
+    setChanged();
+    if (level != null && !level.isClientSide()) {
+      level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+  }
+
+  @Override
+  public void setItem(int slot, ItemStack stack) {
+    super.setItem(slot, stack);
+    if (level != null && !level.isClientSide()) {
+      if (!displayStack.isEmpty() && !hasLoadedPayloadSource()) {
+        clearLoadedPayload();
+      }
+      scheduleReloadIfNeeded();
+      sync();
+    }
+  }
+
+  @Override
+  public int getContainerSize() {
+    return CONTAINER_SIZE;
+  }
+
+  @Override
+  protected Component getDefaultName() {
+    return Component.translatable("container.portalgun.aperture_dispenser");
+  }
+
+  @Override
+  protected NonNullList<ItemStack> getItems() {
+    return items;
+  }
+
+  @Override
+  protected void setItems(NonNullList<ItemStack> items) {
+    this.items = items;
+  }
+
+  @Override
+  protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
+    return new ApertureDispenserMenu(containerId, inventory, this, settingsData);
+  }
+
+  @Override
+  protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    super.loadAdditional(tag, registries);
+    items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+    ContainerHelper.loadAllItems(tag, items, registries);
+    autoRespawn = !tag.contains("autoRespawn") || tag.getBoolean("autoRespawn");
+    respawnCooldownTicks = tag.contains("respawnCooldownTicks")
+        ? Math.max(0, tag.getInt("respawnCooldownTicks"))
+        : DEFAULT_RESPAWN_COOLDOWN_TICKS;
+    cooldownRemaining = Math.max(0, tag.getInt("cooldownRemaining"));
+    reloadTicksRemaining = Math.max(0, tag.getInt("reloadTicksRemaining"));
+    releaseTicksRemaining = Math.max(0, tag.getInt("releaseTicksRemaining"));
+    hatchOpenTicks = Math.max(0, tag.getInt("hatchOpenTicks"));
+    displaySlot = tag.contains("displaySlot") ? tag.getInt("displaySlot") : -1;
+    loaded = tag.getBoolean("loaded");
+    pendingManualRelease = tag.getBoolean("pendingManualRelease");
+    reloadStartGameTime = tag.contains("reloadStartGameTime") ? tag.getLong("reloadStartGameTime") : Long.MIN_VALUE;
+    releaseStartGameTime = tag.contains("releaseStartGameTime") ? tag.getLong("releaseStartGameTime") : Long.MIN_VALUE;
+    displayStack = tag.contains("displayStack")
+        ? ItemStack.parse(registries, tag.getCompound("displayStack")).orElse(ItemStack.EMPTY)
+        : ItemStack.EMPTY;
+    trackedPayloadUuid = tag.hasUUID("trackedPayloadUuid") ? tag.getUUID("trackedPayloadUuid") : null;
+    ownerUuid = tag.hasUUID("ownerUuid") ? tag.getUUID("ownerUuid") : null;
+    ownerName = tag.getString("ownerName");
+  }
+
+  @Override
+  protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    super.saveAdditional(tag, registries);
+    ContainerHelper.saveAllItems(tag, items, registries);
+    tag.putBoolean("autoRespawn", autoRespawn);
+    tag.putInt("respawnCooldownTicks", respawnCooldownTicks);
+    tag.putInt("cooldownRemaining", cooldownRemaining);
+    tag.putInt("reloadTicksRemaining", reloadTicksRemaining);
+    tag.putInt("releaseTicksRemaining", releaseTicksRemaining);
+    tag.putInt("hatchOpenTicks", hatchOpenTicks);
+    tag.putInt("displaySlot", displaySlot);
+    tag.putBoolean("loaded", loaded);
+    tag.putBoolean("pendingManualRelease", pendingManualRelease);
+    tag.putLong("reloadStartGameTime", reloadStartGameTime);
+    tag.putLong("releaseStartGameTime", releaseStartGameTime);
+    if (!displayStack.isEmpty()) {
+      tag.put("displayStack", displayStack.save(registries, new CompoundTag()));
+    }
+    if (trackedPayloadUuid != null) {
+      tag.putUUID("trackedPayloadUuid", trackedPayloadUuid);
+    }
+    if (ownerUuid != null) {
+      tag.putUUID("ownerUuid", ownerUuid);
+    }
+    tag.putString("ownerName", ownerName);
+  }
+
+  @Override
+  public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    return saveWithoutMetadata(registries);
+  }
+
+  @Override
+  public Packet<ClientGamePacketListener> getUpdatePacket() {
+    return ClientboundBlockEntityDataPacket.create(this);
+  }
+}
