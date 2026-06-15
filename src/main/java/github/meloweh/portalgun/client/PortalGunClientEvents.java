@@ -9,6 +9,7 @@ import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
 import github.meloweh.portalgun.client.render.PortalProjectileRenderer;
 import github.meloweh.portalgun.client.render.SpringPlatformBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.TurretBulletRenderer;
+import github.meloweh.portalgun.client.render.TurretLaserSegmentRenderer;
 import github.meloweh.portalgun.client.render.TurretRenderer;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
@@ -32,6 +33,7 @@ public final class PortalGunClientEvents {
     event.registerEntityRenderer(PortalGunRegistries.PORTAL_GUN_PORTAL.get(), PortalGunPortalRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.SENTRY_TURRET.get(), TurretRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_BULLET.get(), TurretBulletRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.TURRET_LASER_SEGMENT.get(), TurretLaserSegmentRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.SPRING_PLATFORM_BLOCK_ENTITY.get(), SpringPlatformBlockEntityRenderer::new);
   }

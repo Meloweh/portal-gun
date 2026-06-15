@@ -57,7 +57,7 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
     Vec3 localEnd = first.end().subtract(renderPosition);
     renderFadingBeam(buffer.getBuffer(RenderType.lightning()), poseStack.last(),
         localStart, localEnd, LASER_HALF_WIDTH, 1.0F, 0.04F, 0.04F, 0.82F,
-        PortalGunConfig.TURRET_RANGE.get());
+        0.0D, PortalGunConfig.TURRET_RANGE.get());
   }
 
   private static void renderMuzzleFlash(TurretEntity turret, float partialTick, PoseStack poseStack,
@@ -90,8 +90,9 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
         1.0F, 1.0F, 1.0F, 0.92F * intensity, 0.0F, roll + Mth.PI / 2.0F);
   }
 
-  private static void renderFadingBeam(VertexConsumer vertices, PoseStack.Pose pose, Vec3 start, Vec3 end,
-      double halfWidth, float red, float green, float blue, float baseAlpha, double fadeDistance) {
+  static void renderFadingBeam(VertexConsumer vertices, PoseStack.Pose pose, Vec3 start, Vec3 end,
+      double halfWidth, float red, float green, float blue, float baseAlpha,
+      double startDistance, double fadeDistance) {
     double length = start.distanceTo(end);
     if (length < 1.0E-5D) {
       return;
@@ -103,8 +104,8 @@ public class TurretRenderer extends MobRenderer<TurretEntity, TurretModel> {
       double toScale = (i + 1) / (double) segments;
       Vec3 segmentStart = start.lerp(end, fromScale);
       Vec3 segmentEnd = start.lerp(end, toScale);
-      float startAlpha = baseAlpha * laserFade((length * fromScale) / fadeDistance);
-      float endAlpha = baseAlpha * laserFade((length * toScale) / fadeDistance);
+      float startAlpha = baseAlpha * laserFade((startDistance + length * fromScale) / fadeDistance);
+      float endAlpha = baseAlpha * laserFade((startDistance + length * toScale) / fadeDistance);
       double startWidth = halfWidth * (0.25D + 0.75D * startAlpha / baseAlpha);
       double endWidth = halfWidth * (0.25D + 0.75D * endAlpha / baseAlpha);
       renderTaperedCross(vertices, pose, segmentStart, segmentEnd, startWidth, endWidth,

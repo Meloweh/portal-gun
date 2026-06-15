@@ -12,6 +12,7 @@ import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
 import github.meloweh.portalgun.entity.TurretBulletEntity;
 import github.meloweh.portalgun.entity.TurretEntity;
+import github.meloweh.portalgun.entity.TurretLaserSegmentEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
@@ -136,6 +137,16 @@ public final class PortalGunRegistries {
           .clientTrackingRange(10)
           .updateInterval(1)
           .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "turret_bullet").toString()));
+
+  public static final DeferredHolder<EntityType<?>, EntityType<TurretLaserSegmentEntity>> TURRET_LASER_SEGMENT =
+      ENTITY_TYPES.register("turret_laser_segment", () ->
+          EntityType.Builder.<TurretLaserSegmentEntity>of(TurretLaserSegmentEntity::new, MobCategory.MISC)
+              .noSave()
+              .noSummon()
+              .sized(0.01F, 0.01F)
+              .clientTrackingRange(128)
+              .updateInterval(1)
+              .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "turret_laser_segment").toString()));
 
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_ENTER = registerSound("portal.portal_enter");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_EXIT = registerSound("portal.portal_exit");

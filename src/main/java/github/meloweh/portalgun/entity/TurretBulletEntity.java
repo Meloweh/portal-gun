@@ -106,8 +106,7 @@ public class TurretBulletEntity extends Projectile {
     Vec3 exitDirection = transformedMovement.lengthSqr() > 1.0E-7D
         ? transformedMovement.normalize()
         : PortalGeometry.directionVector(crossing.destination().facing());
-    Vec3 remainingMovement = transformedMovement.scale(Math.max(0.0D, 1.0D - crossing.fraction()));
-    Vec3 target = transformedHit.add(exitDirection.scale(0.05D)).add(remainingMovement);
+    Vec3 target = transformedHit.add(exitDirection.scale(0.05D));
 
     TurretBulletEntity bullet = this;
     if (!crossing.destination().dimension().equals(level().dimension())) {
@@ -181,10 +180,12 @@ public class TurretBulletEntity extends Projectile {
 
   @Override
   protected void readAdditionalSaveData(CompoundTag tag) {
+    super.readAdditionalSaveData(tag);
   }
 
   @Override
   protected void addAdditionalSaveData(CompoundTag tag) {
+    super.addAdditionalSaveData(tag);
   }
 
   @Override

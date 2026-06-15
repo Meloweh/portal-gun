@@ -1,5 +1,6 @@
 package github.meloweh.portalgun.entity;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -75,6 +76,7 @@ public class TurretEntity extends Mob {
   private static final float SEARCH_SCAN_SPEED = 1.35F;
   private static final float SEARCH_PITCH_SPEED = 1.5F;
   private static final double MODEL_AIM_HEIGHT = 13.5D / 16.0D;
+  private static final double MODEL_LASER_FORWARD_OFFSET = 5.1D / 16.0D;
   private static final double MODEL_BARREL_FORWARD_OFFSET = 3.8D / 16.0D;
   private static final double BARREL_SIDE_OFFSET = 0.23D;
   private static final double BARREL_VERTICAL_OFFSET = 0.06D;
@@ -103,6 +105,7 @@ public class TurretEntity extends Mob {
   private boolean grabbed;
   private boolean grabbedUpright;
   private boolean searchScanInitialized;
+  private final List<TurretLaserSegmentEntity> portalLaserSegments = new ArrayList<>();
 
   public TurretEntity(EntityType<? extends TurretEntity> type, Level level) {
     super(type, level);
@@ -325,6 +328,11 @@ public class TurretEntity extends Mob {
       return;
     }
 
+    tickServer();
+    updatePortalLaserSegments();
+  }
+
+  private void tickServer() {
     if (isOnFire()) {
       burningTicks++;
       setTurretState(TurretState.BURNING);
@@ -374,6 +382,70 @@ public class TurretEntity extends Mob {
     }
 
     tickCombat();
+  }
+
+  private void updatePortalLaserSegments() {
+    if (!isLaserActive() || !(level() instanceof ServerLevel)) {
+      clearPortalLaserSegments();
+      return;
+    }
+
+    double range = PortalGunConfig.TURRET_RANGE.get();
+    Vec3 bodyForward = Vec3.directionFromRotation(0.0F, getBaseYaw());
+    Vec3 start = getAimOrigin().add(bodyForward.scale(MODEL_LASER_FORWARD_OFFSET));
+    PortalRayTrace.Result trace = PortalRayTrace.trace(this, start, getViewVector(1.0F), range, true, null);
+    List<PortalRayTrace.Segment> segments = trace.segments();
+
+    double distanceFromOrigin = 0.0D;
+    int activeSegments = 0;
+    for (int i = 0; i < segments.size(); i++) {
+      PortalRayTrace.Segment segment = segments.get(i);
+      double segmentLength = segment.start().distanceTo(segment.end());
+      if (i > 0 && segment.level() instanceof ServerLevel segmentLevel) {
+        refreshPortalLaserSegment(activeSegments++, segmentLevel, segment,
+            distanceFromOrigin, range);
+      }
+      distanceFromOrigin += segmentLength;
+    }
+
+    discardPortalLaserSegmentsFrom(activeSegments);
+  }
+
+  private void refreshPortalLaserSegment(int index, ServerLevel level, PortalRayTrace.Segment traceSegment,
+      double startDistance, double maxDistance) {
+    TurretLaserSegmentEntity segment = index < portalLaserSegments.size() ? portalLaserSegments.get(index) : null;
+    if (segment == null || segment.isRemoved() || segment.level() != level) {
+      if (segment != null && !segment.isRemoved()) {
+        segment.discard();
+      }
+      segment = TurretLaserSegmentEntity.create(level);
+      segment.refresh(traceSegment.start(), traceSegment.end(), startDistance, maxDistance);
+      if (index < portalLaserSegments.size()) {
+        portalLaserSegments.set(index, segment);
+      }
+      else {
+        portalLaserSegments.add(segment);
+      }
+      level.addFreshEntity(segment);
+      return;
+    }
+    segment.refresh(traceSegment.start(), traceSegment.end(), startDistance, maxDistance);
+  }
+
+  private void clearPortalLaserSegments() {
+    discardPortalLaserSegmentsFrom(0);
+  }
+
+  private void discardPortalLaserSegmentsFrom(int firstDiscarded) {
+    for (int i = firstDiscarded; i < portalLaserSegments.size(); i++) {
+      TurretLaserSegmentEntity segment = portalLaserSegments.get(i);
+      if (segment != null && !segment.isRemoved()) {
+        segment.discard();
+      }
+    }
+    if (firstDiscarded < portalLaserSegments.size()) {
+      portalLaserSegments.subList(firstDiscarded, portalLaserSegments.size()).clear();
+    }
   }
 
   private void tickCombat() {
