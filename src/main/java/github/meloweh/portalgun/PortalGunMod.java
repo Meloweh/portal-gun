@@ -11,6 +11,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.platform_specific.IPModEntry;
+import qouteall.imm_ptl.peripheral.platform_specific.PeripheralModEntry;
 import qouteall.q_misc_util.MiscUtilModEntry;
 
 @Mod(PortalGunMod.MOD_ID)
@@ -21,6 +22,7 @@ public class PortalGunMod {
   public PortalGunMod(IEventBus modEventBus, ModContainer modContainer) {
     new MiscUtilModEntry(modEventBus);
     new IPModEntry(modEventBus);
+    new PeripheralModEntry(modEventBus);
 
     PortalGunRegistries.register(modEventBus);
     modEventBus.addListener(PortalGunNetwork::register);

@@ -1,11 +1,13 @@
 package qouteall.imm_ptl.core.platform_specific;
 
 import net.minecraft.util.Mth;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.portal.nether_portal.BlockPortalShape;
 import qouteall.q_misc_util.Helper;
 
 import java.util.HashSet;
+import com.google.gson.JsonObject;
 
 public class IPConfig {
     private static final IPConfig INSTANCE = new IPConfig();
@@ -27,6 +29,8 @@ public class IPConfig {
     public boolean enableClientPerformanceAdjustment = true;
     public boolean clientTolerantVersionMismatchWithServer = false;
     public boolean compatibilityRenderMode = false;
+    public int portalWandCursorAlignment = 2;
+    public JsonObject dimStackPreset = null;
     
     // client invisible configs
     
@@ -45,11 +49,11 @@ public class IPConfig {
     
     // common visible configs
     
-    public IPGlobal.NetherPortalMode netherPortalMode = IPGlobal.NetherPortalMode.vanilla;
+    public IPGlobal.NetherPortalMode netherPortalMode = IPGlobal.NetherPortalMode.adaptive;
     
-    public IPGlobal.EndPortalMode endPortalMode = IPGlobal.EndPortalMode.vanilla;
+    public IPGlobal.EndPortalMode endPortalMode = IPGlobal.EndPortalMode.normal;
     
-    public boolean enableMirrorCreation = false;
+    public boolean enableMirrorCreation = true;
     
     public boolean enableWarning = true;
     public boolean lightVanillaNetherPortalWhenCrouching = true;
@@ -59,6 +63,8 @@ public class IPConfig {
     public int regularPortalLengthLimit = 64;
     public int scaleLimit = 30;
     public boolean easeCreativePermission = true;
+    public boolean easeCommandStickPermission = false;
+    public boolean portalWandUsableOnSurvivalMode = false;
     public boolean portalsChangeGravityByDefault = false;
     
     // common invisible configs
@@ -88,15 +94,16 @@ public class IPConfig {
         regularPortalLengthLimit = Mth.clamp(regularPortalLengthLimit, 3, 64);
         scaleLimit = Mth.clamp(scaleLimit, 8, 128);
         if (netherPortalMode == null) {
-            netherPortalMode = IPGlobal.NetherPortalMode.vanilla;
+            netherPortalMode = IPGlobal.NetherPortalMode.adaptive;
         }
         if (endPortalMode == null) {
-            endPortalMode = IPGlobal.EndPortalMode.vanilla;
+            endPortalMode = IPGlobal.EndPortalMode.normal;
         }
+        boolean whitelistMode = PortalGunWhitelistMode.isWhitelistMode();
         
         IPGlobal.renderMode = compatibilityRenderMode ? IPGlobal.RenderMode.compatibility : IPGlobal.RenderMode.normal;
         IPGlobal.enableWarning = enableWarning;
-        IPGlobal.enableMirrorCreation = enableMirrorCreation;
+        IPGlobal.enableMirrorCreation = whitelistMode && enableMirrorCreation;
         IPGlobal.doCheckGlError = doCheckGlError;
         IPGlobal.maxPortalLayer = maxPortalLayer;
         IPGlobal.lagAttackProof = lagAttackProof;
@@ -109,15 +116,16 @@ public class IPConfig {
         IPGlobal.looseMovementCheck = looseMovementCheck;
         IPGlobal.pureMirror = pureMirror;
         IPGlobal.indirectLoadingRadiusCap = indirectLoadingRadiusCap;
-        IPGlobal.netherPortalMode = netherPortalMode;
-        IPGlobal.endPortalMode = endPortalMode;
+        IPGlobal.netherPortalMode = whitelistMode ? netherPortalMode : IPGlobal.NetherPortalMode.vanilla;
+        IPGlobal.endPortalMode = whitelistMode ? endPortalMode : IPGlobal.EndPortalMode.vanilla;
         IPGlobal.reducedPortalRendering = reducedPortalRendering;
         IPGlobal.offsetOcclusionQuery = visibilityPrediction;
         IPGlobal.netherPortalOverlay = netherPortalOverlay;
         IPGlobal.scaleLimit = scaleLimit;
         IPGlobal.easeCreativePermission = easeCreativePermission;
+        IPGlobal.easeCommandStickPermission = whitelistMode || easeCommandStickPermission;
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
-        IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
+        IPGlobal.enableDatapackPortalGen = whitelistMode && enableDatapackPortalGen;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;

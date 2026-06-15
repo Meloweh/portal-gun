@@ -75,6 +75,8 @@ public class IPGlobal {
     public static int scaleLimit = 30;
     
     public static boolean easeCreativePermission = true;
+
+    public static boolean easeCommandStickPermission = false;
     
     public static boolean enableDepthClampForPortalRendering = true;
     

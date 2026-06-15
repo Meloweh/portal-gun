@@ -78,6 +78,7 @@ import qouteall.q_misc_util.my_util.IntBox;
 import qouteall.q_misc_util.my_util.Mesh2D;
 import qouteall.q_misc_util.my_util.MyTaskList;
 import qouteall.q_misc_util.my_util.Plane;
+import qouteall.q_misc_util.my_util.SignalBiArged;
 import qouteall.q_misc_util.my_util.Vec2d;
 import qouteall.q_misc_util.my_util.WithDim;
 
@@ -96,6 +97,7 @@ import java.util.stream.Stream;
 
 public class PortalCommand {
     private static final Logger LOGGER = LogUtils.getLogger();
+    public static final SignalBiArged<ServerPlayer, String> createCommandStickCommandSignal = new SignalBiArged<>();
 
     public static void register(
         CommandDispatcher<CommandSourceStack> dispatcher,
