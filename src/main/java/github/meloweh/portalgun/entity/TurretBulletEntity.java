@@ -111,6 +111,10 @@ public class TurretBulletEntity extends Projectile {
 
     TurretBulletEntity bullet = this;
     if (!crossing.destination().dimension().equals(level().dimension())) {
+      if (level().isClientSide()) {
+        discard();
+        return;
+      }
       bullet = ServerTeleportationManager.teleportRegularEntityTo(this, crossing.destination().dimension(), target);
     }
     else {

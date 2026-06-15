@@ -198,14 +198,22 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
         : PortalGeometry.directionVector(portalCrossing.destination().facing());
     Vec3 remainingMovement = transformedMovement.scale(Math.max(0.0D, 1.0D - portalCrossing.fraction()));
     Vec3 target = transformedHit.add(exitDirection.scale(0.05D)).add(remainingMovement);
+    Vec3 transformedSpawnPosition = transform.transformPoint(spawnPosition);
+    Vec3 transformedRenderOffset = transform.transformVector(renderOffset);
 
     PortalProjectile projectile = this;
     if (!portalCrossing.destination().dimension().equals(level().dimension())) {
+      if (level().isClientSide()) {
+        discard();
+        return;
+      }
       projectile = ServerTeleportationManager.teleportRegularEntityTo(this, portalCrossing.destination().dimension(), target);
     }
     else {
       projectile.setPos(target.x, target.y, target.z);
     }
+    projectile.spawnPosition = transformedSpawnPosition;
+    projectile.renderOffset = transformedRenderOffset;
     projectile.setDeltaMovement(transformedMovement);
     projectile.updateRotationFromMotion(transformedMovement);
   }
