@@ -33,6 +33,7 @@
   "portalgun.info.grabStrength3": "Grab Strength: Tile Entities + Large Entities",
   "portalgun.info.grabStrength4": "Grab Strength: Tile Entities + Very Large Entities",
   "portalgun.info.newPortalGun": "Newly Crafted Portal Gun",
+  "message.portalgun.whitelist_turret_spawn_denied": "Only whitelisted players may spawn sentry turrets while whitelist mode is enabled.",
 
   "portalgun.config.cat.portalgun.name": "Portal Gun Settings",
   "portalgun.config.cat.portalgun.comment": "Config options relating to the use of the Portal Gun",

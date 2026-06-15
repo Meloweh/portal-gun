@@ -1,14 +1,19 @@
 package github.meloweh.portalgun.gametest;
 
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.ParseResults;
 import java.util.List;
 import java.util.UUID;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.entity.TurretBulletEntity;
 import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
+import github.meloweh.portalgun.server.PortalGunServerEvents;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import github.meloweh.portalgun.server.PortalGeometry;
 import github.meloweh.portalgun.server.PortalLinkManager;
 import github.meloweh.portalgun.server.PortalRayTrace;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -16,10 +21,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.CommandEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -33,6 +42,71 @@ public final class PortalGunTurretGameTests {
     TurretEntity turret = new TurretEntity(PortalGunRegistries.SENTRY_TURRET.get(), helper.getLevel());
     helper.assertTrue(!turret.removeWhenFarAway(Double.MAX_VALUE),
         "Placed turrets must remain persistent regardless of player distance");
+    helper.succeed();
+  }
+
+  @GameTest(batch = "whitelist", templateNamespace = "minecraft", template = "bastion/mobs/empty")
+  public static void whitelistModeRejectsUnauthorizedTurretSpawns(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    boolean previousWhitelistMode = PortalGunWhitelistMode.WHITELIST_MODE;
+    TurretEntity authorizedTurret = null;
+    TurretEntity existingUnauthorizedTurret = null;
+    try {
+      PortalGunWhitelistMode.WHITELIST_MODE = true;
+
+      TurretEntity ownerlessTurret = new TurretEntity(PortalGunRegistries.SENTRY_TURRET.get(), level);
+      ownerlessTurret.setPos(helper.absolutePos(new BlockPos(1, 2, 1)).getCenter());
+      helper.assertTrue(!level.addFreshEntity(ownerlessTurret),
+          "Whitelist mode must reject ownerless turrets at the server entity-join boundary");
+
+      FakePlayer whitelistedOwner = FakePlayerFactory.get(level,
+          new GameProfile(UUID.randomUUID(), PortalGunWhitelistMode.WHITELIST[0]));
+      authorizedTurret = new TurretEntity(PortalGunRegistries.SENTRY_TURRET.get(), level);
+      authorizedTurret.setOwner(whitelistedOwner);
+      authorizedTurret.setPos(helper.absolutePos(new BlockPos(2, 2, 1)).getCenter());
+      helper.assertTrue(level.addFreshEntity(authorizedTurret),
+          "Whitelist mode must allow turrets owned by a whitelisted player");
+
+      PortalGunWhitelistMode.WHITELIST_MODE = false;
+      existingUnauthorizedTurret = new TurretEntity(PortalGunRegistries.SENTRY_TURRET.get(), level);
+      existingUnauthorizedTurret.setPos(helper.absolutePos(new BlockPos(3, 2, 1)).getCenter());
+      helper.assertTrue(level.addFreshEntity(existingUnauthorizedTurret),
+          "The test must create an existing ownerless turret before enabling whitelist mode");
+      PortalGunWhitelistMode.WHITELIST_MODE = true;
+      existingUnauthorizedTurret.tick();
+      helper.assertTrue(existingUnauthorizedTurret.isRemoved(),
+          "Existing ownerless turrets must discard themselves after whitelist mode is enabled");
+
+      FakePlayer unauthorizedPlayer = FakePlayerFactory.get(level,
+          new GameProfile(UUID.randomUUID(), "PortalGunBlockedPlayer"));
+      CommandSourceStack source = unauthorizedPlayer.createCommandSourceStack().withPermission(4);
+      ParseResults<CommandSourceStack> parseResults = level.getServer().getCommands().getDispatcher()
+          .parse("summon portalgun:sentry_turret", source);
+      CommandEvent commandEvent = new CommandEvent(parseResults);
+      PortalGunServerEvents.onCommand(commandEvent);
+      helper.assertTrue(commandEvent.isCanceled(),
+          "Whitelist mode must block non-whitelisted players from using /summon for turrets");
+
+      ParseResults<CommandSourceStack> nestedParseResults = level.getServer().getCommands().getDispatcher()
+          .parse("execute run summon portalgun:sentry_turret", source);
+      CommandEvent nestedCommandEvent = new CommandEvent(nestedParseResults);
+      PortalGunServerEvents.onCommand(nestedCommandEvent);
+      helper.assertTrue(nestedCommandEvent.isCanceled(),
+          "Whitelist mode must block turret summons nested inside /execute");
+
+      helper.assertTrue(SpawnEggItem.byId(PortalGunRegistries.SENTRY_TURRET.get()) == null,
+          "The mod must not register a generally obtainable sentry turret spawn egg");
+    }
+    finally {
+      PortalGunWhitelistMode.WHITELIST_MODE = previousWhitelistMode;
+      if (authorizedTurret != null && !authorizedTurret.isRemoved()) {
+        authorizedTurret.discard();
+      }
+      if (existingUnauthorizedTurret != null && !existingUnauthorizedTurret.isRemoved()) {
+        existingUnauthorizedTurret.discard();
+      }
+    }
+
     helper.succeed();
   }
 

@@ -1,7 +1,9 @@
 package github.meloweh.portalgun.server;
 
+import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
@@ -9,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -44,6 +47,23 @@ public final class PortalGunWhitelistMode {
       return serverPlayer.server.getPlayerList().getWhiteList().isWhiteListed(serverPlayer.getGameProfile());
     }
     return false;
+  }
+
+  public static boolean isWhitelisted(MinecraftServer server, UUID playerUuid, String playerName) {
+    if (playerName != null && isWhitelisted(playerName)) {
+      return true;
+    }
+    if (server == null || playerUuid == null) {
+      return false;
+    }
+
+    ServerPlayer onlinePlayer = server.getPlayerList().getPlayer(playerUuid);
+    if (onlinePlayer != null) {
+      return isWhitelisted(onlinePlayer);
+    }
+
+    String profileName = playerName == null || playerName.isBlank() ? "unknown" : playerName;
+    return server.getPlayerList().getWhiteList().isWhiteListed(new GameProfile(playerUuid, profileName));
   }
 
   public static boolean canOwnPortalGun(Player player) {

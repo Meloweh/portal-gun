@@ -18,6 +18,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -248,6 +249,10 @@ public class TurretEntity extends Mob {
     return ownerUuid != null && entity instanceof OwnableEntity ownable && ownerUuid.equals(ownable.getOwnerUUID());
   }
 
+  public boolean hasWhitelistedOwner(MinecraftServer server) {
+    return ownerUuid != null && PortalGunWhitelistMode.isWhitelisted(server, ownerUuid, ownerName);
+  }
+
   @Override
   public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
     super.onSyncedDataUpdated(key);
@@ -318,6 +323,13 @@ public class TurretEntity extends Mob {
 
   @Override
   public void tick() {
+    if (!level().isClientSide() && PortalGunWhitelistMode.isWhitelistMode()
+        && !hasWhitelistedOwner(level().getServer())) {
+      clearPortalLaserSegments();
+      discard();
+      return;
+    }
+
     super.tick();
     alignBodyYawToBase();
 
