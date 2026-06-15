@@ -161,6 +161,7 @@ public final class PortalGunServerEvents {
 
   @SubscribeEvent
   public static void onServerStopped(ServerStoppedEvent event) {
+    PortalMoonManager.clear(event.getServer());
     PortalLinkManager.clear();
     PortalFluidTransfer.clear();
     PortalGrabManager.clear();

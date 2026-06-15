@@ -2,8 +2,10 @@ package github.meloweh.portalgun.server;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
@@ -37,6 +39,7 @@ public final class PortalLinkManager {
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> SERVER_MOON_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, MoonEndpoint>> CLIENT_MOON_ENDPOINTS = new HashMap<>();
   private static final Map<ResourceKey<Level>, Map<String, UUID>> SERVER_PORTAL_ENTITY_IDS = new HashMap<>();
+  private static final Set<ResourceKey<Level>> RESTORED_SERVER_DIMENSIONS = new HashSet<>();
   private static final Map<Entity, Map<String, Integer>> MONITORED_ENTITIES = new WeakHashMap<>();
   private static final Map<Entity, Integer> LAST_PORTAL_TICKS = new WeakHashMap<>();
   private static final String TAG_LAST_PORTAL_TICK = "portalgunLastPortalTick";
@@ -77,7 +80,36 @@ public final class PortalLinkManager {
       return false;
     }
     registerPlaceholderPortal(level, portal.getPortalKey(), portal.isTypeA(), portal.getColour(), portal.getFacing(), portal.getExtension(), getPortalPositions(portal));
+    if (level instanceof ServerLevel serverLevel) {
+      migrateLegacyBlockPortal(serverLevel, portal);
+    }
     return true;
+  }
+
+  private static void migrateLegacyBlockPortal(ServerLevel level, PortalBlockEntity blockPortal) {
+    PortalEndpoint endpoint = getEndpointInDimension(SERVER_ENDPOINTS, level.dimension(), blockPortal.getPortalKey());
+    if (endpoint == null || endpoint.entityBacked() || hasPortalEntity(level, endpoint)) {
+      return;
+    }
+    for (BlockPos pos : endpoint.positions()) {
+      if (!level.isLoaded(pos) || !level.isLoaded(pos.relative(endpoint.facing().getOpposite()))) {
+        return;
+      }
+    }
+
+    PortalGunPortal portal = PortalGunPortal.create(
+        level, endpoint.portalKey(), endpoint.typeA(), endpoint.colour(), endpoint.facing(), endpoint.extension(),
+        endpoint.positions(), blockPortal.getPortalWidth(), blockPortal.getPortalHeight()
+    );
+    if (!level.addFreshEntity(portal)) {
+      return;
+    }
+    registerFromEntity(level, portal);
+    removePortalBlocks(level, endpoint);
+    portal.refreshImmersiveLink();
+    refreshPairedPortalEntityLink(level, endpoint.portalKey());
+    PortalDebugLog.info("migrated legacy block portal key={} dim={} positions={} uuid={}",
+        endpoint.portalKey(), PortalDebugLog.dim(level.dimension()), endpoint.positions().size(), portal.getUUID());
   }
 
   public static void registerFromEntity(Level level, PortalGunPortal portal) {
@@ -254,7 +286,7 @@ public final class PortalLinkManager {
       boolean removed = false;
       PortalDebugLog.info("reset begin key={} sourceDim={} knownEndpoints={} savedBefore={}",
           portalKey, PortalDebugLog.dim(level.dimension()), countServerEndpoints(), countSavedEndpoints(serverLevel.getServer()));
-      restoreSavedEndpoints(serverLevel.getServer());
+      restoreSavedEndpointsOnce(serverLevel.getServer());
       for (ServerLevel targetLevel : serverLevel.getServer().getAllLevels()) {
         removed |= removePlaceholderPortalInLevel(targetLevel, portalKey);
       }
@@ -347,6 +379,9 @@ public final class PortalLinkManager {
 
     PortalEndpoint endpoint = byKey.get(portalKey);
     if (endpoint != null && endpoint.positions().contains(pos)) {
+      if (endpoint.entityBacked()) {
+        return;
+      }
       byKey.remove(portalKey);
       if (!level.isClientSide()) {
         if (level instanceof ServerLevel serverLevel) {
@@ -399,7 +434,7 @@ public final class PortalLinkManager {
   }
 
   public static void syncAvailabilityTo(ServerPlayer player) {
-    restoreSavedEndpoints(player.server);
+    restoreSavedEndpointsOnce(player.server);
     refreshPortalBlockEntities(player.level(), player.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
     refreshPortalEntities(player.level(), player.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
     for (Map<String, PortalEndpoint> endpointsByKey : SERVER_ENDPOINTS.values()) {
@@ -420,6 +455,7 @@ public final class PortalLinkManager {
     SERVER_MOON_ENDPOINTS.clear();
     CLIENT_MOON_ENDPOINTS.clear();
     SERVER_PORTAL_ENTITY_IDS.clear();
+    RESTORED_SERVER_DIMENSIONS.clear();
     MONITORED_ENTITIES.clear();
     LAST_PORTAL_TICKS.clear();
     PortalChunkLoader.clearRuntime();
@@ -446,9 +482,6 @@ public final class PortalLinkManager {
 
     Map<String, PortalEndpoint> byKey = endpoints(entity.level()).get(entity.level().dimension());
     if (!hasLinkedEndpointIn(entity.level(), byKey)) {
-      if (entity.level() instanceof ServerLevel serverLevel) {
-        restoreSavedEndpoints(serverLevel);
-      }
       refreshPortalBlockEntities(entity.level(), collisionBox.inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       refreshPortalEntities(entity.level(), collisionBox.inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       byKey = endpoints(entity.level()).get(entity.level().dimension());
@@ -498,12 +531,12 @@ public final class PortalLinkManager {
       return;
     }
 
+    if (level instanceof ServerLevel serverLevel && RESTORED_SERVER_DIMENSIONS.add(level.dimension())) {
+      restoreSavedEndpoints(serverLevel);
+    }
     refreshPortalEntitiesAroundPlayers(level);
     Map<String, PortalEndpoint> byKey = SERVER_ENDPOINTS.get(level.dimension());
     if (!hasLinkedEndpointIn(level, byKey)) {
-      if (level instanceof ServerLevel serverLevel) {
-        restoreSavedEndpoints(serverLevel);
-      }
       refreshPortalBlockEntitiesAroundPlayers(level);
       refreshPortalEntitiesAroundPlayers(level);
       byKey = SERVER_ENDPOINTS.get(level.dimension());
@@ -632,8 +665,7 @@ public final class PortalLinkManager {
 
   private static Map<String, PortalEndpoint> getUsableEndpointsFor(Entity entity) {
     Map<String, PortalEndpoint> byKey = endpoints(entity.level()).get(entity.level().dimension());
-    if (!hasLinkedEndpointIn(entity.level(), byKey) && entity.level() instanceof ServerLevel serverLevel) {
-      restoreSavedEndpoints(serverLevel);
+    if (!hasLinkedEndpointIn(entity.level(), byKey)) {
       refreshPortalBlockEntities(entity.level(), entity.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       refreshPortalEntities(entity.level(), entity.getBoundingBox().inflate(PORTAL_ENDPOINT_REFRESH_DISTANCE));
       byKey = endpoints(entity.level()).get(entity.level().dimension());
@@ -906,10 +938,12 @@ public final class PortalLinkManager {
     }
   }
 
-  private static void restoreSavedEndpoints(MinecraftServer server) {
+  private static void restoreSavedEndpointsOnce(MinecraftServer server) {
     PortalDebugLog.info("restore all levels begin levels={} saved={}", size(server.getAllLevels()), countSavedEndpoints(server));
     for (ServerLevel level : server.getAllLevels()) {
-      restoreSavedEndpoints(level);
+      if (RESTORED_SERVER_DIMENSIONS.add(level.dimension())) {
+        restoreSavedEndpoints(level);
+      }
     }
     PortalDebugLog.info("restore all levels end knownEndpoints={} saved={}", countServerEndpoints(), countSavedEndpoints(server));
   }

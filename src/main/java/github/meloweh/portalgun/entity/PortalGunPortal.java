@@ -11,6 +11,7 @@ import github.meloweh.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -22,9 +23,12 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
+import qouteall.imm_ptl.core.ClientWorldLoader;
+import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalManipulation;
 import qouteall.q_misc_util.my_util.DQuaternion;
@@ -185,6 +189,31 @@ public class PortalGunPortal extends Portal implements IEntityWithComplexSpawn {
   public void onEntityTeleportedOnServer(Entity entity) {
     super.onEntityTeleportedOnServer(entity);
     PortalLinkManager.playPortalExitSound(entity.level(), entity.position());
+  }
+
+  @Override
+  public boolean canTeleportEntity(Entity entity) {
+    if (!super.canTeleportEntity(entity)) {
+      return false;
+    }
+    if (!(entity instanceof Player)) {
+      return true;
+    }
+
+    BlockPos destinationFeet = BlockPos.containing(transformPoint(entity.position()));
+    int chunkX = destinationFeet.getX() >> 4;
+    int chunkZ = destinationFeet.getZ() >> 4;
+    if (level().isClientSide()) {
+      ClientLevel destinationLevel = ClientWorldLoader.getOptionalWorld(getDestDim());
+      return destinationLevel != null && destinationLevel.hasChunk(chunkX, chunkZ);
+    }
+    if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
+      net.minecraft.server.level.ServerLevel destinationLevel = player.server.getLevel(getDestDim());
+      return destinationLevel != null
+          && destinationLevel.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+          && ImmPtlChunkTracking.isPlayerWatchingChunk(player, getDestDim(), chunkX, chunkZ);
+    }
+    return true;
   }
 
   @Override

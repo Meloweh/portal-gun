@@ -310,12 +310,12 @@ public class PortalProjectile extends Entity implements IEntityWithComplexSpawn 
       return false;
     }
 
-    boolean placed = PortalMoonManager.createCelestialPortal((net.minecraft.server.level.ServerLevel) level(), portalKey, isTypeA(), getColour(),
-        portalWidth, portalHeight);
-    level().playSound(null, getX(), getY(), getZ(),
-        placed ? (isTypeA() ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
-            : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
-        SoundSource.BLOCKS, placed ? 0.28F : 0.21F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+    boolean scheduled = PortalMoonManager.createCelestialPortal((net.minecraft.server.level.ServerLevel) level(), position(), portalKey, isTypeA(),
+        getColour(), portalWidth, portalHeight);
+    if (!scheduled) {
+      level().playSound(null, getX(), getY(), getZ(), PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
+          SoundSource.BLOCKS, 0.21F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.1F);
+    }
     discard();
     return true;
   }

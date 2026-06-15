@@ -6,6 +6,7 @@ import github.meloweh.portalgun.server.PortalLinkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -90,7 +91,9 @@ public class PortalBlock extends BaseEntityBlock implements SimpleWaterloggedBlo
   public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
     if (level.getBlockEntity(pos) instanceof PortalBlockEntity portalBlockEntity) {
       if (PortalLinkManager.registerFromBlockEntity(level, portalBlockEntity)) {
-        PortalLinkManager.handleEntityInside(level, pos, entity, portalBlockEntity.getPortalKey());
+        if (!(entity instanceof Player)) {
+          PortalLinkManager.handleEntityInside(level, pos, entity, portalBlockEntity.getPortalKey());
+        }
       }
     }
   }

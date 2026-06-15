@@ -14,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 
 @EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PortalRenderTypes extends RenderStateShard {
@@ -60,7 +61,7 @@ public final class PortalRenderTypes extends RenderStateShard {
   }
 
   public static RenderType portal() {
-    return portalShader == null || !PortalGunConfig.FANCY_PORTALS.get() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
+    return !hasPortalShader() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
   }
 
   public static RenderType occludedOutline() {
@@ -68,7 +69,7 @@ public final class PortalRenderTypes extends RenderStateShard {
   }
 
   static boolean hasPortalShader() {
-    return portalShader != null && PortalGunConfig.FANCY_PORTALS.get();
+    return portalShader != null && PortalGunConfig.FANCY_PORTALS.get() && !IrisInterface.invoker.isShaders();
   }
 
   static ShaderInstance portalShader() {

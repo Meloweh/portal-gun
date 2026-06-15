@@ -3,6 +3,8 @@ package qouteall.imm_ptl.core.teleportation;
 import com.mojang.logging.LogUtils;
 import de.nick1st.imm_ptl.events.DimensionEvents;
 import de.nick1st.imm_ptl.events.ServerPortalTickEvent;
+import github.meloweh.portalgun.entity.PortalGunPortal;
+import github.meloweh.portalgun.server.PortalDebugLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -193,6 +195,32 @@ public class ServerTeleportationManager {
             recordLastPosition(player, dimensionBefore, oldFeetPos);
             
             teleportPlayer(player, dimensionTo, newEyePos);
+
+            BlockPos destinationFeet = player.blockPosition();
+            int destinationChunkX = destinationFeet.getX() >> 4;
+            int destinationChunkZ = destinationFeet.getZ() >> 4;
+            boolean destinationWasVisible = ImmPtlChunkTracking.isPlayerWatchingChunk(
+                player, dimensionTo, destinationChunkX, destinationChunkZ
+            );
+            long chunkUpdateStarted = System.nanoTime();
+            ImmPtlChunkTracking.immediatelyUpdateForPlayer(player);
+            long chunkUpdateMicros = (System.nanoTime() - chunkUpdateStarted) / 1_000L;
+            if (portal instanceof PortalGunPortal portalGunPortal && PortalDebugLog.enabled()) {
+                PortalDebugLog.info(
+                    "crossing key={} player={} fromDim={} destDim={} destChunk={},{} visibleBefore={} visibleAfter={} immediateUpdate={}us",
+                    portalGunPortal.getPortalKey(),
+                    player.getGameProfile().getName(),
+                    PortalDebugLog.dim(dimensionBefore),
+                    PortalDebugLog.dim(dimensionTo),
+                    destinationChunkX,
+                    destinationChunkZ,
+                    destinationWasVisible,
+                    ImmPtlChunkTracking.isPlayerWatchingChunk(
+                        player, dimensionTo, destinationChunkX, destinationChunkZ
+                    ),
+                    chunkUpdateMicros
+                );
+            }
             
             portal.onEntityTeleportedOnServer(player);
             

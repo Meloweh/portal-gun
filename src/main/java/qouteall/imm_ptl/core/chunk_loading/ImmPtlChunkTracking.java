@@ -156,7 +156,7 @@ public class ImmPtlChunkTracking {
         // (not sending chunk packet disallows entity tracking)
         // we need to send add entity packet early,
         // otherwise player will fall when standing on cross-portal-collision when logging in
-        EntitySync.update(player.server);
+        EntitySync.updateForPlayer(player);
     }
 
     public static void updateForPlayer(ServerPlayer player) {

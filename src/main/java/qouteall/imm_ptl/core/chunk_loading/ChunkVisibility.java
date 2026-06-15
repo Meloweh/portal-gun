@@ -47,13 +47,11 @@ public class ChunkVisibility {
     private static int getCappedLoadingDistance(
         Portal portal, ServerPlayer player, int targetLoadingDistance
     ) {
-        PerformanceLevel performanceLevel =
-            ImmPtlChunkTracking.getPlayerInfo(player).performanceLevel;
-        int cap1 = PerformanceLevel.getIndirectLoadingRadiusCap(performanceLevel);
-        int cap2 = IPGlobal.indirectLoadingRadiusCap;
-        int cap3 = PerformanceLevel.getIndirectLoadingRadiusCap(ServerPerformanceMonitor.getLevel());
+        int configuredCap = IPGlobal.indirectLoadingRadiusCap;
+        int serverPerformanceCap =
+            PerformanceLevel.getIndirectLoadingRadiusCap(ServerPerformanceMonitor.getLevel());
         
-        int cap = Math.min(cap1, cap2);
+        int cap = Math.min(configuredCap, serverPerformanceCap);
         
         // load more for scaling portal
         if (portal.getScale() > 2) {
@@ -183,7 +181,10 @@ public class ChunkVisibility {
         ServerPlayer player, Consumer<ChunkLoader> func
     ) {
         PerformanceLevel perfLevel = ImmPtlChunkTracking.getPlayerInfo(player).performanceLevel;
-        int visiblePortalRangeChunks = PerformanceLevel.getVisiblePortalRangeChunks(perfLevel);
+        int visiblePortalRangeChunks = Math.max(
+            4,
+            PerformanceLevel.getVisiblePortalRangeChunks(perfLevel)
+        );
         int indirectVisiblePortalRangeChunks = PerformanceLevel.getIndirectVisiblePortalRangeChunks(perfLevel);
         
         ChunkLoader playerDirectLoader = playerDirectLoader(player);

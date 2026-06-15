@@ -1,7 +1,11 @@
 package github.meloweh.portalgun.server;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
@@ -10,6 +14,7 @@ import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -19,6 +24,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -36,47 +43,48 @@ public final class PortalMoonManager {
   private static final int MOON_ENVIRONMENT_DAMAGE_INTERVAL_TICKS = 20;
   private static final int MAX_BLOCK_ATTEMPTS = 160;
   private static final int MAX_BLOCKS_PER_TICK = 3;
-  private static final int REMOTE_PORTAL_ATTEMPTS = 96;
+  private static final int REMOTE_PORTAL_REGIONS = 24;
+  private static final int REMOTE_PORTAL_CANDIDATES_PER_REGION = 4;
+  private static final int REMOTE_PORTAL_LOAD_TIMEOUT_TICKS = 200;
   private static final int MOON_RANDOM_RADIUS = 8192;
   private static final int EARTH_RANDOM_RADIUS = 4096;
   private static final double SUCTION_BASE_STRENGTH = 0.10D;
   private static final double SUCTION_DISTANCE_STRENGTH = 0.28D;
   private static final double REPULSION_BASE_STRENGTH = 0.16D;
   private static final double REPULSION_DISTANCE_STRENGTH = 0.50D;
+  private static final TicketType<ChunkPos> REMOTE_PORTAL_TICKET =
+      TicketType.create("portalgun_remote_portal", Comparator.comparingLong(ChunkPos::toLong));
+  private static final Map<MinecraftServer, Map<String, PendingRemotePortal>> PENDING_REMOTE_PORTALS = new WeakHashMap<>();
 
   private PortalMoonManager() {}
 
-  public static boolean createCelestialPortal(ServerLevel sourceLevel, String portalKey, boolean typeA, int colour, int width, int height) {
+  public static boolean createCelestialPortal(ServerLevel sourceLevel, Vec3 sourcePosition, String portalKey, boolean typeA, int colour, int width,
+      int height) {
     ResourceKey<Level> targetDimension = sourceLevel.dimension().equals(PortalGunDimensions.MOON)
         ? Level.OVERWORLD
         : PortalGunDimensions.MOON;
-    ServerLevel targetLevel = sourceLevel.getServer().getLevel(targetDimension);
-    if (targetLevel == null) {
+    MinecraftServer server = sourceLevel.getServer();
+    if (server.getLevel(targetDimension) == null) {
       return false;
     }
 
-    int portalWidth = Math.max(1, width);
-    int portalHeight = Math.max(2, height);
-    RemotePortalPlacement placement = findRemoteFloorPlacement(sourceLevel, targetLevel, portalKey, portalWidth, portalHeight);
-    if (placement == null) {
-      return false;
+    Map<String, PendingRemotePortal> pendingByKey = PENDING_REMOTE_PORTALS.computeIfAbsent(server, ignored -> new HashMap<>());
+    PendingRemotePortal previous = pendingByKey.remove(portalKey);
+    if (previous != null) {
+      previous.releaseTicket(server);
     }
-
-    PortalLinkManager.removePlaceholderPortal(sourceLevel, portalKey);
-    PortalGunPortal portal = PortalGunPortal.create(targetLevel, portalKey, typeA, colour, Direction.UP, placement.extension(), placement.positions(),
-        portalWidth, portalHeight);
-    targetLevel.addFreshEntity(portal);
-    PortalLinkManager.registerFromEntity(targetLevel, portal);
-    portal.refreshImmersiveLink();
-    PortalLinkManager.refreshPairedPortalEntityLink(targetLevel, portalKey);
-    PortalLinkManager.refreshPairedPortalEntityLink(sourceLevel, portalKey);
-    targetLevel.playSound(null, BlockPos.containing(PortalGeometry.averageCenter(placement.positions())),
-        typeA ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get(),
-        SoundSource.BLOCKS, 0.28F, 1.0F + (sourceLevel.getRandom().nextFloat() - sourceLevel.getRandom().nextFloat()) * 0.1F);
+    pendingByKey.put(portalKey, new PendingRemotePortal(
+        sourceLevel.dimension(), targetDimension, sourcePosition, portalKey, typeA, colour,
+        Math.max(1, width), Math.max(2, height), sourceLevel.getRandom().nextLong(), sourceLevel.getGameTime()
+    ));
+    PortalDebugLog.info("remote portal queued key={} sourceDim={} targetDim={} width={} height={}",
+        portalKey, PortalDebugLog.dim(sourceLevel.dimension()), PortalDebugLog.dim(targetDimension), Math.max(1, width), Math.max(2, height));
     return true;
   }
 
   public static void tick(ServerLevel level) {
+    tickPendingRemotePortals(level);
+
     if (level.dimension().equals(PortalGunDimensions.MOON)) {
       tickMoonEnvironment(level);
     }
@@ -104,6 +112,31 @@ public final class PortalMoonManager {
       else if (sourceIsMoon && !destinationIsMoon) {
         applyCelestialVacuum(level, portal, range, VacuumMode.REPULSION);
       }
+    }
+  }
+
+  public static void clear(MinecraftServer server) {
+    Map<String, PendingRemotePortal> pending = PENDING_REMOTE_PORTALS.remove(server);
+    if (pending != null) {
+      for (PendingRemotePortal request : pending.values()) {
+        request.releaseTicket(server);
+      }
+    }
+  }
+
+  private static void tickPendingRemotePortals(ServerLevel level) {
+    Map<String, PendingRemotePortal> pending = PENDING_REMOTE_PORTALS.get(level.getServer());
+    if (pending == null || pending.isEmpty()) {
+      return;
+    }
+
+    for (PendingRemotePortal request : List.copyOf(pending.values())) {
+      if (request.targetDimension.equals(level.dimension()) && request.tick(level)) {
+        pending.remove(request.portalKey, request);
+      }
+    }
+    if (pending.isEmpty()) {
+      PENDING_REMOTE_PORTALS.remove(level.getServer());
     }
   }
 
@@ -297,33 +330,6 @@ public final class PortalMoonManager {
     return result.getType() == HitResult.Type.MISS || allowedHit != null && result.getBlockPos().equals(allowedHit);
   }
 
-  private static RemotePortalPlacement findRemoteFloorPlacement(ServerLevel sourceLevel, ServerLevel targetLevel, String portalKey, int width, int height) {
-    RandomSource random = sourceLevel.getRandom();
-    BlockPos center = targetLevel.dimension().equals(PortalGunDimensions.MOON) ? BlockPos.ZERO : targetLevel.getSharedSpawnPos();
-    int radius = targetLevel.dimension().equals(PortalGunDimensions.MOON) ? MOON_RANDOM_RADIUS : EARTH_RANDOM_RADIUS;
-    Direction firstExtension = Direction.Plane.HORIZONTAL.getRandomDirection(random);
-
-    for (int attempt = 0; attempt < REMOTE_PORTAL_ATTEMPTS; attempt++) {
-      int x = center.getX() + random.nextInt(radius * 2 + 1) - radius;
-      int z = center.getZ() + random.nextInt(radius * 2 + 1) - radius;
-      targetLevel.getChunk(x >> 4, z >> 4);
-      int y = targetLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-      if (y <= targetLevel.getMinBuildHeight() || y >= targetLevel.getMaxBuildHeight() - 2) {
-        continue;
-      }
-
-      BlockPos supportOrigin = new BlockPos(x, y - 1, z);
-      for (int rotation = 0; rotation < 4; rotation++) {
-        Direction extension = rotateHorizontal(firstExtension, rotation);
-        RemotePortalPlacement placement = buildFloorPlacement(targetLevel, portalKey, supportOrigin, extension, width, height);
-        if (placement != null) {
-          return placement;
-        }
-      }
-    }
-    return null;
-  }
-
   private static RemotePortalPlacement buildFloorPlacement(ServerLevel level, String portalKey, BlockPos supportOrigin, Direction extension,
       int width, int height) {
     Direction widthDirection = portalWidthDirection(Direction.UP, extension);
@@ -398,6 +404,202 @@ public final class PortalMoonManager {
   }
 
   private record RemotePortalPlacement(List<BlockPos> positions, Direction extension) {}
+
+  private static final class PendingRemotePortal {
+    private final ResourceKey<Level> sourceDimension;
+    private final ResourceKey<Level> targetDimension;
+    private final Vec3 sourcePosition;
+    private final String portalKey;
+    private final boolean typeA;
+    private final int colour;
+    private final int width;
+    private final int height;
+    private final RandomSource random;
+    private final long queuedGameTime;
+    private ChunkPos ticketedChunk;
+    private long ticketedAtGameTime;
+    private int regionsTried;
+    private int candidatesTriedInRegion;
+    private RemotePortalPlacement placement;
+
+    private PendingRemotePortal(ResourceKey<Level> sourceDimension, ResourceKey<Level> targetDimension, Vec3 sourcePosition, String portalKey,
+        boolean typeA, int colour, int width, int height, long seed, long queuedGameTime) {
+      this.sourceDimension = sourceDimension;
+      this.targetDimension = targetDimension;
+      this.sourcePosition = sourcePosition;
+      this.portalKey = portalKey;
+      this.typeA = typeA;
+      this.colour = colour;
+      this.width = width;
+      this.height = height;
+      this.random = RandomSource.create(seed);
+      this.queuedGameTime = queuedGameTime;
+    }
+
+    private boolean tick(ServerLevel targetLevel) {
+      if (placement != null) {
+        if (!retainedPortalChunksLoaded(targetLevel, placement)) {
+          return false;
+        }
+        place(targetLevel);
+        releaseTicket(targetLevel.getServer());
+        return true;
+      }
+
+      if (ticketedChunk == null) {
+        if (regionsTried >= REMOTE_PORTAL_REGIONS) {
+          fail(targetLevel.getServer());
+          return true;
+        }
+        requestNextRegion(targetLevel);
+        return false;
+      }
+
+      if (!candidateAreaLoaded(targetLevel, ticketedChunk, width, height)) {
+        if (targetLevel.getGameTime() - ticketedAtGameTime > REMOTE_PORTAL_LOAD_TIMEOUT_TICKS) {
+          releaseTicket(targetLevel.getServer());
+        }
+        return false;
+      }
+
+      placement = findPlacementInLoadedRegion(targetLevel);
+      candidatesTriedInRegion++;
+      if (placement != null) {
+        return false;
+      }
+      if (candidatesTriedInRegion >= REMOTE_PORTAL_CANDIDATES_PER_REGION) {
+        releaseTicket(targetLevel.getServer());
+      }
+      return false;
+    }
+
+    private void requestNextRegion(ServerLevel targetLevel) {
+      BlockPos center = targetDimension.equals(PortalGunDimensions.MOON) ? BlockPos.ZERO : targetLevel.getSharedSpawnPos();
+      int radius = targetDimension.equals(PortalGunDimensions.MOON) ? MOON_RANDOM_RADIUS : EARTH_RANDOM_RADIUS;
+      int x = center.getX() + random.nextInt(radius * 2 + 1) - radius;
+      int z = center.getZ() + random.nextInt(radius * 2 + 1) - radius;
+      ticketedChunk = new ChunkPos(x >> 4, z >> 4);
+      ticketedAtGameTime = targetLevel.getGameTime();
+      regionsTried++;
+      candidatesTriedInRegion = 0;
+      targetLevel.getChunkSource().addRegionTicket(
+          REMOTE_PORTAL_TICKET, ticketedChunk, ticketRadius(width, height), ticketedChunk
+      );
+    }
+
+    private RemotePortalPlacement findPlacementInLoadedRegion(ServerLevel targetLevel) {
+      int x = ticketedChunk.getMinBlockX() + random.nextInt(16);
+      int z = ticketedChunk.getMinBlockZ() + random.nextInt(16);
+      int y = targetLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+      if (y <= targetLevel.getMinBuildHeight() || y >= targetLevel.getMaxBuildHeight() - 2) {
+        return null;
+      }
+
+      BlockPos supportOrigin = new BlockPos(x, y - 1, z);
+      Direction firstExtension = Direction.Plane.HORIZONTAL.getRandomDirection(random);
+      for (int rotation = 0; rotation < 4; rotation++) {
+        Direction extension = rotateHorizontal(firstExtension, rotation);
+        RemotePortalPlacement candidate = buildFloorPlacement(targetLevel, portalKey, supportOrigin, extension, width, height);
+        if (candidate != null) {
+          return candidate;
+        }
+      }
+      return null;
+    }
+
+    private void place(ServerLevel targetLevel) {
+      MinecraftServer server = targetLevel.getServer();
+      ServerLevel sourceLevel = server.getLevel(sourceDimension);
+      if (sourceLevel == null) {
+        fail(server);
+        return;
+      }
+
+      PortalLinkManager.removePlaceholderPortal(sourceLevel, portalKey);
+      PortalGunPortal portal = PortalGunPortal.create(targetLevel, portalKey, typeA, colour, Direction.UP, placement.extension(),
+          placement.positions(), width, height);
+      targetLevel.addFreshEntity(portal);
+      PortalLinkManager.registerFromEntity(targetLevel, portal);
+      portal.refreshImmersiveLink();
+      PortalLinkManager.refreshPairedPortalEntityLink(targetLevel, portalKey);
+      PortalLinkManager.refreshPairedPortalEntityLink(sourceLevel, portalKey);
+      playResultSound(sourceLevel, sourcePosition, true);
+      targetLevel.playSound(null, BlockPos.containing(PortalGeometry.averageCenter(placement.positions())),
+          typeA ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get(),
+          SoundSource.BLOCKS, 0.28F, randomPitch(targetLevel));
+      PortalDebugLog.info("remote portal placed key={} sourceDim={} targetDim={} regions={} candidates={} elapsedTicks={}",
+          portalKey, PortalDebugLog.dim(sourceDimension), PortalDebugLog.dim(targetDimension), regionsTried,
+          (regionsTried - 1) * REMOTE_PORTAL_CANDIDATES_PER_REGION + candidatesTriedInRegion,
+          targetLevel.getGameTime() - queuedGameTime);
+    }
+
+    private void fail(MinecraftServer server) {
+      ServerLevel sourceLevel = server.getLevel(sourceDimension);
+      if (sourceLevel != null) {
+        playResultSound(sourceLevel, sourcePosition, false);
+      }
+      releaseTicket(server);
+      PortalDebugLog.info("remote portal failed key={} sourceDim={} targetDim={} regions={} elapsedTicks={}",
+          portalKey, PortalDebugLog.dim(sourceDimension), PortalDebugLog.dim(targetDimension), regionsTried,
+          sourceLevel == null ? -1L : sourceLevel.getGameTime() - queuedGameTime);
+    }
+
+    private void releaseTicket(MinecraftServer server) {
+      if (ticketedChunk == null) {
+        return;
+      }
+      ServerLevel targetLevel = server.getLevel(targetDimension);
+      if (targetLevel != null) {
+        targetLevel.getChunkSource().removeRegionTicket(
+            REMOTE_PORTAL_TICKET, ticketedChunk, ticketRadius(width, height), ticketedChunk
+        );
+      }
+      ticketedChunk = null;
+      candidatesTriedInRegion = 0;
+    }
+
+    private static int ticketRadius(int width, int height) {
+      return Math.max(2, (Math.max(width, height) + 15) / 16 + 1);
+    }
+
+    private static boolean candidateAreaLoaded(ServerLevel level, ChunkPos center, int width, int height) {
+      int extent = Math.max(width, height);
+      int minChunkX = (center.getMinBlockX() - extent) >> 4;
+      int maxChunkX = (center.getMaxBlockX() + extent) >> 4;
+      int minChunkZ = (center.getMinBlockZ() - extent) >> 4;
+      int maxChunkZ = (center.getMaxBlockZ() + extent) >> 4;
+      for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+        for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+          if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    private static boolean retainedPortalChunksLoaded(ServerLevel level, RemotePortalPlacement placement) {
+      Vec3 center = PortalGeometry.averageCenter(placement.positions());
+      for (long chunk : PortalChunkLoader.retainedChunks(center)) {
+        if (level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk)) == null) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private void playResultSound(ServerLevel level, Vec3 position, boolean success) {
+      level.playSound(null, position.x, position.y, position.z,
+          success
+              ? (typeA ? PortalGunRegistries.PORTAL_OPEN_BLUE.get() : PortalGunRegistries.PORTAL_OPEN_RED.get())
+              : PortalGunRegistries.PORTAL_INVALID_SURFACE.get(),
+          SoundSource.BLOCKS, success ? 0.28F : 0.21F, randomPitch(level));
+    }
+
+    private float randomPitch(ServerLevel level) {
+      return 1.0F + (level.getRandom().nextFloat() - level.getRandom().nextFloat()) * 0.1F;
+    }
+  }
 
   private enum VacuumMode {
     SUCTION,

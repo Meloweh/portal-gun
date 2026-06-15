@@ -6,6 +6,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 import qouteall.imm_ptl.core.ducks.IEChunkMap;
 import qouteall.imm_ptl.core.ducks.IETrackedEntity;
@@ -41,6 +42,28 @@ public class EntitySync {
             );
         }
         
+        server.getProfiler().pop();
+    }
+
+    public static void updateForPlayer(ServerPlayer player) {
+        MinecraftServer server = player.server;
+        server.getProfiler().push("ip_entity_tracking_update_player");
+
+        for (ServerLevel world : server.getAllLevels()) {
+            PacketRedirection.withForceRedirect(
+                world,
+                () -> {
+                    ChunkMap chunkMap = world.getChunkSource().chunkMap;
+                    Int2ObjectMap<ChunkMap.TrackedEntity> entityTrackerMap =
+                        ((IEChunkMap) chunkMap).ip_getEntityTrackerMap();
+
+                    for (ChunkMap.TrackedEntity trackedEntity : entityTrackerMap.values()) {
+                        ((IETrackedEntity) trackedEntity).ip_updateEntityTrackingStatusFor(player);
+                    }
+                }
+            );
+        }
+
         server.getProfiler().pop();
     }
     

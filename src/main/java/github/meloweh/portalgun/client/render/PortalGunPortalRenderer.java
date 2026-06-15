@@ -77,12 +77,12 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
       drawPortalQuad(outline, poseStack.last(), portal, openScale, red, green, blue, 1.0F);
       return;
     }
-    if (portal.isVisible()) {
+    if (portal.isVisible() && PortalRenderTypes.hasPortalShader()) {
       PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
       return;
     }
 
-    float closeAlpha = portal.isVisible() ? 0.0F : 1.0F;
+    float closeAlpha = portal.isVisible() ? 0.82F : 1.0F;
     VertexConsumer front = buffer.getBuffer(PortalRenderTypes.portal());
     drawPortalQuad(front, poseStack.last(), portal, SHADER_FRAME_PLANE_SCALE * openScale, red, green, blue, closeAlpha);
   }

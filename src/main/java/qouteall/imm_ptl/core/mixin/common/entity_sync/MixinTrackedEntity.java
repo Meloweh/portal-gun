@@ -165,6 +165,27 @@ public abstract class MixinTrackedEntity implements IETrackedEntity {
             }
         }
     }
+
+    @Override
+    public void ip_updateEntityTrackingStatusFor(ServerPlayer player) {
+        var watchRecMap = ImmPtlChunkTracking.getWatchRecordForChunk(
+            entity.level().dimension(),
+            entity.chunkPosition().x, entity.chunkPosition().z
+        );
+        boolean shouldTrack = watches(entity, watchRecMap, getEffectiveRange(), player);
+        if (shouldTrack && seenBy.add(player.connection)) {
+            PacketRedirection.withForceRedirect(
+                (ServerLevel) entity.level(),
+                () -> this.serverEntity.addPairing(player)
+            );
+        }
+        else if (!shouldTrack && seenBy.remove(player.connection)) {
+            PacketRedirection.withForceRedirect(
+                (ServerLevel) entity.level(),
+                () -> this.serverEntity.removePairing(player)
+            );
+        }
+    }
     
     @Unique
     private static boolean watches(

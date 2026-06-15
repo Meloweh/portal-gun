@@ -11,7 +11,6 @@ import github.meloweh.portalgun.server.PortalLinkManager.PortalEndpoint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -20,8 +19,6 @@ import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.common.world.chunk.TicketHelper;
 import net.neoforged.neoforge.common.world.chunk.TicketSet;
-import qouteall.imm_ptl.core.chunk_loading.ChunkLoader;
-import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 
 public final class PortalChunkLoader {
   private static final TicketController TICKET_CONTROLLER = new TicketController(
@@ -49,10 +46,8 @@ public final class PortalChunkLoader {
 
     if (previous != null) {
       force(level, previous.owner(), previous.chunks(), false);
-      removeImmersiveLoaders(level.getServer(), previous.immersiveLoaders());
     }
     force(level, desired.owner(), desired.chunks(), true);
-    addImmersiveLoaders(level.getServer(), desired.immersiveLoaders());
     ACTIVE_TICKETS.put(key, desired);
     PortalDebugLog.info("retain key={} dim={} owner={} chunks={} previous={} active={}",
         endpoint.portalKey(), PortalDebugLog.dim(endpoint.dimension()), PortalDebugLog.pos(desired.owner()), chunks(desired.chunks()),
@@ -68,9 +63,6 @@ public final class PortalChunkLoader {
     TicketState previous = ACTIVE_TICKETS.remove(key);
     TicketState target = previous == null ? TicketState.from(endpoint) : previous;
     force(level, target.owner(), target.chunks(), false);
-    if (previous != null) {
-      removeImmersiveLoaders(level.getServer(), previous.immersiveLoaders());
-    }
     PortalDebugLog.info("release key={} dim={} owner={} chunks={} hadRuntime={} active={}",
         endpoint.portalKey(), PortalDebugLog.dim(endpoint.dimension()), PortalDebugLog.pos(target.owner()), chunks(target.chunks()),
         previous != null, ACTIVE_TICKETS.size());
@@ -84,10 +76,9 @@ public final class PortalChunkLoader {
     Map<BlockPos, Set<Long>> desiredChunksByOwner = new HashMap<>();
     for (PortalEndpoint endpoint : PortalSavedData.get(level).portals()) {
       if (endpoint.dimension().equals(level.dimension()) && !endpoint.positions().isEmpty()) {
-        desiredChunksByOwner.put(owner(endpoint), closestChunks(endpoint.center()));
+        desiredChunksByOwner.put(owner(endpoint), retainedChunks(endpoint.center()));
         TicketState desired = TicketState.from(endpoint);
         if (ACTIVE_TICKETS.putIfAbsent(new EndpointKey(endpoint.dimension(), endpoint.portalKey()), desired) == null) {
-          addImmersiveLoaders(level.getServer(), desired.immersiveLoaders());
           PortalDebugLog.info("validate restored runtime key={} dim={} owner={} chunks={} active={}",
               endpoint.portalKey(), PortalDebugLog.dim(endpoint.dimension()), PortalDebugLog.pos(desired.owner()), chunks(desired.chunks()), ACTIVE_TICKETS.size());
         }
@@ -130,20 +121,21 @@ public final class PortalChunkLoader {
   }
 
   private static void force(ServerLevel level, BlockPos owner, Set<Long> chunks, boolean add) {
+    long startedNanos = System.nanoTime();
+    int unloadedChunks = 0;
     for (long chunk : chunks) {
-      TICKET_CONTROLLER.forceChunk(level, owner, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), add, true);
+      int chunkX = ChunkPos.getX(chunk);
+      int chunkZ = ChunkPos.getZ(chunk);
+      if (add && level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+        unloadedChunks++;
+      }
+      TICKET_CONTROLLER.forceChunk(level, owner, chunkX, chunkZ, add, true);
     }
-  }
-
-  private static void addImmersiveLoaders(MinecraftServer server, Set<ChunkLoader> loaders) {
-    for (ChunkLoader loader : loaders) {
-      ImmPtlChunkTracking.addGlobalAdditionalChunkLoader(server, loader);
-    }
-  }
-
-  private static void removeImmersiveLoaders(MinecraftServer server, Set<ChunkLoader> loaders) {
-    for (ChunkLoader loader : loaders) {
-      ImmPtlChunkTracking.removeGlobalAdditionalChunkLoader(server, loader);
+    long elapsedMicros = (System.nanoTime() - startedNanos) / 1_000L;
+    if (PortalDebugLog.enabled() && (unloadedChunks > 0 || elapsedMicros >= 5_000L)) {
+      PortalDebugLog.info("endpoint tickets action={} dim={} owner={} chunks={} initiallyUnloaded={} elapsed={}us",
+          add ? "retain" : "release", PortalDebugLog.dim(level.dimension()), PortalDebugLog.pos(owner),
+          chunks.size(), unloadedChunks, elapsedMicros);
     }
   }
 
@@ -151,7 +143,7 @@ public final class PortalChunkLoader {
     return endpoint.positions().getFirst();
   }
 
-  private static Set<Long> closestChunks(Vec3 center) {
+  static Set<Long> retainedChunks(Vec3 center) {
     int centerChunkX = blockToChunk(center.x);
     int centerChunkZ = blockToChunk(center.z);
     return java.util.stream.IntStream.rangeClosed(centerChunkX - 1, centerChunkX + 1)
@@ -199,13 +191,9 @@ public final class PortalChunkLoader {
 
   private record EndpointKey(ResourceKey<Level> dimension, String portalKey) {}
 
-  private record TicketState(BlockPos owner, Set<Long> chunks, Set<ChunkLoader> immersiveLoaders) {
+  private record TicketState(BlockPos owner, Set<Long> chunks) {
     private static TicketState from(PortalEndpoint endpoint) {
-      Set<Long> chunks = closestChunks(endpoint.center());
-      Set<ChunkLoader> immersiveLoaders = chunks.stream()
-          .map(chunk -> new ChunkLoader(endpoint.dimension(), ChunkPos.getX(chunk), ChunkPos.getZ(chunk), 0))
-          .collect(java.util.stream.Collectors.toUnmodifiableSet());
-      return new TicketState(PortalChunkLoader.owner(endpoint), chunks, immersiveLoaders);
+      return new TicketState(PortalChunkLoader.owner(endpoint), retainedChunks(endpoint.center()));
     }
   }
 
