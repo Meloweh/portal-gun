@@ -81,10 +81,15 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
       PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
       return;
     }
+    if (!portal.isVisible() && PortalRenderTypes.hasPortalShader() && PortalRenderTypes.isIrisShaderpackActive()) {
+      PortalFrameOverlayRenderer.queueStandalonePortal(portal, partialTick);
+      return;
+    }
 
     float closeAlpha = portal.isVisible() ? 0.82F : 1.0F;
     VertexConsumer front = buffer.getBuffer(PortalRenderTypes.portal());
-    drawPortalQuad(front, poseStack.last(), portal, SHADER_FRAME_PLANE_SCALE * openScale, red, green, blue, closeAlpha);
+    double planeScale = PortalRenderTypes.usesPortalRenderTypeShader() ? SHADER_FRAME_PLANE_SCALE * openScale : openScale;
+    drawPortalQuad(front, poseStack.last(), portal, planeScale, red, green, blue, closeAlpha);
   }
 
   private static void drawPortalQuad(VertexConsumer vertices, PoseStack.Pose pose, PortalGunPortal portal, double planeScale, float red, float green,

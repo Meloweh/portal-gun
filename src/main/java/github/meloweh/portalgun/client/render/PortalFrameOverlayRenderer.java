@@ -49,6 +49,14 @@ public final class PortalFrameOverlayRenderer {
   }
 
   public static void queueVisibleFrame(PortalGunPortal portal, float partialTick) {
+    queuePortalShader(portal, partialTick, 0.0F);
+  }
+
+  public static void queueStandalonePortal(PortalGunPortal portal, float partialTick) {
+    queuePortalShader(portal, partialTick, 1.0F);
+  }
+
+  private static void queuePortalShader(PortalGunPortal portal, float partialTick, float innerAlpha) {
     if (!PortalRenderTypes.hasPortalShader()) {
       return;
     }
@@ -71,7 +79,8 @@ public final class PortalFrameOverlayRenderer {
         normal,
         red,
         green,
-        blue));
+        blue,
+        innerAlpha));
   }
 
   public static void renderQueuedOverlays() {
@@ -96,10 +105,13 @@ public final class PortalFrameOverlayRenderer {
     }
 
     boolean keepPortalStencil = PortalRendering.isRendering();
+    boolean irisShaderpackActive = PortalRenderTypes.isIrisShaderpackActive();
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
     boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+    boolean scissorWasEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+    boolean polygonOffsetWasEnabled = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
     int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
     Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
     var previousSorting = RenderSystem.getVertexSorting();
@@ -110,11 +122,14 @@ public final class PortalFrameOverlayRenderer {
         GL11.glDisable(GL11.GL_STENCIL_TEST);
       }
       RenderSystem.enableDepthTest();
-      GL11.glDepthFunc(GL11.GL_LEQUAL);
+      GL11.glDepthFunc(irisShaderpackActive ? GL11.GL_ALWAYS : GL11.GL_LEQUAL);
       RenderSystem.depthMask(false);
+      RenderSystem.colorMask(true, true, true, true);
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
       RenderSystem.disableCull();
+      GL11.glDisable(GL11.GL_SCISSOR_TEST);
+      GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
       RenderSystem.setShader(PortalRenderTypes::portalShader);
       RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -126,10 +141,10 @@ public final class PortalFrameOverlayRenderer {
 
       for (QueuedFrame frame : pass.queuedFrames) {
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-        shaderVertex(buffer, frame.p1(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
-        shaderVertex(buffer, frame.p2(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
-        shaderVertex(buffer, frame.p3(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
-        shaderVertex(buffer, frame.p4(), frame.normal(), frame.red(), frame.green(), frame.blue(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p1(), frame.normal(), frame.red(), frame.green(), frame.blue(), frame.innerAlpha(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p2(), frame.normal(), frame.red(), frame.green(), frame.blue(), frame.innerAlpha(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p3(), frame.normal(), frame.red(), frame.green(), frame.blue(), frame.innerAlpha(), pass.cameraPosition);
+        shaderVertex(buffer, frame.p4(), frame.normal(), frame.red(), frame.green(), frame.blue(), frame.innerAlpha(), pass.cameraPosition);
         MeshData mesh = buffer.build();
         if (mesh != null) {
           BufferUploader.drawWithShader(mesh);
@@ -161,6 +176,18 @@ public final class PortalFrameOverlayRenderer {
       else {
         RenderSystem.disableCull();
       }
+      if (scissorWasEnabled) {
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+      }
+      else {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+      }
+      if (polygonOffsetWasEnabled) {
+        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+      }
+      else {
+        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+      }
       if (stencilWasEnabled) {
         GL11.glEnable(GL11.GL_STENCIL_TEST);
       }
@@ -180,10 +207,10 @@ public final class PortalFrameOverlayRenderer {
   }
 
   private static void shaderVertex(BufferBuilder vertices, QueuedVertex vertex, Vector3f normal, float red, float green, float blue,
-      Vec3 cameraPosition) {
+      float alpha, Vec3 cameraPosition) {
     Vec3 point = vertex.point().subtract(cameraPosition);
     vertices.addVertex((float)point.x, (float)point.y, (float)point.z)
-        .setColor(red, green, blue, 0.0F)
+        .setColor(red, green, blue, alpha)
         .setUv(vertex.u(), vertex.v())
         .setOverlay(OverlayTexture.NO_OVERLAY)
         .setLight(LightTexture.FULL_BRIGHT)
@@ -209,7 +236,7 @@ public final class PortalFrameOverlayRenderer {
   }
 
   private record QueuedFrame(QueuedVertex p1, QueuedVertex p2, QueuedVertex p3, QueuedVertex p4, Vector3f normal, float red,
-      float green, float blue) {}
+      float green, float blue, float innerAlpha) {}
 
   private record QueuedVertex(Vec3 point, float u, float v) {}
 

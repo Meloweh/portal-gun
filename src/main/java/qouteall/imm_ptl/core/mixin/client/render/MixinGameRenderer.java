@@ -183,8 +183,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         );
         
         PortalFrameOverlayRenderer.captureFrameMatrices(modelView, projection, camera.getPosition());
-        PortalFrameOverlayRenderer.renderQueuedOverlays();
         IPCGlobal.renderer.onBeforeHandRendering(modelView);
+        PortalFrameOverlayRenderer.renderQueuedOverlays();
     }
     
     //resize all world renderers when resizing window

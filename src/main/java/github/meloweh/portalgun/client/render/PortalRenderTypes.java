@@ -61,7 +61,7 @@ public final class PortalRenderTypes extends RenderStateShard {
   }
 
   public static RenderType portal() {
-    return !hasPortalShader() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
+    return !usesPortalRenderTypeShader() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
   }
 
   public static RenderType occludedOutline() {
@@ -69,7 +69,15 @@ public final class PortalRenderTypes extends RenderStateShard {
   }
 
   static boolean hasPortalShader() {
-    return portalShader != null && PortalGunConfig.FANCY_PORTALS.get() && !IrisInterface.invoker.isShaders();
+    return portalShader != null && PortalGunConfig.FANCY_PORTALS.get();
+  }
+
+  static boolean usesPortalRenderTypeShader() {
+    return hasPortalShader() && !isIrisShaderpackActive();
+  }
+
+  static boolean isIrisShaderpackActive() {
+    return IrisInterface.invoker.isShaders();
   }
 
   static ShaderInstance portalShader() {
