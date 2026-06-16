@@ -1,8 +1,14 @@
 package github.meloweh.portalgun.client.render;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.math.Axis;
+import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.block.ApertureDispenserBlock;
 import github.meloweh.portalgun.blockentity.ApertureDispenserBlockEntity;
@@ -13,15 +19,21 @@ import github.meloweh.portalgun.registry.PortalGunRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.system.MemoryStack;
 
 public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer<ApertureDispenserBlockEntity> {
   private static final ResourceLocation POWERED_BODY_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
@@ -58,11 +70,12 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
   private static final float FLOOR_FRAME_SIDE_V_MAX = 1.0F;
   private static final float HATCH_CENTER = 0.5F;
   private static final float HATCH_TOOTH_TRAVEL = 7.0F * PIXEL;
-  private static final float HATCH_MIN_OPEN_PROGRESS = 0.01F;
+  private static final float HATCH_MIN_OPEN_PROGRESS = 0.03F;
   private static final int HATCH_CLIP_BUFFER_SIZE = 12;
   private static final float HATCH_CLIP_MIN = PIXEL;
   private static final float HATCH_CLIP_MAX = 1.0F - PIXEL;
   private static final float HATCH_CLIP_EPSILON = 0.00001F;
+  private static final float BLOCK_PREVIEW_TOP_CLIP_Y = 1.0F - HATCH_CLIP_EPSILON;
   private static final float HATCH_TOP_V_MAX = 12.0F * PIXEL;
   private static final float HATCH_SIDE_V_MIN = HATCH_TOP_V_MAX;
   private static final float HATCH_SIDE_V_MAX = 1.0F;
@@ -89,36 +102,43 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
     renderFloor(dispenser, poseStack, buffer, packedLight);
     renderHatch(dispenser, partialTick, poseStack, buffer, packedLight);
     renderInnerBody(dispenser, poseStack, buffer, packedLight);
-    renderGlass(dispenser, poseStack, buffer, packedLight);
     if (!displayStack.isEmpty()) {
       float progress = dispenser.getReloadProgress(partialTick);
       float releaseProgress = dispenser.getReleaseProgress(partialTick);
       if (displayStack.getItem() instanceof TurretItem turretItem) {
-        renderTurretPayload(dispenser, turretItem, progress, releaseProgress, partialTick, poseStack, buffer, packedLight);
+        renderTurretPayload(dispenser, turretItem, progress, releaseProgress, partialTick, poseStack, packedLight);
       }
       else if (displayStack.getItem() instanceof BlockItem blockItem) {
         BlockState payloadState = ApertureDispenserBlockEntity.orientPayloadBlockState(blockItem.getBlock().defaultBlockState(),
             dispenser.getReleaseFacing());
-        renderBlockPayload(dispenser, payloadState, progress, releaseProgress, poseStack, buffer, packedLight, packedOverlay);
+        renderBlockPayload(dispenser, payloadState, progress, releaseProgress, poseStack, packedLight, packedOverlay);
       }
     }
+    renderGlass(dispenser, poseStack, buffer, packedLight);
   }
 
   private void renderBlockPayload(ApertureDispenserBlockEntity dispenser, BlockState payloadState, float reloadProgress, float releaseProgress,
-      PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+      PoseStack poseStack, int packedLight, int packedOverlay) {
     double y = dispenser.isReleasing()
         ? lerp(BLOCK_PREVIEW_FLOOR_CENTER_Y, BLOCK_PREVIEW_RELEASE_CENTER_Y, releaseProgress)
         : lerp(0.99D, BLOCK_PREVIEW_FLOOR_CENTER_Y, reloadProgress);
+    Matrix4f renderToDispenserLocal = new Matrix4f(poseStack.last().pose()).invert();
     poseStack.pushPose();
     poseStack.translate(0.5D, y, 0.5D);
     poseStack.scale(BLOCK_PREVIEW_SCALE, BLOCK_PREVIEW_SCALE, BLOCK_PREVIEW_SCALE);
     poseStack.translate(-0.5D, -0.5D, -0.5D);
-    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(payloadState, poseStack, buffer, packedLight, packedOverlay);
+    try (ByteBufferBuilder previewBuffer = new ByteBufferBuilder(RenderType.SMALL_BUFFER_SIZE)) {
+      MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(previewBuffer);
+      Minecraft.getInstance().getBlockRenderer()
+          .renderSingleBlock(payloadState, poseStack,
+              new TopClippedMultiBufferSource(immediate, BLOCK_PREVIEW_TOP_CLIP_Y, renderToDispenserLocal), packedLight, packedOverlay);
+      immediate.endBatch();
+    }
     poseStack.popPose();
   }
 
   private void renderTurretPayload(ApertureDispenserBlockEntity dispenser, TurretItem turretItem, float reloadProgress, float releaseProgress,
-      float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+      float partialTick, PoseStack poseStack, int packedLight) {
     Level level = dispenser.getLevel();
     if (level == null) {
       return;
@@ -132,9 +152,16 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         ? lerp(TURRET_PREVIEW_FLOOR_Y, -turret.getBbHeight(), releaseProgress)
         : lerp(1.0D, TURRET_PREVIEW_FLOOR_Y, reloadProgress);
 
+    Matrix4f renderToDispenserLocal = new Matrix4f(poseStack.last().pose()).invert();
     poseStack.pushPose();
     poseStack.translate(0.5D, y, 0.5D);
-    Minecraft.getInstance().getEntityRenderDispatcher().render(turret, 0.0D, 0.0D, 0.0D, yaw, partialTick, poseStack, buffer, packedLight);
+    try (ByteBufferBuilder previewBuffer = new ByteBufferBuilder(RenderType.SMALL_BUFFER_SIZE)) {
+      MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(previewBuffer);
+      Minecraft.getInstance().getEntityRenderDispatcher()
+          .render(turret, 0.0D, 0.0D, 0.0D, yaw, partialTick, poseStack,
+              new TopClippedMultiBufferSource(immediate, BLOCK_PREVIEW_TOP_CLIP_Y, renderToDispenserLocal), packedLight);
+      immediate.endBatch();
+    }
     poseStack.popPose();
   }
 
@@ -494,7 +521,7 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         && dispenser.getBlockState().getValue(ApertureDispenserBlock.POWERED)
             ? POWERED_GLASS_TEXTURE
             : UNPOWERED_GLASS_TEXTURE;
-    VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(texture));
+    VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucentCull(texture));
     poseStack.pushPose();
     applyModelRotation(dispenser, poseStack);
     PoseStack.Pose pose = poseStack.last();
@@ -514,9 +541,13 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
     float mirrored1 = 1.0F - u0;
 
     renderNorthGlassFace(pose, consumer, mirrored0, mirrored1, GLASS_SURFACE_INSET, u0, u1, packedLight);
+    renderSouthGlassFace(pose, consumer, mirrored0, mirrored1, GLASS_SURFACE_INSET + HATCH_CLIP_EPSILON, u1, u0, packedLight);
     renderSouthGlassFace(pose, consumer, u0, u1, 1.0F - GLASS_SURFACE_INSET, u0, u1, packedLight);
+    renderNorthGlassFace(pose, consumer, u0, u1, 1.0F - GLASS_SURFACE_INSET - HATCH_CLIP_EPSILON, u1, u0, packedLight);
     renderWestGlassFace(pose, consumer, GLASS_SURFACE_INSET, u0, u1, u0, u1, packedLight);
+    renderEastGlassFace(pose, consumer, GLASS_SURFACE_INSET + HATCH_CLIP_EPSILON, u0, u1, u1, u0, packedLight);
     renderEastGlassFace(pose, consumer, 1.0F - GLASS_SURFACE_INSET, mirrored0, mirrored1, u0, u1, packedLight);
+    renderWestGlassFace(pose, consumer, 1.0F - GLASS_SURFACE_INSET - HATCH_CLIP_EPSILON, mirrored0, mirrored1, u1, u0, packedLight);
   }
 
   private static void renderNorthBodyFace(PoseStack.Pose pose, VertexConsumer consumer, float z, int packedLight) {
@@ -615,6 +646,309 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         .setOverlay(OverlayTexture.NO_OVERLAY)
         .setLight(packedLight)
         .setNormal(pose, normalX, normalY, normalZ);
+  }
+
+  private record TopClippedMultiBufferSource(MultiBufferSource delegate, float maxY, Matrix4f renderToClipLocal) implements MultiBufferSource {
+    @Override
+    public VertexConsumer getBuffer(RenderType renderType) {
+      VertexConsumer consumer = delegate.getBuffer(renderType);
+      return renderType.mode() == VertexFormat.Mode.QUADS
+          ? new TopClippedVertexConsumer(consumer, maxY, renderToClipLocal)
+          : consumer;
+    }
+  }
+
+  private static final class TopClippedVertexConsumer implements VertexConsumer {
+    private static final int QUAD_VERTEX_DATA_SIZE = 8;
+    private static final int CLIPPED_VERTEX_BUFFER_SIZE = 6;
+
+    private final VertexConsumer delegate;
+    private final float maxY;
+    private final Matrix4f renderToClipLocal;
+    private final PreviewVertex[] input = createVertexBuffer(4);
+    private final PreviewVertex[] clipped = createVertexBuffer(CLIPPED_VERTEX_BUFFER_SIZE);
+    private final PreviewVertex[] streamed = createVertexBuffer(4);
+    private final PreviewVertex current = new PreviewVertex();
+    private int streamedCount;
+    private boolean buildingVertex;
+
+    private TopClippedVertexConsumer(VertexConsumer delegate, float maxY, Matrix4f renderToClipLocal) {
+      this.delegate = delegate;
+      this.maxY = maxY;
+      this.renderToClipLocal = new Matrix4f(renderToClipLocal);
+    }
+
+    @Override
+    public VertexConsumer addVertex(float x, float y, float z) {
+      if (buildingVertex) {
+        completeCurrentVertex();
+      }
+      current.set(x, y, z, clipY(x, y, z), -1, 0.0F, 0.0F, OverlayTexture.NO_OVERLAY, 0, 0.0F, 1.0F, 0.0F);
+      buildingVertex = true;
+      return this;
+    }
+
+    @Override
+    public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+      if (buildingVertex) {
+        current.color = FastColor.ARGB32.color(alpha, red, green, blue);
+      }
+      else {
+        delegate.setColor(red, green, blue, alpha);
+      }
+      return this;
+    }
+
+    @Override
+    public VertexConsumer setUv(float u, float v) {
+      if (buildingVertex) {
+        current.u = u;
+        current.v = v;
+      }
+      else {
+        delegate.setUv(u, v);
+      }
+      return this;
+    }
+
+    @Override
+    public VertexConsumer setUv1(int u, int v) {
+      if (buildingVertex) {
+        current.overlay = u | v << 16;
+      }
+      else {
+        delegate.setUv1(u, v);
+      }
+      return this;
+    }
+
+    @Override
+    public VertexConsumer setUv2(int u, int v) {
+      if (buildingVertex) {
+        current.light = u | v << 16;
+      }
+      else {
+        delegate.setUv2(u, v);
+      }
+      return this;
+    }
+
+    @Override
+    public VertexConsumer setNormal(float x, float y, float z) {
+      if (buildingVertex) {
+        current.normalX = x;
+        current.normalY = y;
+        current.normalZ = z;
+        completeCurrentVertex();
+      }
+      else {
+        delegate.setNormal(x, y, z);
+      }
+      return this;
+    }
+
+    @Override
+    public VertexConsumer misc(VertexFormatElement element, int... rawData) {
+      delegate.misc(element, rawData);
+      return this;
+    }
+
+    @Override
+    public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float[] brightness, float red, float green, float blue, float alpha,
+        int[] lightmap, int packedOverlay, boolean readExistingColor) {
+      int[] vertices = quad.getVertices();
+      Vec3i faceNormal = quad.getDirection().getNormal();
+      Matrix4f matrix = pose.pose();
+      Vector3f normal = pose.transformNormal((float)faceNormal.getX(), (float)faceNormal.getY(), (float)faceNormal.getZ(), new Vector3f());
+      int alphaByte = (int)(alpha * 255.0F);
+
+      try (MemoryStack memoryStack = MemoryStack.stackPush()) {
+        ByteBuffer byteBuffer = memoryStack.malloc(DefaultVertexFormat.BLOCK.getVertexSize());
+        IntBuffer intBuffer = byteBuffer.asIntBuffer();
+
+        for (int vertex = 0; vertex < 4; vertex++) {
+          intBuffer.clear();
+          intBuffer.put(vertices, vertex * QUAD_VERTEX_DATA_SIZE, QUAD_VERTEX_DATA_SIZE);
+
+          float x = byteBuffer.getFloat(0);
+          float y = byteBuffer.getFloat(4);
+          float z = byteBuffer.getFloat(8);
+          int color = readExistingColor
+              ? existingVertexColor(byteBuffer, brightness[vertex], red, green, blue, alpha)
+              : FastColor.ARGB32.color(alphaByte,
+                  (int)(brightness[vertex] * red * 255.0F),
+                  (int)(brightness[vertex] * green * 255.0F),
+                  (int)(brightness[vertex] * blue * 255.0F));
+          int packedLight = applyBakedLighting(lightmap[vertex], byteBuffer);
+          float u = byteBuffer.getFloat(16);
+          float v = byteBuffer.getFloat(20);
+          Vector3f transformed = matrix.transformPosition(x, y, z, new Vector3f());
+          applyBakedNormals(normal, byteBuffer, pose.normal());
+          input[vertex].set(transformed.x(), transformed.y(), transformed.z(), clipY(transformed.x(), transformed.y(), transformed.z()),
+              color, u, v, packedOverlay, packedLight,
+              normal.x(), normal.y(), normal.z());
+        }
+      }
+
+      emitClipped(input, 4);
+    }
+
+    private float clipY(float x, float y, float z) {
+      return renderToClipLocal.transformPosition(x, y, z, new Vector3f()).y();
+    }
+
+    private void completeCurrentVertex() {
+      streamed[streamedCount++].set(current);
+      buildingVertex = false;
+      if (streamedCount == 4) {
+        emitClipped(streamed, streamedCount);
+        streamedCount = 0;
+      }
+    }
+
+    private void emitClipped(PreviewVertex[] vertices, int vertexCount) {
+      int clippedCount = clipAgainstTop(vertices, vertexCount, clipped, maxY);
+      if (clippedCount < 3) {
+        return;
+      }
+      if (clippedCount == 4) {
+        emitQuad(clipped[0], clipped[1], clipped[2], clipped[3]);
+        return;
+      }
+      for (int vertex = 1; vertex < clippedCount - 1; vertex++) {
+        emitDegenerateTriangle(clipped[0], clipped[vertex], clipped[vertex + 1]);
+      }
+    }
+
+    private static int existingVertexColor(ByteBuffer byteBuffer, float brightness, float red, float green, float blue, float alpha) {
+      float existingRed = (float)(byteBuffer.get(12) & 255);
+      float existingGreen = (float)(byteBuffer.get(13) & 255);
+      float existingBlue = (float)(byteBuffer.get(14) & 255);
+      int vertexAlpha = (int)((alpha * (float)(byteBuffer.get(15) & 255) / 255.0F) * 255.0F);
+      return FastColor.ARGB32.color(vertexAlpha, (int)(existingRed * brightness * red),
+          (int)(existingGreen * brightness * green), (int)(existingBlue * brightness * blue));
+    }
+
+    private static int clipAgainstTop(PreviewVertex[] input, int inputCount, PreviewVertex[] output, float maxY) {
+      int outputCount = 0;
+      PreviewVertex previous = input[inputCount - 1];
+      boolean previousInside = previous.clipY <= maxY;
+      for (int vertex = 0; vertex < inputCount; vertex++) {
+        PreviewVertex current = input[vertex];
+        boolean currentInside = current.clipY <= maxY;
+        if (currentInside != previousInside) {
+          float delta = current.clipY - previous.clipY;
+          float t = Math.abs(delta) > HATCH_CLIP_EPSILON ? (maxY - previous.clipY) / delta : 0.0F;
+          output[outputCount++].setLerp(previous, current, t);
+        }
+        if (currentInside) {
+          output[outputCount++].set(current);
+        }
+        previous = current;
+        previousInside = currentInside;
+      }
+      return outputCount;
+    }
+
+    private void emitDegenerateTriangle(PreviewVertex first, PreviewVertex second, PreviewVertex third) {
+      emitVertex(first);
+      emitVertex(second);
+      emitVertex(third);
+      emitVertex(third);
+    }
+
+    private void emitQuad(PreviewVertex first, PreviewVertex second, PreviewVertex third, PreviewVertex fourth) {
+      emitVertex(first);
+      emitVertex(second);
+      emitVertex(third);
+      emitVertex(fourth);
+    }
+
+    private void emitVertex(PreviewVertex vertex) {
+      delegate.addVertex(vertex.x, vertex.y, vertex.z, vertex.color, vertex.u, vertex.v, vertex.overlay, vertex.light,
+          vertex.normalX, vertex.normalY, vertex.normalZ);
+    }
+
+    private static PreviewVertex[] createVertexBuffer(int size) {
+      PreviewVertex[] vertices = new PreviewVertex[size];
+      for (int index = 0; index < size; index++) {
+        vertices[index] = new PreviewVertex();
+      }
+      return vertices;
+    }
+  }
+
+  private static final class PreviewVertex {
+    private float x;
+    private float y;
+    private float z;
+    private float clipY;
+    private int color;
+    private float u;
+    private float v;
+    private int overlay;
+    private int light;
+    private float normalX;
+    private float normalY;
+    private float normalZ;
+
+    private void set(float x, float y, float z, float clipY, int color, float u, float v, int overlay, int light, float normalX,
+        float normalY, float normalZ) {
+      this.x = x;
+      this.y = y;
+      this.z = z;
+      this.clipY = clipY;
+      this.color = color;
+      this.u = u;
+      this.v = v;
+      this.overlay = overlay;
+      this.light = light;
+      this.normalX = normalX;
+      this.normalY = normalY;
+      this.normalZ = normalZ;
+    }
+
+    private void set(PreviewVertex other) {
+      set(other.x, other.y, other.z, other.clipY, other.color, other.u, other.v, other.overlay, other.light, other.normalX,
+          other.normalY, other.normalZ);
+    }
+
+    private void setLerp(PreviewVertex from, PreviewVertex to, float progress) {
+      set(lerpFloat(from.x, to.x, progress),
+          lerpFloat(from.y, to.y, progress),
+          lerpFloat(from.z, to.z, progress),
+          lerpFloat(from.clipY, to.clipY, progress),
+          lerpColor(from.color, to.color, progress),
+          lerpFloat(from.u, to.u, progress),
+          lerpFloat(from.v, to.v, progress),
+          lerpPackedLight(from.overlay, to.overlay, progress),
+          lerpPackedLight(from.light, to.light, progress),
+          lerpFloat(from.normalX, to.normalX, progress),
+          lerpFloat(from.normalY, to.normalY, progress),
+          lerpFloat(from.normalZ, to.normalZ, progress));
+    }
+
+    private static float lerpFloat(float from, float to, float progress) {
+      return from + (to - from) * progress;
+    }
+
+    private static int lerpColor(int from, int to, float progress) {
+      return FastColor.ARGB32.color(
+          lerpInt(FastColor.ARGB32.alpha(from), FastColor.ARGB32.alpha(to), progress),
+          lerpInt(FastColor.ARGB32.red(from), FastColor.ARGB32.red(to), progress),
+          lerpInt(FastColor.ARGB32.green(from), FastColor.ARGB32.green(to), progress),
+          lerpInt(FastColor.ARGB32.blue(from), FastColor.ARGB32.blue(to), progress));
+    }
+
+    private static int lerpPackedLight(int from, int to, float progress) {
+      int block = lerpInt(from & 65535, to & 65535, progress);
+      int sky = lerpInt(from >> 16 & 65535, to >> 16 & 65535, progress);
+      return block | sky << 16;
+    }
+
+    private static int lerpInt(int from, int to, float progress) {
+      return Math.round(lerpFloat((float)from, (float)to, progress));
+    }
   }
 
   private TurretEntity turretPreview(Level level, TurretVariant variant) {
