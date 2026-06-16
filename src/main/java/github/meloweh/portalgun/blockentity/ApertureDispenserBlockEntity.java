@@ -10,6 +10,7 @@ import github.meloweh.portalgun.menu.ApertureDispenserMenu;
 import github.meloweh.portalgun.mixin.FallingBlockEntityAccessor;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -46,12 +47,14 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private static final int DEFAULT_RESPAWN_COOLDOWN_TICKS = 40;
   private static final int RELOAD_ANIMATION_TICKS = 18;
   private static final int RELEASE_ANIMATION_TICKS = 10;
+  private static final int HATCH_ANIMATION_TICKS = 8;
+  private static final int RELEASE_TOTAL_TICKS = HATCH_ANIMATION_TICKS + RELEASE_ANIMATION_TICKS;
   private static final int HATCH_OPEN_TICKS = 12;
   private static final double RELEASE_DOWNWARD_SPEED = -0.08D;
 
   private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
   private ItemStack displayStack = ItemStack.EMPTY;
-  private boolean autoRespawn = true;
+  private boolean autoRespawn;
   private boolean loaded;
   private boolean pendingManualRelease;
   private int respawnCooldownTicks = DEFAULT_RESPAWN_COOLDOWN_TICKS;
@@ -63,6 +66,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private int displaySlot = -1;
   private long reloadStartGameTime = Long.MIN_VALUE;
   private long releaseStartGameTime = Long.MIN_VALUE;
+  private long hatchAnimationStartGameTime = Long.MIN_VALUE;
+  private boolean hatchTargetOpen;
   private UUID trackedPayloadUuid;
   private UUID ownerUuid;
   private String ownerName = "";
@@ -161,11 +166,25 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return 0.0F;
     }
 
-    float age = (level.getGameTime() - releaseStartGameTime) + partialTick;
+    float age = (level.getGameTime() - releaseStartGameTime) + partialTick - HATCH_ANIMATION_TICKS;
     return Mth.clamp(age / RELEASE_ANIMATION_TICKS, 0.0F, 1.0F);
   }
 
+  public float getHatchOpenProgress(float partialTick) {
+    if (level == null || hatchAnimationStartGameTime == Long.MIN_VALUE) {
+      return hatchTargetOpen ? 1.0F : 0.0F;
+    }
+
+    float age = (level.getGameTime() - hatchAnimationStartGameTime) + partialTick;
+    float progress = Mth.clamp(age / HATCH_ANIMATION_TICKS, 0.0F, 1.0F);
+    return hatchTargetOpen ? progress : 1.0F - progress;
+  }
+
   public void requestManualRelease() {
+    if (!isPowered(getBlockState())) {
+      pendingManualRelease = false;
+      return;
+    }
     if (releaseTicksRemaining > 0) {
       return;
     }
@@ -184,8 +203,10 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return;
     }
 
+    state = refreshPoweredState(serverLevel, state);
+
     if (hatchOpenTicks > 0 && --hatchOpenTicks == 0) {
-      setOpenState(false);
+      startHatchClosing();
     }
 
     if (trackedPayloadUuid != null && isTrackedPayloadGone(serverLevel)) {
@@ -193,19 +214,28 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       setChanged();
     }
 
-    if (cooldownRemaining > 0 && --cooldownRemaining == 0) {
+    boolean powered = isPowered(state);
+    if (cooldownRemaining > 0 && powered && --cooldownRemaining == 0) {
       startReload();
     }
 
-    if (reloadTicksRemaining > 0 && --reloadTicksRemaining == 0) {
+    if (reloadTicksRemaining > 0 && powered && --reloadTicksRemaining == 0) {
       loaded = !displayStack.isEmpty();
       sync();
     }
 
     if (releaseTicksRemaining > 0) {
+      if (!powered) {
+        return;
+      }
       if (--releaseTicksRemaining == 0) {
         completeReleaseLoadedPayload(serverLevel);
       }
+      return;
+    }
+
+    if (!powered) {
+      pendingManualRelease = false;
       return;
     }
 
@@ -224,7 +254,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   }
 
   private void scheduleReloadIfNeeded() {
-    if (loaded || reloadTicksRemaining > 0 || releaseTicksRemaining > 0 || cooldownRemaining > 0 || nextPayloadSlot() < 0) {
+    if (!isPowered(getBlockState()) || loaded || reloadTicksRemaining > 0 || releaseTicksRemaining > 0 || cooldownRemaining > 0
+        || nextPayloadSlot() < 0) {
       return;
     }
 
@@ -278,10 +309,10 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     }
 
     pendingManualRelease = false;
-    releaseTicksRemaining = RELEASE_ANIMATION_TICKS;
+    releaseTicksRemaining = RELEASE_TOTAL_TICKS;
     releaseStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
-    hatchOpenTicks = RELEASE_ANIMATION_TICKS + HATCH_OPEN_TICKS;
-    setOpenState(true);
+    hatchOpenTicks = RELEASE_TOTAL_TICKS + HATCH_OPEN_TICKS;
+    startHatchOpening();
     sync();
   }
 
@@ -333,7 +364,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     releaseTicksRemaining = 0;
     releaseStartGameTime = Long.MIN_VALUE;
     hatchOpenTicks = HATCH_OPEN_TICKS;
-    setOpenState(true);
+    startHatchOpening();
     setChanged();
     sync();
     serverLevel.playSound(null, worldPosition, SoundEvents.DISPENSER_DISPENSE, SoundSource.BLOCKS, 0.7F, 0.9F);
@@ -372,7 +403,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return null;
     }
 
-    BlockState state = block.defaultBlockState();
+    BlockState state = orientPayloadBlockState(block.defaultBlockState(), getReleaseFacing());
     if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
       state = state.setValue(BlockStateProperties.WATERLOGGED, false);
     }
@@ -403,12 +434,26 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     return fallingBlock;
   }
 
-  private float getReleaseYaw() {
+  public Direction getReleaseFacing() {
     BlockState state = getBlockState();
     if (state.hasProperty(ApertureDispenserBlock.FACING)) {
-      return state.getValue(ApertureDispenserBlock.FACING).toYRot();
+      return state.getValue(ApertureDispenserBlock.FACING);
     }
-    return 0.0F;
+    return Direction.NORTH;
+  }
+
+  private float getReleaseYaw() {
+    return getReleaseFacing().toYRot();
+  }
+
+  public static BlockState orientPayloadBlockState(BlockState state, Direction facing) {
+    if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+      return state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
+    }
+    if (state.hasProperty(BlockStateProperties.FACING)) {
+      return state.setValue(BlockStateProperties.FACING, facing);
+    }
+    return state;
   }
 
   private boolean isTrackedPayloadGone(ServerLevel serverLevel) {
@@ -486,6 +531,53 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     return stack.getItem() instanceof BlockItem || stack.getItem() instanceof TurretItem;
   }
 
+  private static boolean isPowered(BlockState state) {
+    return state.hasProperty(ApertureDispenserBlock.POWERED) && state.getValue(ApertureDispenserBlock.POWERED);
+  }
+
+  private BlockState refreshPoweredState(ServerLevel serverLevel, BlockState state) {
+    if (!state.hasProperty(ApertureDispenserBlock.POWERED)) {
+      return state;
+    }
+
+    boolean powered = ApertureDispenserBlock.isReceivingRedstoneSignal(serverLevel, worldPosition);
+    boolean wasPowered = state.getValue(ApertureDispenserBlock.POWERED);
+    if (powered == wasPowered) {
+      return state;
+    }
+
+    if (powered) {
+      pendingManualRelease = true;
+    }
+    else {
+      pendingManualRelease = false;
+    }
+
+    BlockState updated = state.setValue(ApertureDispenserBlock.POWERED, powered);
+    serverLevel.setBlock(worldPosition, updated, Block.UPDATE_CLIENTS);
+    return updated;
+  }
+
+  private void startHatchOpening() {
+    if (hatchTargetOpen) {
+      setOpenState(true);
+      return;
+    }
+    hatchTargetOpen = true;
+    hatchAnimationStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
+    setOpenState(true);
+  }
+
+  private void startHatchClosing() {
+    if (!hatchTargetOpen) {
+      setOpenState(false);
+      return;
+    }
+    hatchTargetOpen = false;
+    hatchAnimationStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
+    setOpenState(false);
+  }
+
   private void setOpenState(boolean open) {
     if (level == null) {
       return;
@@ -546,7 +638,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     super.loadAdditional(tag, registries);
     items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
     ContainerHelper.loadAllItems(tag, items, registries);
-    autoRespawn = !tag.contains("autoRespawn") || tag.getBoolean("autoRespawn");
+    autoRespawn = tag.contains("autoRespawn") && tag.getBoolean("autoRespawn");
     respawnCooldownTicks = tag.contains("respawnCooldownTicks")
         ? Math.max(0, tag.getInt("respawnCooldownTicks"))
         : DEFAULT_RESPAWN_COOLDOWN_TICKS;
@@ -559,6 +651,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     pendingManualRelease = tag.getBoolean("pendingManualRelease");
     reloadStartGameTime = tag.contains("reloadStartGameTime") ? tag.getLong("reloadStartGameTime") : Long.MIN_VALUE;
     releaseStartGameTime = tag.contains("releaseStartGameTime") ? tag.getLong("releaseStartGameTime") : Long.MIN_VALUE;
+    hatchAnimationStartGameTime = tag.contains("hatchAnimationStartGameTime") ? tag.getLong("hatchAnimationStartGameTime") : Long.MIN_VALUE;
+    hatchTargetOpen = tag.getBoolean("hatchTargetOpen");
     displayStack = tag.contains("displayStack")
         ? ItemStack.parse(registries, tag.getCompound("displayStack")).orElse(ItemStack.EMPTY)
         : ItemStack.EMPTY;
@@ -582,6 +676,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     tag.putBoolean("pendingManualRelease", pendingManualRelease);
     tag.putLong("reloadStartGameTime", reloadStartGameTime);
     tag.putLong("releaseStartGameTime", releaseStartGameTime);
+    tag.putLong("hatchAnimationStartGameTime", hatchAnimationStartGameTime);
+    tag.putBoolean("hatchTargetOpen", hatchTargetOpen);
     if (!displayStack.isEmpty()) {
       tag.put("displayStack", displayStack.save(registries, new CompoundTag()));
     }

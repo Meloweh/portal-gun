@@ -17,6 +17,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -72,8 +73,7 @@ public class ApertureDispenserBlock extends BaseEntityBlock {
 
   @Override
   public BlockState getStateForPlacement(BlockPlaceContext context) {
-    boolean powered = context.getLevel().hasNeighborSignal(context.getClickedPos())
-        || context.getLevel().hasNeighborSignal(context.getClickedPos().above());
+    boolean powered = isReceivingRedstoneSignal(context.getLevel(), context.getClickedPos());
     return defaultBlockState()
         .setValue(FACING, context.getHorizontalDirection().getOpposite())
         .setValue(POWERED, powered);
@@ -107,7 +107,7 @@ public class ApertureDispenserBlock extends BaseEntityBlock {
       return;
     }
 
-    boolean powered = level.hasNeighborSignal(pos) || level.hasNeighborSignal(pos.above());
+    boolean powered = isReceivingRedstoneSignal(level, pos);
     boolean wasPowered = state.getValue(POWERED);
     if (powered != wasPowered) {
       level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
@@ -154,5 +154,20 @@ public class ApertureDispenserBlock extends BaseEntityBlock {
   @Override
   protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
     builder.add(FACING, POWERED, OPEN);
+  }
+
+  public static boolean isReceivingRedstoneSignal(SignalGetter level, BlockPos pos) {
+    if (level.hasNeighborSignal(pos)) {
+      return true;
+    }
+
+    BlockPos above = pos.above();
+    for (Direction direction : Direction.values()) {
+      if (direction != Direction.DOWN && level.hasSignal(above.relative(direction), direction)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }
