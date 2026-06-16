@@ -89,7 +89,8 @@ public class ApertureDispenserBlock extends BaseEntityBlock {
 
   @Override
   public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-    return level.getBlockState(pos.above()).is(Blocks.IRON_BLOCK);
+    BlockPos supportPos = pos.above();
+    return level.getBlockState(supportPos).isSolidRender(level, supportPos);
   }
 
   @Override
