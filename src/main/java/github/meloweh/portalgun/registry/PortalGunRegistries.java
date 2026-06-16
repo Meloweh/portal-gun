@@ -4,8 +4,10 @@ import java.util.EnumMap;
 import java.util.List;
 import net.minecraft.Util;
 import github.meloweh.portalgun.PortalGunMod;
+import github.meloweh.portalgun.block.ApertureDispenserBlock;
 import github.meloweh.portalgun.block.PortalBlock;
 import github.meloweh.portalgun.block.SpringPlatformBlock;
+import github.meloweh.portalgun.blockentity.ApertureDispenserBlockEntity;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
 import github.meloweh.portalgun.blockentity.SpringPlatformBlockEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
@@ -18,6 +20,8 @@ import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.item.SpringPlatformItem;
 import github.meloweh.portalgun.item.TurretItem;
+import github.meloweh.portalgun.item.WhitelistRestrictedBlockItem;
+import github.meloweh.portalgun.menu.ApertureDispenserMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -32,6 +36,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
@@ -50,6 +56,7 @@ public final class PortalGunRegistries {
   public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, PortalGunMod.MOD_ID);
   public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, PortalGunMod.MOD_ID);
   public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(BuiltInRegistries.ARMOR_MATERIAL, PortalGunMod.MOD_ID);
+  public static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(BuiltInRegistries.MENU, PortalGunMod.MOD_ID);
 
   public static final DeferredHolder<ArmorMaterial, ArmorMaterial> LONG_FALL_ARMOR_MATERIAL = ARMOR_MATERIALS.register("long_fall", () ->
       new ArmorMaterial(
@@ -76,6 +83,12 @@ public final class PortalGunRegistries {
           .sound(SoundType.METAL)
           .strength(1.5F, 6.0F)
           .noOcclusion()));
+  public static final DeferredHolder<Block, ApertureDispenserBlock> APERTURE_DISPENSER = BLOCKS.register("aperture_dispenser", () ->
+      new ApertureDispenserBlock(BlockBehaviour.Properties.of()
+          .mapColor(MapColor.METAL)
+          .sound(SoundType.METAL)
+          .strength(2.5F, 8.0F)
+          .noOcclusion()));
 
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
@@ -91,6 +104,8 @@ public final class PortalGunRegistries {
       () -> new TurretItem(TurretVariant.DEFECTIVE, new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, SpringPlatformItem> SPRING_PLATFORM_ITEM = ITEMS.register("spring_platform",
       () -> new SpringPlatformItem(SPRING_PLATFORM.get(), new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, BlockItem> APERTURE_DISPENSER_ITEM = ITEMS.register("aperture_dispenser",
+      () -> new WhitelistRestrictedBlockItem(APERTURE_DISPENSER.get(), new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
@@ -108,6 +123,10 @@ public final class PortalGunRegistries {
       BlockEntityType.Builder.of(PortalBlockEntity::new, PORTAL_BLOCK.get()).build(null));
   public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpringPlatformBlockEntity>> SPRING_PLATFORM_BLOCK_ENTITY =
       BLOCK_ENTITY_TYPES.register("spring_platform", () -> BlockEntityType.Builder.of(SpringPlatformBlockEntity::new, SPRING_PLATFORM.get()).build(null));
+  public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ApertureDispenserBlockEntity>> APERTURE_DISPENSER_BLOCK_ENTITY =
+      BLOCK_ENTITY_TYPES.register("aperture_dispenser", () -> BlockEntityType.Builder.of(ApertureDispenserBlockEntity::new, APERTURE_DISPENSER.get()).build(null));
+  public static final DeferredHolder<MenuType<?>, MenuType<ApertureDispenserMenu>> APERTURE_DISPENSER_MENU =
+      MENU_TYPES.register("aperture_dispenser", () -> new MenuType<>(ApertureDispenserMenu::new, FeatureFlags.VANILLA_SET));
 
   public static final DeferredHolder<EntityType<?>, EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)
@@ -205,6 +224,7 @@ public final class PortalGunRegistries {
     ENTITY_TYPES.register(modEventBus);
     SOUND_EVENTS.register(modEventBus);
     ARMOR_MATERIALS.register(modEventBus);
+    MENU_TYPES.register(modEventBus);
     modEventBus.addListener(PortalGunRegistries::addCreativeTabContents);
     modEventBus.addListener(PortalGunRegistries::registerEntityAttributes);
   }
@@ -224,6 +244,7 @@ public final class PortalGunRegistries {
       event.accept(ORACLE_TURRET_ITEM.get());
       event.accept(DEFECTIVE_TURRET_ITEM.get());
       event.accept(SPRING_PLATFORM_ITEM.get());
+      event.accept(APERTURE_DISPENSER_ITEM.get());
     }
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
       event.accept(ENDER_PEARL_DUST.get());

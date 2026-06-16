@@ -233,8 +233,12 @@ public class TurretEntity extends Mob {
   }
 
   public void setOwner(Player player) {
-    ownerUuid = player.getUUID();
-    ownerName = player.getGameProfile().getName();
+    setOwner(player.getUUID(), player.getGameProfile().getName());
+  }
+
+  public void setOwner(UUID ownerUuid, String ownerName) {
+    this.ownerUuid = ownerUuid;
+    this.ownerName = ownerName == null ? "" : ownerName;
   }
 
   public boolean hasSameOwner(TurretEntity other) {

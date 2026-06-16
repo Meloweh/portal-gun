@@ -1,6 +1,7 @@
 package github.meloweh.portalgun.item;
 
 import github.meloweh.portalgun.block.SpringPlatformBlock;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -18,6 +19,11 @@ public class SpringPlatformItem extends BlockItem {
 
   @Override
   protected boolean canPlace(BlockPlaceContext context, BlockState state) {
+    Player player = context.getPlayer();
+    if (player != null && !PortalGunWhitelistMode.canOwnModItems(player)) {
+      return false;
+    }
+
     if (!(state.getBlock() instanceof SpringPlatformBlock springPlatform) || !super.canPlace(context, state)) {
       return false;
     }
@@ -26,7 +32,6 @@ public class SpringPlatformItem extends BlockItem {
     BlockState secondaryState = springPlatform.secondaryState(state);
     Level level = context.getLevel();
     BlockPlaceContext secondaryContext = BlockPlaceContext.at(context, secondaryPos, state.getValue(SpringPlatformBlock.FACING));
-    Player player = context.getPlayer();
     CollisionContext collisionContext = player == null ? CollisionContext.empty() : CollisionContext.of(player);
     return level.getBlockState(secondaryPos).canBeReplaced(secondaryContext)
         && secondaryState.canSurvive(level, secondaryPos)

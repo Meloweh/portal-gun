@@ -1,0 +1,9 @@
+{
+  "parent": "portalgun:block/template_aperture_dispenser",
+  "textures": {
+    "particle": "portalgun:block/dispenser/side_unpowered_body",
+    "side": "portalgun:block/dispenser/side_unpowered_body",
+    "top": "portalgun:block/dispenser/top",
+    "hatch": "portalgun:block/dispenser/hatch_closed"
+  }
+}

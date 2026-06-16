@@ -36,6 +36,7 @@ public class SpringPlatformBlock extends BaseEntityBlock {
   public static final DirectionProperty LAUNCH_DIRECTION = DirectionProperty.create("launch_direction", Direction.Plane.HORIZONTAL);
   public static final DirectionProperty PAIR_DIRECTION = DirectionProperty.create("pair_direction");
   public static final BooleanProperty SECONDARY = BooleanProperty.create("secondary");
+  public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
   private static final String LAUNCH_COOLDOWN_TAG = "portalgunSpringPlatformCooldown";
   private static final int LAUNCH_COOLDOWN_TICKS = 10;
   private static final double HORIZONTAL_STRENGTH = 1.5D;
@@ -54,7 +55,8 @@ public class SpringPlatformBlock extends BaseEntityBlock {
         .setValue(FACING, Direction.UP)
         .setValue(LAUNCH_DIRECTION, Direction.NORTH)
         .setValue(PAIR_DIRECTION, Direction.NORTH)
-        .setValue(SECONDARY, false));
+        .setValue(SECONDARY, false)
+        .setValue(POWERED, false));
   }
 
   @Override
@@ -74,11 +76,12 @@ public class SpringPlatformBlock extends BaseEntityBlock {
     Direction facing = context.getClickedFace();
     Direction launchDirection = facing.getAxis().isHorizontal() ? facing : context.getHorizontalDirection();
     Direction pairDirection = choosePairDirection(context, facing, launchDirection);
-    return defaultBlockState()
+    BlockState state = defaultBlockState()
         .setValue(FACING, facing)
         .setValue(LAUNCH_DIRECTION, launchDirection)
         .setValue(PAIR_DIRECTION, pairDirection)
         .setValue(SECONDARY, false);
+    return state.setValue(POWERED, isPairReceivingRedstoneSignal(context.getLevel(), context.getClickedPos(), state));
   }
 
   private static Direction choosePairDirection(BlockPlaceContext context, Direction facing, Direction launchDirection) {
@@ -133,6 +136,13 @@ public class SpringPlatformBlock extends BaseEntityBlock {
         && other.getValue(LAUNCH_DIRECTION) == state.getValue(LAUNCH_DIRECTION)
         && other.getValue(PAIR_DIRECTION) == state.getValue(PAIR_DIRECTION)
         && other.getValue(SECONDARY) != state.getValue(SECONDARY);
+  }
+
+  @Override
+  protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
+    if (!level.isClientSide()) {
+      updatePoweredState(level, pos, state);
+    }
   }
 
   @Override
@@ -238,6 +248,36 @@ public class SpringPlatformBlock extends BaseEntityBlock {
 
   @Override
   protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-    builder.add(FACING, LAUNCH_DIRECTION, PAIR_DIRECTION, SECONDARY);
+    builder.add(FACING, LAUNCH_DIRECTION, PAIR_DIRECTION, SECONDARY, POWERED);
+  }
+
+  private static void updatePoweredState(Level level, BlockPos pos, BlockState state) {
+    boolean powered = isPairReceivingRedstoneSignal(level, pos, state);
+    setPoweredState(level, pos, state, powered);
+
+    if (state.getBlock() instanceof SpringPlatformBlock springPlatform) {
+      BlockPos pairedPos = springPlatform.pairedPos(pos, state);
+      BlockState pairedState = level.getBlockState(pairedPos);
+      if (isMatchingPair(state, pairedState)) {
+        setPoweredState(level, pairedPos, pairedState, powered);
+      }
+    }
+  }
+
+  private static void setPoweredState(Level level, BlockPos pos, BlockState state, boolean powered) {
+    if (state.hasProperty(POWERED) && state.getValue(POWERED) != powered) {
+      level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
+    }
+  }
+
+  private static boolean isPairReceivingRedstoneSignal(Level level, BlockPos pos, BlockState state) {
+    if (level.hasNeighborSignal(pos)) {
+      return true;
+    }
+    if (state.getBlock() instanceof SpringPlatformBlock springPlatform) {
+      BlockPos pairedPos = springPlatform.pairedPos(pos, state);
+      return level.hasNeighborSignal(pairedPos);
+    }
+    return false;
   }
 }
