@@ -24,12 +24,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer<ApertureDispenserBlockEntity> {
+  private static final ResourceLocation POWERED_BODY_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
+      "textures/block/dispenser/side_powered_body.png");
+  private static final ResourceLocation UNPOWERED_BODY_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
+      "textures/block/dispenser/side_unpowered_body.png");
   private static final ResourceLocation POWERED_GLASS_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
       "textures/block/dispenser/side_powered_glass.png");
   private static final ResourceLocation UNPOWERED_GLASS_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
       "textures/block/dispenser/side_unpowered_glass.png");
   private static final ResourceLocation HATCH_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
-      "textures/block/dispenser/hatch_closed.png");
+      "textures/block/dispenser/hatch_teeth.png");
   private static final ResourceLocation FLOOR_TEXTURE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID,
       "textures/block/dispenser/floor_frame.png");
   private static final float BLOCK_PREVIEW_SCALE = 0.99F;
@@ -38,6 +42,9 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
   private static final double BLOCK_PREVIEW_RELEASE_CENTER_Y = -0.5D;
   private static final double TURRET_PREVIEW_FLOOR_Y = 0.08D;
   private static final float PIXEL = 1.0F / 16.0F;
+  private static final float GLASS_SURFACE_INSET = 0.0005F;
+  private static final float INNER_BODY_PLANE = GLASS_SURFACE_INSET;
+  private static final float SIDE_BODY_V_MAX = 15.0F * PIXEL;
   private static final float GLASS_Y_MIN = 3.0F * PIXEL;
   private static final float GLASS_Y_MAX = 12.0F * PIXEL;
   private static final float GLASS_V_TOP = 4.0F * PIXEL;
@@ -45,8 +52,30 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
   private static final float HATCH_THICKNESS = PIXEL;
   private static final float HATCH_MIN = PIXEL;
   private static final float HATCH_MAX = 1.0F - PIXEL;
+  private static final float FLOOR_FRAME_MIN = PIXEL;
+  private static final float FLOOR_FRAME_MAX = 1.0F - PIXEL;
+  private static final float FLOOR_FRAME_SIDE_V_MIN = 15.0F * PIXEL;
+  private static final float FLOOR_FRAME_SIDE_V_MAX = 1.0F;
   private static final float HATCH_CENTER = 0.5F;
   private static final float HATCH_TOOTH_TRAVEL = 7.0F * PIXEL;
+  private static final float HATCH_MIN_OPEN_PROGRESS = 0.01F;
+  private static final int HATCH_CLIP_BUFFER_SIZE = 12;
+  private static final float HATCH_CLIP_MIN = PIXEL;
+  private static final float HATCH_CLIP_MAX = 1.0F - PIXEL;
+  private static final float HATCH_CLIP_EPSILON = 0.00001F;
+  private static final float HATCH_TOP_V_MAX = 12.0F * PIXEL;
+  private static final float HATCH_SIDE_V_MIN = HATCH_TOP_V_MAX;
+  private static final float HATCH_SIDE_V_MAX = 1.0F;
+  private static final float[][] HATCH_WEDGE_POINTS = {
+      {HATCH_CENTER, HATCH_MIN},
+      {HATCH_MAX, HATCH_MIN},
+      {HATCH_MAX, HATCH_CENTER},
+      {HATCH_MAX, HATCH_MAX},
+      {HATCH_CENTER, HATCH_MAX},
+      {HATCH_MIN, HATCH_MAX},
+      {HATCH_MIN, HATCH_CENTER},
+      {HATCH_MIN, HATCH_MIN}
+  };
   private TurretEntity turretPreview;
   private Level turretPreviewLevel;
   private TurretVariant turretPreviewVariant;
@@ -58,6 +87,9 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
       int packedOverlay) {
     ItemStack displayStack = dispenser.getDisplayStack();
     renderFloor(dispenser, poseStack, buffer, packedLight);
+    renderHatch(dispenser, partialTick, poseStack, buffer, packedLight);
+    renderInnerBody(dispenser, poseStack, buffer, packedLight);
+    renderGlass(dispenser, poseStack, buffer, packedLight);
     if (!displayStack.isEmpty()) {
       float progress = dispenser.getReloadProgress(partialTick);
       float releaseProgress = dispenser.getReleaseProgress(partialTick);
@@ -70,8 +102,6 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         renderBlockPayload(dispenser, payloadState, progress, releaseProgress, poseStack, buffer, packedLight, packedOverlay);
       }
     }
-    renderHatch(dispenser, partialTick, poseStack, buffer, packedLight);
-    renderGlass(dispenser, poseStack, buffer, packedLight);
   }
 
   private void renderBlockPayload(ApertureDispenserBlockEntity dispenser, BlockState payloadState, float reloadProgress, float releaseProgress,
@@ -110,25 +140,268 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
 
   private void renderHatch(ApertureDispenserBlockEntity dispenser, float partialTick, PoseStack poseStack, MultiBufferSource buffer,
       int packedLight) {
-    float progress = smoothStep(dispenser.getHatchOpenProgress(partialTick));
+    float progress = Math.max(HATCH_MIN_OPEN_PROGRESS, smoothStep(dispenser.getHatchOpenProgress(partialTick)));
     float travel = HATCH_TOOTH_TRAVEL * progress;
     VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(HATCH_TEXTURE));
+    boolean renderCutSides = progress > 0.0F;
 
     poseStack.pushPose();
     applyModelRotation(dispenser, poseStack);
     PoseStack.Pose pose = poseStack.last();
-    renderHatchTooth(pose, consumer, HATCH_MIN - travel, HATCH_CENTER - travel, HATCH_MIN - travel, HATCH_CENTER - travel,
-        HATCH_MIN, HATCH_CENTER, HATCH_MIN, HATCH_CENTER, packedLight);
-    renderHatchTooth(pose, consumer, HATCH_CENTER + travel, HATCH_MAX + travel, HATCH_MIN - travel, HATCH_CENTER - travel,
-        HATCH_CENTER, HATCH_MAX, HATCH_MIN, HATCH_CENTER, packedLight);
-    renderHatchTooth(pose, consumer, HATCH_MIN - travel, HATCH_CENTER - travel, HATCH_CENTER + travel, HATCH_MAX + travel,
-        HATCH_MIN, HATCH_CENTER, HATCH_CENTER, HATCH_MAX, packedLight);
-    renderHatchTooth(pose, consumer, HATCH_CENTER + travel, HATCH_MAX + travel, HATCH_CENTER + travel, HATCH_MAX + travel,
-        HATCH_CENTER, HATCH_MAX, HATCH_CENTER, HATCH_MAX, packedLight);
+    for (int wedge = 0; wedge < HATCH_WEDGE_POINTS.length; wedge++) {
+      float[] p0 = HATCH_WEDGE_POINTS[wedge];
+      float[] p1 = HATCH_WEDGE_POINTS[(wedge + 1) % HATCH_WEDGE_POINTS.length];
+      float midX = (p0[0] + p1[0]) * 0.5F;
+      float midZ = (p0[1] + p1[1]) * 0.5F;
+      float dx = midX - HATCH_CENTER;
+      float dz = midZ - HATCH_CENTER;
+      float length = (float)Math.sqrt(dx * dx + dz * dz);
+      float offsetX = length > 0.0F ? dx / length * travel : 0.0F;
+      float offsetZ = length > 0.0F ? dz / length * travel : 0.0F;
+      renderHatchWedge(pose, consumer,
+          HATCH_CENTER + offsetX, HATCH_CENTER + offsetZ, HATCH_CENTER, HATCH_CENTER,
+          p0[0] + offsetX, p0[1] + offsetZ, p0[0], p0[1],
+          p1[0] + offsetX, p1[1] + offsetZ, p1[0], p1[1],
+          renderCutSides, packedLight);
+    }
     poseStack.popPose();
   }
 
-  private static void renderHatchTooth(PoseStack.Pose pose, VertexConsumer consumer, float x0, float x1, float z0, float z1,
+  private static void renderHatchWedge(PoseStack.Pose pose, VertexConsumer consumer, float centerX, float centerZ,
+      float centerU, float centerV, float x0, float z0, float u0, float v0, float x1, float z1, float u1, float v1,
+      boolean renderCutSides, int packedLight) {
+    float y0 = 0.0F;
+    float y1 = HATCH_THICKNESS;
+    float[] polygonX = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] polygonZ = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] polygonU = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] polygonV = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] clippedX = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] clippedZ = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] clippedU = new float[HATCH_CLIP_BUFFER_SIZE];
+    float[] clippedV = new float[HATCH_CLIP_BUFFER_SIZE];
+    polygonX[0] = centerX;
+    polygonZ[0] = centerZ;
+    polygonU[0] = centerU;
+    polygonV[0] = centerV;
+    polygonX[1] = x0;
+    polygonZ[1] = z0;
+    polygonU[1] = u0;
+    polygonV[1] = v0;
+    polygonX[2] = x1;
+    polygonZ[2] = z1;
+    polygonU[2] = u1;
+    polygonV[2] = v1;
+    int pointCount = 3;
+
+    pointCount = clipHatchPolygon(polygonX, polygonZ, polygonU, polygonV, pointCount, clippedX, clippedZ, clippedU, clippedV,
+        true, HATCH_CLIP_MIN);
+    float[] swap = polygonX;
+    polygonX = clippedX;
+    clippedX = swap;
+    swap = polygonZ;
+    polygonZ = clippedZ;
+    clippedZ = swap;
+    swap = polygonU;
+    polygonU = clippedU;
+    clippedU = swap;
+    swap = polygonV;
+    polygonV = clippedV;
+    clippedV = swap;
+    pointCount = clipHatchPolygon(polygonX, polygonZ, polygonU, polygonV, pointCount, clippedX, clippedZ, clippedU, clippedV,
+        false, HATCH_CLIP_MAX);
+    swap = polygonX;
+    polygonX = clippedX;
+    clippedX = swap;
+    swap = polygonZ;
+    polygonZ = clippedZ;
+    clippedZ = swap;
+    swap = polygonU;
+    polygonU = clippedU;
+    clippedU = swap;
+    swap = polygonV;
+    polygonV = clippedV;
+    clippedV = swap;
+    pointCount = clipHatchPolygonZ(polygonX, polygonZ, polygonU, polygonV, pointCount, clippedX, clippedZ, clippedU, clippedV,
+        true, HATCH_CLIP_MIN);
+    swap = polygonX;
+    polygonX = clippedX;
+    clippedX = swap;
+    swap = polygonZ;
+    polygonZ = clippedZ;
+    clippedZ = swap;
+    swap = polygonU;
+    polygonU = clippedU;
+    clippedU = swap;
+    swap = polygonV;
+    polygonV = clippedV;
+    clippedV = swap;
+    pointCount = clipHatchPolygonZ(polygonX, polygonZ, polygonU, polygonV, pointCount, clippedX, clippedZ, clippedU, clippedV,
+        false, HATCH_CLIP_MAX);
+    swap = polygonX;
+    polygonX = clippedX;
+    swap = polygonZ;
+    polygonZ = clippedZ;
+    swap = polygonU;
+    polygonU = clippedU;
+    swap = polygonV;
+    polygonV = clippedV;
+
+    if (pointCount < 3) {
+      return;
+    }
+
+    for (int point = 1; point < pointCount - 1; point++) {
+      quad(pose, consumer,
+          polygonX[0], y1, polygonZ[0], hatchTopU(polygonU[0]), hatchTopV(polygonV[0]),
+          polygonX[point], y1, polygonZ[point], hatchTopU(polygonU[point]), hatchTopV(polygonV[point]),
+          polygonX[point + 1], y1, polygonZ[point + 1], hatchTopU(polygonU[point + 1]), hatchTopV(polygonV[point + 1]),
+          polygonX[point + 1], y1, polygonZ[point + 1], hatchTopU(polygonU[point + 1]), hatchTopV(polygonV[point + 1]),
+          0.0F, 1.0F, 0.0F, packedLight);
+      quad(pose, consumer,
+          polygonX[0], y0, polygonZ[0], hatchTopU(polygonU[0]), hatchTopV(polygonV[0]),
+          polygonX[point + 1], y0, polygonZ[point + 1], hatchTopU(polygonU[point + 1]), hatchTopV(polygonV[point + 1]),
+          polygonX[point], y0, polygonZ[point], hatchTopU(polygonU[point]), hatchTopV(polygonV[point]),
+          polygonX[point], y0, polygonZ[point], hatchTopU(polygonU[point]), hatchTopV(polygonV[point]),
+          0.0F, -1.0F, 0.0F, packedLight);
+    }
+
+    if (renderCutSides) {
+      for (int point = 0; point < pointCount; point++) {
+        int next = (point + 1) % pointCount;
+        if (!isHatchClipBoundaryEdge(polygonX[point], polygonZ[point], polygonX[next], polygonZ[next])) {
+          renderHatchEdge(pose, consumer, polygonX[point], polygonZ[point], polygonX[next], polygonZ[next], packedLight);
+        }
+      }
+    }
+  }
+
+  private static float hatchTopU(float u) {
+    return u;
+  }
+
+  private static float hatchTopV(float v) {
+    return v * HATCH_TOP_V_MAX;
+  }
+
+  private static int clipHatchPolygon(float[] inputX, float[] inputZ, float[] inputU, float[] inputV, int inputCount,
+      float[] outputX, float[] outputZ, float[] outputU, float[] outputV, boolean keepGreater, float limit) {
+    if (inputCount <= 0) {
+      return 0;
+    }
+    int outputCount = 0;
+    float previousX = inputX[inputCount - 1];
+    float previousZ = inputZ[inputCount - 1];
+    boolean previousInside = keepGreater ? previousX >= limit : previousX <= limit;
+    for (int point = 0; point < inputCount; point++) {
+      float currentX = inputX[point];
+      float currentZ = inputZ[point];
+      boolean currentInside = keepGreater ? currentX >= limit : currentX <= limit;
+      if (currentInside != previousInside) {
+        float delta = currentX - previousX;
+        float t = Math.abs(delta) > HATCH_CLIP_EPSILON ? (limit - previousX) / delta : 0.0F;
+        outputX[outputCount] = limit;
+        outputZ[outputCount] = previousZ + (currentZ - previousZ) * t;
+        outputU[outputCount] = inputU[previousIndex(point, inputCount)] + (inputU[point] - inputU[previousIndex(point, inputCount)]) * t;
+        outputV[outputCount] = inputV[previousIndex(point, inputCount)] + (inputV[point] - inputV[previousIndex(point, inputCount)]) * t;
+        outputCount++;
+      }
+      if (currentInside) {
+        outputX[outputCount] = currentX;
+        outputZ[outputCount] = currentZ;
+        outputU[outputCount] = inputU[point];
+        outputV[outputCount] = inputV[point];
+        outputCount++;
+      }
+      previousX = currentX;
+      previousZ = currentZ;
+      previousInside = currentInside;
+    }
+    return outputCount;
+  }
+
+  private static int clipHatchPolygonZ(float[] inputX, float[] inputZ, float[] inputU, float[] inputV, int inputCount,
+      float[] outputX, float[] outputZ, float[] outputU, float[] outputV, boolean keepGreater, float limit) {
+    if (inputCount <= 0) {
+      return 0;
+    }
+    int outputCount = 0;
+    float previousX = inputX[inputCount - 1];
+    float previousZ = inputZ[inputCount - 1];
+    boolean previousInside = keepGreater ? previousZ >= limit : previousZ <= limit;
+    for (int point = 0; point < inputCount; point++) {
+      float currentX = inputX[point];
+      float currentZ = inputZ[point];
+      boolean currentInside = keepGreater ? currentZ >= limit : currentZ <= limit;
+      if (currentInside != previousInside) {
+        float delta = currentZ - previousZ;
+        float t = Math.abs(delta) > HATCH_CLIP_EPSILON ? (limit - previousZ) / delta : 0.0F;
+        outputX[outputCount] = previousX + (currentX - previousX) * t;
+        outputZ[outputCount] = limit;
+        outputU[outputCount] = inputU[previousIndex(point, inputCount)] + (inputU[point] - inputU[previousIndex(point, inputCount)]) * t;
+        outputV[outputCount] = inputV[previousIndex(point, inputCount)] + (inputV[point] - inputV[previousIndex(point, inputCount)]) * t;
+        outputCount++;
+      }
+      if (currentInside) {
+        outputX[outputCount] = currentX;
+        outputZ[outputCount] = currentZ;
+        outputU[outputCount] = inputU[point];
+        outputV[outputCount] = inputV[point];
+        outputCount++;
+      }
+      previousX = currentX;
+      previousZ = currentZ;
+      previousInside = currentInside;
+    }
+    return outputCount;
+  }
+
+  private static int previousIndex(int point, int inputCount) {
+    return point == 0 ? inputCount - 1 : point - 1;
+  }
+
+  private static boolean isHatchClipBoundaryEdge(float x0, float z0, float x1, float z1) {
+    return sameBoundary(x0, x1, HATCH_CLIP_MIN)
+        || sameBoundary(x0, x1, HATCH_CLIP_MAX)
+        || sameBoundary(z0, z1, HATCH_CLIP_MIN)
+        || sameBoundary(z0, z1, HATCH_CLIP_MAX);
+  }
+
+  private static boolean sameBoundary(float first, float second, float boundary) {
+    return Math.abs(first - boundary) <= HATCH_CLIP_EPSILON && Math.abs(second - boundary) <= HATCH_CLIP_EPSILON;
+  }
+
+  private static void renderHatchEdge(PoseStack.Pose pose, VertexConsumer consumer, float x0, float z0, float x1, float z1,
+      int packedLight) {
+    float midX = (x0 + x1) * 0.5F - HATCH_CENTER;
+    float midZ = (z0 + z1) * 0.5F - HATCH_CENTER;
+    float length = (float)Math.sqrt(midX * midX + midZ * midZ);
+    float normalX = length > 0.0F ? midX / length : 0.0F;
+    float normalZ = length > 0.0F ? midZ / length : 0.0F;
+    float sideU1 = Math.min(1.0F, (float)Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) * 2.0F);
+    quad(pose, consumer,
+        x0, 0.0F, z0, 0.0F, HATCH_SIDE_V_MAX,
+        x0, HATCH_THICKNESS, z0, 0.0F, HATCH_SIDE_V_MIN,
+        x1, HATCH_THICKNESS, z1, sideU1, HATCH_SIDE_V_MIN,
+        x1, 0.0F, z1, sideU1, HATCH_SIDE_V_MAX,
+        normalX, 0.0F, normalZ, packedLight);
+  }
+
+  private void renderFloor(ApertureDispenserBlockEntity dispenser, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(FLOOR_TEXTURE));
+    poseStack.pushPose();
+    applyModelRotation(dispenser, poseStack);
+    PoseStack.Pose pose = poseStack.last();
+    renderFloorFrameSegment(pose, consumer, 0.0F, 1.0F, 0.0F, FLOOR_FRAME_MIN, 0.0F, 1.0F, 0.0F, FLOOR_FRAME_MIN, packedLight);
+    renderFloorFrameSegment(pose, consumer, 0.0F, 1.0F, FLOOR_FRAME_MAX, 1.0F, 0.0F, 1.0F, FLOOR_FRAME_MAX, 1.0F, packedLight);
+    renderFloorFrameSegment(pose, consumer, 0.0F, FLOOR_FRAME_MIN, FLOOR_FRAME_MIN, FLOOR_FRAME_MAX,
+        0.0F, FLOOR_FRAME_MIN, FLOOR_FRAME_MIN, FLOOR_FRAME_MAX, packedLight);
+    renderFloorFrameSegment(pose, consumer, FLOOR_FRAME_MAX, 1.0F, FLOOR_FRAME_MIN, FLOOR_FRAME_MAX,
+        FLOOR_FRAME_MAX, 1.0F, FLOOR_FRAME_MIN, FLOOR_FRAME_MAX, packedLight);
+    poseStack.popPose();
+  }
+
+  private static void renderFloorFrameSegment(PoseStack.Pose pose, VertexConsumer consumer, float x0, float x1, float z0, float z1,
       float u0, float u1, float v0, float v1, int packedLight) {
     float y0 = 0.0F;
     float y1 = HATCH_THICKNESS;
@@ -145,43 +418,74 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         x1, y0, z0, u1, v0,
         x1, y0, z1, u1, v1,
         0.0F, -1.0F, 0.0F, packedLight);
-    quad(pose, consumer,
-        x0, y0, z0, u0, v1,
-        x0, y1, z0, u0, v0,
-        x1, y1, z0, u1, v0,
-        x1, y0, z0, u1, v1,
-        0.0F, 0.0F, -1.0F, packedLight);
-    quad(pose, consumer,
-        x1, y0, z1, u1, v1,
-        x1, y1, z1, u1, v0,
-        x0, y1, z1, u0, v0,
-        x0, y0, z1, u0, v1,
-        0.0F, 0.0F, 1.0F, packedLight);
-    quad(pose, consumer,
-        x0, y0, z1, u1, v1,
-        x0, y1, z1, u1, v0,
-        x0, y1, z0, u0, v0,
-        x0, y0, z0, u0, v1,
-        -1.0F, 0.0F, 0.0F, packedLight);
-    quad(pose, consumer,
-        x1, y0, z0, u0, v1,
-        x1, y1, z0, u0, v0,
-        x1, y1, z1, u1, v0,
-        x1, y0, z1, u1, v1,
-        1.0F, 0.0F, 0.0F, packedLight);
+
+    if (x0 <= 0.0F) {
+      quad(pose, consumer,
+          x0, y0, z1, v1, FLOOR_FRAME_SIDE_V_MAX,
+          x0, y1, z1, v1, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y1, z0, v0, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y0, z0, v0, FLOOR_FRAME_SIDE_V_MAX,
+          -1.0F, 0.0F, 0.0F, packedLight);
+    }
+    if (x1 >= 1.0F) {
+      quad(pose, consumer,
+          x1, y0, z0, v0, FLOOR_FRAME_SIDE_V_MAX,
+          x1, y1, z0, v0, FLOOR_FRAME_SIDE_V_MIN,
+          x1, y1, z1, v1, FLOOR_FRAME_SIDE_V_MIN,
+          x1, y0, z1, v1, FLOOR_FRAME_SIDE_V_MAX,
+          1.0F, 0.0F, 0.0F, packedLight);
+    }
+    if (z0 <= 0.0F) {
+      quad(pose, consumer,
+          x0, y0, z0, u0, FLOOR_FRAME_SIDE_V_MAX,
+          x0, y1, z0, u0, FLOOR_FRAME_SIDE_V_MIN,
+          x1, y1, z0, u1, FLOOR_FRAME_SIDE_V_MIN,
+          x1, y0, z0, u1, FLOOR_FRAME_SIDE_V_MAX,
+          0.0F, 0.0F, -1.0F, packedLight);
+    }
+    if (z1 >= 1.0F) {
+      quad(pose, consumer,
+          x1, y0, z1, u1, FLOOR_FRAME_SIDE_V_MAX,
+          x1, y1, z1, u1, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y1, z1, u0, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y0, z1, u0, FLOOR_FRAME_SIDE_V_MAX,
+          0.0F, 0.0F, 1.0F, packedLight);
+    }
+    if (x1 <= FLOOR_FRAME_MIN || x0 >= FLOOR_FRAME_MAX) {
+      float normalX = x1 <= FLOOR_FRAME_MIN ? 1.0F : -1.0F;
+      float x = x1 <= FLOOR_FRAME_MIN ? x1 : x0;
+      quad(pose, consumer,
+          x, y0, z0, v0, FLOOR_FRAME_SIDE_V_MAX,
+          x, y1, z0, v0, FLOOR_FRAME_SIDE_V_MIN,
+          x, y1, z1, v1, FLOOR_FRAME_SIDE_V_MIN,
+          x, y0, z1, v1, FLOOR_FRAME_SIDE_V_MAX,
+          normalX, 0.0F, 0.0F, packedLight);
+    }
+    if (z1 <= FLOOR_FRAME_MIN || z0 >= FLOOR_FRAME_MAX) {
+      float normalZ = z1 <= FLOOR_FRAME_MIN ? 1.0F : -1.0F;
+      float z = z1 <= FLOOR_FRAME_MIN ? z1 : z0;
+      quad(pose, consumer,
+          x1, y0, z, u1, FLOOR_FRAME_SIDE_V_MAX,
+          x1, y1, z, u1, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y1, z, u0, FLOOR_FRAME_SIDE_V_MIN,
+          x0, y0, z, u0, FLOOR_FRAME_SIDE_V_MAX,
+          0.0F, 0.0F, normalZ, packedLight);
+    }
   }
 
-  private void renderFloor(ApertureDispenserBlockEntity dispenser, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-    VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(FLOOR_TEXTURE));
+  private void renderInnerBody(ApertureDispenserBlockEntity dispenser, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    ResourceLocation texture = dispenser.getBlockState().hasProperty(ApertureDispenserBlock.POWERED)
+        && dispenser.getBlockState().getValue(ApertureDispenserBlock.POWERED)
+            ? POWERED_BODY_TEXTURE
+            : UNPOWERED_BODY_TEXTURE;
+    VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutout(texture));
     poseStack.pushPose();
     applyModelRotation(dispenser, poseStack);
-    float y = HATCH_THICKNESS + 0.001F;
-    quad(poseStack.last(), consumer,
-        0.0F, y, 0.0F, 0.0F, 0.0F,
-        0.0F, y, 1.0F, 0.0F, 1.0F,
-        1.0F, y, 1.0F, 1.0F, 1.0F,
-        1.0F, y, 0.0F, 1.0F, 0.0F,
-        0.0F, 1.0F, 0.0F, packedLight);
+    PoseStack.Pose pose = poseStack.last();
+    renderNorthBodyFace(pose, consumer, INNER_BODY_PLANE, packedLight);
+    renderSouthBodyFace(pose, consumer, 1.0F - INNER_BODY_PLANE, packedLight);
+    renderWestBodyFace(pose, consumer, INNER_BODY_PLANE, packedLight);
+    renderEastBodyFace(pose, consumer, 1.0F - INNER_BODY_PLANE, packedLight);
     poseStack.popPose();
   }
 
@@ -190,7 +494,7 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
         && dispenser.getBlockState().getValue(ApertureDispenserBlock.POWERED)
             ? POWERED_GLASS_TEXTURE
             : UNPOWERED_GLASS_TEXTURE;
-    VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucentCull(texture));
+    VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(texture));
     poseStack.pushPose();
     applyModelRotation(dispenser, poseStack);
     PoseStack.Pose pose = poseStack.last();
@@ -209,14 +513,46 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
     float mirrored0 = 1.0F - u1;
     float mirrored1 = 1.0F - u0;
 
-    renderNorthGlassFace(pose, consumer, mirrored0, mirrored1, 0.0F, u0, u1, packedLight);
-    renderSouthGlassFace(pose, consumer, u0, u1, PIXEL, u0, u1, packedLight);
-    renderNorthGlassFace(pose, consumer, mirrored0, mirrored1, 1.0F - PIXEL, u0, u1, packedLight);
-    renderSouthGlassFace(pose, consumer, u0, u1, 1.0F, u0, u1, packedLight);
-    renderWestGlassFace(pose, consumer, 0.0F, u0, u1, u0, u1, packedLight);
-    renderEastGlassFace(pose, consumer, PIXEL, mirrored0, mirrored1, u0, u1, packedLight);
-    renderWestGlassFace(pose, consumer, 1.0F - PIXEL, u0, u1, u0, u1, packedLight);
-    renderEastGlassFace(pose, consumer, 1.0F, mirrored0, mirrored1, u0, u1, packedLight);
+    renderNorthGlassFace(pose, consumer, mirrored0, mirrored1, GLASS_SURFACE_INSET, u0, u1, packedLight);
+    renderSouthGlassFace(pose, consumer, u0, u1, 1.0F - GLASS_SURFACE_INSET, u0, u1, packedLight);
+    renderWestGlassFace(pose, consumer, GLASS_SURFACE_INSET, u0, u1, u0, u1, packedLight);
+    renderEastGlassFace(pose, consumer, 1.0F - GLASS_SURFACE_INSET, mirrored0, mirrored1, u0, u1, packedLight);
+  }
+
+  private static void renderNorthBodyFace(PoseStack.Pose pose, VertexConsumer consumer, float z, int packedLight) {
+    quad(pose, consumer,
+        0.0F, PIXEL, z, 1.0F, SIDE_BODY_V_MAX,
+        1.0F, PIXEL, z, 0.0F, SIDE_BODY_V_MAX,
+        1.0F, 1.0F, z, 0.0F, 0.0F,
+        0.0F, 1.0F, z, 1.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, packedLight);
+  }
+
+  private static void renderSouthBodyFace(PoseStack.Pose pose, VertexConsumer consumer, float z, int packedLight) {
+    quad(pose, consumer,
+        0.0F, PIXEL, z, 0.0F, SIDE_BODY_V_MAX,
+        0.0F, 1.0F, z, 0.0F, 0.0F,
+        1.0F, 1.0F, z, 1.0F, 0.0F,
+        1.0F, PIXEL, z, 1.0F, SIDE_BODY_V_MAX,
+        0.0F, 0.0F, -1.0F, packedLight);
+  }
+
+  private static void renderWestBodyFace(PoseStack.Pose pose, VertexConsumer consumer, float x, int packedLight) {
+    quad(pose, consumer,
+        x, PIXEL, 0.0F, 0.0F, SIDE_BODY_V_MAX,
+        x, 1.0F, 0.0F, 0.0F, 0.0F,
+        x, 1.0F, 1.0F, 1.0F, 0.0F,
+        x, PIXEL, 1.0F, 1.0F, SIDE_BODY_V_MAX,
+        1.0F, 0.0F, 0.0F, packedLight);
+  }
+
+  private static void renderEastBodyFace(PoseStack.Pose pose, VertexConsumer consumer, float x, int packedLight) {
+    quad(pose, consumer,
+        x, PIXEL, 0.0F, 1.0F, SIDE_BODY_V_MAX,
+        x, PIXEL, 1.0F, 0.0F, SIDE_BODY_V_MAX,
+        x, 1.0F, 1.0F, 0.0F, 0.0F,
+        x, 1.0F, 0.0F, 1.0F, 0.0F,
+        -1.0F, 0.0F, 0.0F, packedLight);
   }
 
   private static void renderNorthGlassFace(PoseStack.Pose pose, VertexConsumer consumer, float x0, float x1, float z, float u0, float u1,
