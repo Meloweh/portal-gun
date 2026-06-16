@@ -57,6 +57,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private boolean autoRespawn;
   private boolean loaded;
   private boolean pendingManualRelease;
+  private boolean deliveryCycleInProgress;
+  private boolean deferredPowerOff;
   private int respawnCooldownTicks = DEFAULT_RESPAWN_COOLDOWN_TICKS;
   private int cooldownRemaining;
   private int reloadTicksRemaining;
@@ -198,12 +200,21 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     sync();
   }
 
+  public void updateRedstoneSignal(boolean powered) {
+    if (!(level instanceof ServerLevel serverLevel)) {
+      return;
+    }
+
+    applyRedstoneSignal(serverLevel, getBlockState(), powered);
+  }
+
   private void tickServer(ServerLevel serverLevel, BlockState state) {
     if (!state.getBlock().equals(PortalGunRegistries.APERTURE_DISPENSER.get())) {
       return;
     }
 
-    state = refreshPoweredState(serverLevel, state);
+    boolean redstonePowered = ApertureDispenserBlock.isReceivingRedstoneSignal(serverLevel, worldPosition);
+    state = refreshPoweredState(serverLevel, state, redstonePowered);
 
     if (hatchOpenTicks > 0 && --hatchOpenTicks == 0) {
       startHatchClosing();
@@ -243,7 +254,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       blockedReleaseTicks--;
     }
 
-    if (loaded && (pendingManualRelease || autoRespawn && trackedPayloadUuid == null) && blockedReleaseTicks <= 0) {
+    if (redstonePowered && loaded && (pendingManualRelease || autoRespawn && trackedPayloadUuid == null) && blockedReleaseTicks <= 0) {
       beginReleaseLoadedPayload();
       return;
     }
@@ -251,6 +262,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     if (!loaded && reloadTicksRemaining <= 0 && cooldownRemaining <= 0) {
       scheduleReloadIfNeeded();
     }
+
+    completeDeferredPowerOffIfReady(serverLevel, redstonePowered);
   }
 
   private void scheduleReloadIfNeeded() {
@@ -309,6 +322,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     }
 
     pendingManualRelease = false;
+    deliveryCycleInProgress = true;
     releaseTicksRemaining = RELEASE_TOTAL_TICKS;
     releaseStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
     hatchOpenTicks = RELEASE_TOTAL_TICKS + HATCH_OPEN_TICKS;
@@ -535,27 +549,104 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     return state.hasProperty(ApertureDispenserBlock.POWERED) && state.getValue(ApertureDispenserBlock.POWERED);
   }
 
-  private BlockState refreshPoweredState(ServerLevel serverLevel, BlockState state) {
+  private BlockState refreshPoweredState(ServerLevel serverLevel, BlockState state, boolean redstonePowered) {
+    return applyRedstoneSignal(serverLevel, state, redstonePowered);
+  }
+
+  private BlockState applyRedstoneSignal(ServerLevel serverLevel, BlockState state, boolean redstonePowered) {
     if (!state.hasProperty(ApertureDispenserBlock.POWERED)) {
       return state;
     }
 
-    boolean powered = ApertureDispenserBlock.isReceivingRedstoneSignal(serverLevel, worldPosition);
     boolean wasPowered = state.getValue(ApertureDispenserBlock.POWERED);
-    if (powered == wasPowered) {
+    if (redstonePowered) {
+      boolean wasDeferred = deferredPowerOff;
+      deferredPowerOff = false;
+      if (wasDeferred) {
+        pendingManualRelease = true;
+        setChanged();
+      }
+      if (wasPowered) {
+        return state;
+      }
+      pendingManualRelease = true;
+      return setPoweredState(serverLevel, state, true);
+    }
+
+    pendingManualRelease = false;
+    if (wasPowered && shouldDelayPowerOff()) {
+      if (!deferredPowerOff) {
+        deferredPowerOff = true;
+        setChanged();
+      }
       return state;
     }
 
-    if (powered) {
-      pendingManualRelease = true;
-    }
-    else {
-      pendingManualRelease = false;
+    completeDeliveryCycleIfReady();
+    deferredPowerOff = false;
+    if (!wasPowered) {
+      return state;
     }
 
+    return setPoweredState(serverLevel, state, false);
+  }
+
+  private BlockState setPoweredState(ServerLevel serverLevel, BlockState state, boolean powered) {
     BlockState updated = state.setValue(ApertureDispenserBlock.POWERED, powered);
     serverLevel.setBlock(worldPosition, updated, Block.UPDATE_CLIENTS);
     return updated;
+  }
+
+  private boolean shouldDelayPowerOff() {
+    return deliveryCycleInProgress && !isDeliveryCycleComplete();
+  }
+
+  private void completeDeferredPowerOffIfReady(ServerLevel serverLevel, boolean redstonePowered) {
+    completeDeliveryCycleIfReady();
+
+    if (!deferredPowerOff || redstonePowered || deliveryCycleInProgress) {
+      return;
+    }
+
+    deferredPowerOff = false;
+    pendingManualRelease = false;
+    BlockState state = getBlockState();
+    if (state.hasProperty(ApertureDispenserBlock.POWERED) && state.getValue(ApertureDispenserBlock.POWERED)) {
+      setPoweredState(serverLevel, state, false);
+    }
+    else {
+      setChanged();
+    }
+  }
+
+  private void completeDeliveryCycleIfReady() {
+    if (deliveryCycleInProgress && isDeliveryCycleComplete()) {
+      deliveryCycleInProgress = false;
+      setChanged();
+    }
+  }
+
+  private boolean isDeliveryCycleComplete() {
+    if (releaseTicksRemaining > 0 || releaseStartGameTime != Long.MIN_VALUE) {
+      return false;
+    }
+    if (!isHatchFullyClosed()) {
+      return false;
+    }
+    if (displayStack.isEmpty()) {
+      return nextPayloadSlot() < 0;
+    }
+    return loaded;
+  }
+
+  private boolean isHatchFullyClosed() {
+    if (hatchTargetOpen || hatchOpenTicks > 0) {
+      return false;
+    }
+    if (hatchAnimationStartGameTime == Long.MIN_VALUE || level == null) {
+      return true;
+    }
+    return level.getGameTime() - hatchAnimationStartGameTime >= HATCH_ANIMATION_TICKS;
   }
 
   private void startHatchOpening() {
@@ -649,6 +740,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     displaySlot = tag.contains("displaySlot") ? tag.getInt("displaySlot") : -1;
     loaded = tag.getBoolean("loaded");
     pendingManualRelease = tag.getBoolean("pendingManualRelease");
+    deliveryCycleInProgress = tag.getBoolean("deliveryCycleInProgress");
+    deferredPowerOff = tag.getBoolean("deferredPowerOff");
     reloadStartGameTime = tag.contains("reloadStartGameTime") ? tag.getLong("reloadStartGameTime") : Long.MIN_VALUE;
     releaseStartGameTime = tag.contains("releaseStartGameTime") ? tag.getLong("releaseStartGameTime") : Long.MIN_VALUE;
     hatchAnimationStartGameTime = tag.contains("hatchAnimationStartGameTime") ? tag.getLong("hatchAnimationStartGameTime") : Long.MIN_VALUE;
@@ -674,6 +767,8 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     tag.putInt("displaySlot", displaySlot);
     tag.putBoolean("loaded", loaded);
     tag.putBoolean("pendingManualRelease", pendingManualRelease);
+    tag.putBoolean("deliveryCycleInProgress", deliveryCycleInProgress);
+    tag.putBoolean("deferredPowerOff", deferredPowerOff);
     tag.putLong("reloadStartGameTime", reloadStartGameTime);
     tag.putLong("releaseStartGameTime", releaseStartGameTime);
     tag.putLong("hatchAnimationStartGameTime", hatchAnimationStartGameTime);

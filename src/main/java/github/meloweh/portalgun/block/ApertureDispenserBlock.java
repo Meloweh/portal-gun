@@ -108,12 +108,8 @@ public class ApertureDispenserBlock extends BaseEntityBlock {
     }
 
     boolean powered = isReceivingRedstoneSignal(level, pos);
-    boolean wasPowered = state.getValue(POWERED);
-    if (powered != wasPowered) {
-      level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
-    }
-    if (powered && !wasPowered && level.getBlockEntity(pos) instanceof ApertureDispenserBlockEntity dispenser) {
-      dispenser.requestManualRelease();
+    if (level.getBlockEntity(pos) instanceof ApertureDispenserBlockEntity dispenser) {
+      dispenser.updateRedstoneSignal(powered);
     }
   }
 
