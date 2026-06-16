@@ -3,12 +3,12 @@
   "category": "redstone",
   "pattern": [
     "III",
-    "IGI",
+    "IDI",
     "IRI"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:glass"
+    "D": {
+      "item": "minecraft:dispenser"
     },
     "I": {
       "item": "minecraft:iron_ingot"

@@ -3,6 +3,7 @@ package github.meloweh.portalgun.gametest;
 import java.util.List;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
+import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -45,6 +46,13 @@ public final class PortalGunRecipeGameTests {
         Items.REDSTONE, Items.GLASS, Items.REDSTONE,
         Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT), PortalGunRegistries.SPRING_PLATFORM_ITEM.get());
 
+    RecipeHolder<?> dispenserRecipe = assertCrafts(helper, "aperture_dispenser", grid(
+        Items.IRON_INGOT, Items.IRON_INGOT, Items.IRON_INGOT,
+        Items.IRON_INGOT, Items.DISPENSER, Items.IRON_INGOT,
+        Items.IRON_INGOT, Items.REDSTONE, Items.IRON_INGOT), PortalGunRegistries.APERTURE_DISPENSER_ITEM.get());
+    helper.assertTrue(PortalGunWhitelistMode.isPortalGunModRecipe(dispenserRecipe, helper.getLevel().registryAccess()),
+        "Aperture dispenser recipe must be handled by whitelist-mode recipe filtering");
+
     ItemStack longFallBoots = new ItemStack(PortalGunRegistries.LONG_FALL_BOOTS.get());
     helper.assertTrue(!longFallBoots.isDamageableItem(), "Long Fall Boots must be indestructible");
     helper.assertTrue(longFallBoots.isEnchantable(), "Long Fall Boots must support enchanting");
@@ -61,7 +69,7 @@ public final class PortalGunRecipeGameTests {
         .toList());
   }
 
-  private static void assertCrafts(GameTestHelper helper, String recipePath, CraftingInput input, Item expectedResult) {
+  private static RecipeHolder<?> assertCrafts(GameTestHelper helper, String recipePath, CraftingInput input, Item expectedResult) {
     ResourceLocation recipeId = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, recipePath);
     RecipeHolder<?> holder = helper.getLevel().getRecipeManager().byKey(recipeId)
         .orElseThrow(() -> new AssertionError("Missing recipe " + recipeId));
@@ -71,5 +79,6 @@ public final class PortalGunRecipeGameTests {
     helper.assertTrue(recipe.matches(input, helper.getLevel()), recipeId + " does not match its migrated crafting grid");
     helper.assertTrue(recipe.assemble(input, helper.getLevel().registryAccess()).is(expectedResult),
         recipeId + " produces the wrong item");
+    return holder;
   }
 }

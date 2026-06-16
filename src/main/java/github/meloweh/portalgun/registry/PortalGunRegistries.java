@@ -20,6 +20,7 @@ import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.item.SpringPlatformItem;
 import github.meloweh.portalgun.item.TurretItem;
+import github.meloweh.portalgun.item.WhitelistRestrictedBlockItem;
 import github.meloweh.portalgun.menu.ApertureDispenserMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -104,7 +105,7 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<Item, SpringPlatformItem> SPRING_PLATFORM_ITEM = ITEMS.register("spring_platform",
       () -> new SpringPlatformItem(SPRING_PLATFORM.get(), new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> APERTURE_DISPENSER_ITEM = ITEMS.register("aperture_dispenser",
-      () -> new BlockItem(APERTURE_DISPENSER.get(), new Item.Properties().stacksTo(16)));
+      () -> new WhitelistRestrictedBlockItem(APERTURE_DISPENSER.get(), new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
