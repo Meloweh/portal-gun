@@ -188,6 +188,11 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         if (IrisInterface.invoker.isShaders() && PortalRendering.isRendering() && IPCGlobal.renderer instanceof IrisPortalRenderer) {
             IPCGlobal.renderer.onBeforeHandRendering(modelView);
         }
+        else if (IrisInterface.invoker.isShaders() && !PortalRendering.isRendering() && IPCGlobal.renderer instanceof IrisPortalRenderer) {
+            PortalFrameOverlayRenderer.renderQueuedOverlaysAfterIrisPortalComposite(
+                () -> IPCGlobal.renderer.onBeforeHandRendering(modelView)
+            );
+        }
         else if (IrisInterface.invoker.isShaders() && PortalRendering.isRendering()) {
             PortalFrameOverlayRenderer.renderQueuedOverlays();
             IPCGlobal.renderer.onBeforeHandRendering(modelView);
