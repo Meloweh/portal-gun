@@ -7,6 +7,7 @@ public final class PortalGunConfig {
   public static final ModConfigSpec.BooleanValue SEE_THROUGH_PORTALS;
   public static final ModConfigSpec.IntValue PORTAL_RECURSION_LEVELS;
   public static final ModConfigSpec.BooleanValue DEBUG_PORTAL_STENCIL_MASK;
+  public static final ModConfigSpec.BooleanValue DEBUG_PORTAL_SHADER_DEPTH;
   public static final ModConfigSpec.BooleanValue DEBUG_PORTAL_CHUNK_LOADING;
   public static final ModConfigSpec.BooleanValue FANCY_PORTALS;
   public static final ModConfigSpec.IntValue PORTAL_GUN_INDICATOR_SIZE;
@@ -45,6 +46,9 @@ public final class PortalGunConfig {
     DEBUG_PORTAL_STENCIL_MASK = builder
         .comment("Debug-only: draw a flat colored fill through the portal stencil instead of rendering the linked world.")
         .define("debugPortalStencilMask", false);
+    DEBUG_PORTAL_SHADER_DEPTH = builder
+        .comment("Debug-only: log framebuffer/depth state and depth samples for the custom portal shader replay pass.")
+        .define("debugPortalShaderDepth", false);
     DEBUG_PORTAL_CHUNK_LOADING = builder
         .comment("Debug-only: log portal endpoint reset/place/chunk-loader lifecycle. Disable after diagnosing cross-dimension chunk loading.")
         .define("debugPortalChunkLoading", true);
