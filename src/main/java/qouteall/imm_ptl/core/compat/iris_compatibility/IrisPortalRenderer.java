@@ -3,6 +3,7 @@ package qouteall.imm_ptl.core.compat.iris_compatibility;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import github.meloweh.portalgun.client.render.PortalFrameOverlayRenderer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.apache.commons.lang3.Validate;
@@ -160,6 +161,12 @@ public class IrisPortalRenderer extends PortalRenderer {
         }
         
         renderPortals(modelView);
+
+        if (PortalRendering.isRendering() && portalRenderingNeeded) {
+            deferredFbs[portalLayer].fb.bindWrite(true);
+            PortalFrameOverlayRenderer.renderQueuedOverlaysWithoutPortalStencil();
+            deferredFbs[portalLayer].fb.unbindWrite();
+        }
         
         if (portalLayer == 0) {
             finish();

@@ -84,6 +84,14 @@ public final class PortalFrameOverlayRenderer {
   }
 
   public static void renderQueuedOverlays() {
+    renderQueuedOverlays(PortalRendering.isRendering());
+  }
+
+  public static void renderQueuedOverlaysWithoutPortalStencil() {
+    renderQueuedOverlays(false);
+  }
+
+  private static void renderQueuedOverlays(boolean keepPortalStencil) {
     RenderPassFrames pass = RENDER_PASSES.poll();
     if (pass == null) {
       return;
@@ -104,7 +112,6 @@ public final class PortalFrameOverlayRenderer {
       pass.cameraPosition = minecraft.gameRenderer.getMainCamera().getPosition();
     }
 
-    boolean keepPortalStencil = PortalRendering.isRendering();
     boolean irisShaderpackActive = PortalRenderTypes.isIrisShaderpackActive();
     boolean stencilWasEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);

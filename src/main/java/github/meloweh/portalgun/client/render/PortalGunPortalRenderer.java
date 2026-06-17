@@ -78,7 +78,12 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
       return;
     }
     if (portal.isVisible() && PortalRenderTypes.hasPortalShader()) {
-      PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
+      if (shouldRenderSinglePortalFallback(portal)) {
+        PortalFrameOverlayRenderer.queueStandalonePortal(portal, partialTick);
+      }
+      else {
+        PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
+      }
       return;
     }
     if (!portal.isVisible() && PortalRenderTypes.hasPortalShader() && PortalRenderTypes.isIrisShaderpackActive()) {
@@ -90,6 +95,16 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     VertexConsumer front = buffer.getBuffer(PortalRenderTypes.portal());
     double planeScale = PortalRenderTypes.usesPortalRenderTypeShader() ? SHADER_FRAME_PLANE_SCALE * openScale : openScale;
     drawPortalQuad(front, poseStack.last(), portal, planeScale, red, green, blue, closeAlpha);
+  }
+
+  private static boolean shouldRenderSinglePortalFallback(PortalGunPortal portal) {
+    if (PortalRendering.getPortalLayer() >= PortalRendering.getMaxPortalLayer()) {
+      return true;
+    }
+    if (PortalRendering.isInvalidRecursionRendering(portal)) {
+      return true;
+    }
+    return PortalRendering.isRendering() && PortalRendering.getRenderingPortal().cannotRenderInMe(portal);
   }
 
   private static void drawPortalQuad(VertexConsumer vertices, PoseStack.Pose pose, PortalGunPortal portal, double planeScale, float red, float green,

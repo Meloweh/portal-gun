@@ -26,6 +26,8 @@ import github.meloweh.portalgun.client.render.PortalFrameOverlayRenderer;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisPortalRenderer;
 import qouteall.imm_ptl.core.ducks.IEGameRenderer;
 import qouteall.imm_ptl.core.portal.animation.ClientPortalAnimationManagement;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
@@ -183,8 +185,17 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         );
         
         PortalFrameOverlayRenderer.captureFrameMatrices(modelView, projection, camera.getPosition());
-        IPCGlobal.renderer.onBeforeHandRendering(modelView);
-        PortalFrameOverlayRenderer.renderQueuedOverlays();
+        if (IrisInterface.invoker.isShaders() && PortalRendering.isRendering() && IPCGlobal.renderer instanceof IrisPortalRenderer) {
+            IPCGlobal.renderer.onBeforeHandRendering(modelView);
+        }
+        else if (IrisInterface.invoker.isShaders() && PortalRendering.isRendering()) {
+            PortalFrameOverlayRenderer.renderQueuedOverlays();
+            IPCGlobal.renderer.onBeforeHandRendering(modelView);
+        }
+        else {
+            IPCGlobal.renderer.onBeforeHandRendering(modelView);
+            PortalFrameOverlayRenderer.renderQueuedOverlays();
+        }
     }
     
     //resize all world renderers when resizing window
