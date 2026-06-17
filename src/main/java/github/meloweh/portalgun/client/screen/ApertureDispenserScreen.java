@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDispenserMenu> {
   private static final ResourceLocation CONTAINER_LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/container/dispenser.png");
   private Button autoButton;
+  private Button trackLandedBlocksButton;
   private Button cooldownDownButton;
   private Button cooldownUpButton;
 
@@ -24,6 +25,9 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
     titleLabelX = (imageWidth - font.width(title)) / 2;
     autoButton = addRenderableWidget(Button.builder(autoButtonLabel(), button -> sendButton(0))
         .bounds(leftPos + 8, topPos + 17, 50, 20)
+        .build());
+    trackLandedBlocksButton = addRenderableWidget(Button.builder(trackLandedBlocksButtonLabel(), button -> sendButton(3))
+        .bounds(leftPos + 118, topPos + 17, 50, 20)
         .build());
     cooldownDownButton = addRenderableWidget(Button.builder(Component.literal("-"), button -> sendButton(1))
         .bounds(leftPos + 8, topPos + 42, 23, 20)
@@ -70,9 +74,16 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
     if (autoButton != null) {
       autoButton.setMessage(autoButtonLabel());
     }
+    if (trackLandedBlocksButton != null) {
+      trackLandedBlocksButton.setMessage(trackLandedBlocksButtonLabel());
+    }
   }
 
   private Component autoButtonLabel() {
     return Component.literal(menu.isAutoRespawn() ? "Auto" : "Manual");
+  }
+
+  private Component trackLandedBlocksButtonLabel() {
+    return Component.literal(menu.isTrackingLandedBlocks() ? "[x] Block" : "[ ] Block");
   }
 }

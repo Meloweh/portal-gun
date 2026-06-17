@@ -51,6 +51,7 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
   private static final float BLOCK_PREVIEW_SCALE = 0.99F;
   private static final double BLOCK_PREVIEW_FLOOR_CLEARANCE = 0.01D;
   private static final double BLOCK_PREVIEW_FLOOR_CENTER_Y = BLOCK_PREVIEW_SCALE * 0.5D + BLOCK_PREVIEW_FLOOR_CLEARANCE;
+  private static final double BLOCK_PREVIEW_RELOAD_START_CENTER_Y = 1.0D + BLOCK_PREVIEW_SCALE * 0.5D;
   private static final double BLOCK_PREVIEW_RELEASE_CENTER_Y = -0.5D;
   private static final double TURRET_PREVIEW_FLOOR_Y = 0.08D;
   private static final float PIXEL = 1.0F / 16.0F;
@@ -121,7 +122,7 @@ public class ApertureDispenserBlockEntityRenderer implements BlockEntityRenderer
       PoseStack poseStack, int packedLight, int packedOverlay) {
     double y = dispenser.isReleasing()
         ? lerp(BLOCK_PREVIEW_FLOOR_CENTER_Y, BLOCK_PREVIEW_RELEASE_CENTER_Y, releaseProgress)
-        : lerp(0.99D, BLOCK_PREVIEW_FLOOR_CENTER_Y, reloadProgress);
+        : lerp(BLOCK_PREVIEW_RELOAD_START_CENTER_Y, BLOCK_PREVIEW_FLOOR_CENTER_Y, reloadProgress);
     Matrix4f renderToDispenserLocal = new Matrix4f(poseStack.last().pose()).invert();
     poseStack.pushPose();
     poseStack.translate(0.5D, y, 0.5D);

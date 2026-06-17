@@ -5,23 +5,29 @@ import java.util.List;
 import net.minecraft.Util;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.block.ApertureDispenserBlock;
+import github.meloweh.portalgun.block.HighEnergyPelletBlock;
 import github.meloweh.portalgun.block.PortalBlock;
 import github.meloweh.portalgun.block.SpringPlatformBlock;
 import github.meloweh.portalgun.blockentity.ApertureDispenserBlockEntity;
+import github.meloweh.portalgun.blockentity.HighEnergyPelletBlockEntity;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
 import github.meloweh.portalgun.blockentity.SpringPlatformBlockEntity;
+import github.meloweh.portalgun.entity.HighEnergyPelletEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
 import github.meloweh.portalgun.entity.PortalProjectile;
+import github.meloweh.portalgun.entity.RadioEntity;
 import github.meloweh.portalgun.entity.TurretBulletEntity;
 import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.entity.TurretLaserSegmentEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.item.LongFallBootsItem;
 import github.meloweh.portalgun.item.PortalGunItem;
+import github.meloweh.portalgun.item.RadioItem;
 import github.meloweh.portalgun.item.SpringPlatformItem;
 import github.meloweh.portalgun.item.TurretItem;
 import github.meloweh.portalgun.item.WhitelistRestrictedBlockItem;
 import github.meloweh.portalgun.menu.ApertureDispenserMenu;
+import github.meloweh.portalgun.menu.HighEnergyPelletCatcherMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -50,6 +56,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class PortalGunRegistries {
+  private static final float HIGH_ENERGY_PELLET_SOUND_RANGE = 16.0F;
+
   public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(BuiltInRegistries.ITEM, PortalGunMod.MOD_ID);
   public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(BuiltInRegistries.BLOCK, PortalGunMod.MOD_ID);
   public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, PortalGunMod.MOD_ID);
@@ -89,6 +97,18 @@ public final class PortalGunRegistries {
           .sound(SoundType.METAL)
           .strength(2.5F, 8.0F)
           .noOcclusion()));
+  public static final DeferredHolder<Block, HighEnergyPelletBlock> HIGH_ENERGY_PELLET_LAUNCHER = BLOCKS.register("high_energy_pellet_launcher", () ->
+      new HighEnergyPelletBlock(false, BlockBehaviour.Properties.of()
+          .mapColor(MapColor.METAL)
+          .sound(SoundType.METAL)
+          .strength(1.5F, 6.0F)
+          .noOcclusion()));
+  public static final DeferredHolder<Block, HighEnergyPelletBlock> HIGH_ENERGY_PELLET_CATCHER = BLOCKS.register("high_energy_pellet_catcher", () ->
+      new HighEnergyPelletBlock(true, BlockBehaviour.Properties.of()
+          .mapColor(MapColor.METAL)
+          .sound(SoundType.METAL)
+          .strength(1.5F, 6.0F)
+          .noOcclusion()));
 
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
@@ -106,6 +126,12 @@ public final class PortalGunRegistries {
       () -> new SpringPlatformItem(SPRING_PLATFORM.get(), new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> APERTURE_DISPENSER_ITEM = ITEMS.register("aperture_dispenser",
       () -> new WhitelistRestrictedBlockItem(APERTURE_DISPENSER.get(), new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, BlockItem> HIGH_ENERGY_PELLET_LAUNCHER_ITEM = ITEMS.register("high_energy_pellet_launcher",
+      () -> new WhitelistRestrictedBlockItem(HIGH_ENERGY_PELLET_LAUNCHER.get(), new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, BlockItem> HIGH_ENERGY_PELLET_CATCHER_ITEM = ITEMS.register("high_energy_pellet_catcher",
+      () -> new WhitelistRestrictedBlockItem(HIGH_ENERGY_PELLET_CATCHER.get(), new Item.Properties().stacksTo(16)));
+  public static final DeferredHolder<Item, RadioItem> RADIO_ITEM = ITEMS.register("radio",
+      () -> new RadioItem(new Item.Properties().stacksTo(16)));
   public static final DeferredHolder<Item, BlockItem> MOON_ROCK_ITEM = ITEMS.register("moon_rock", () -> new BlockItem(MOON_ROCK.get(), new Item.Properties()));
 
   public static final DeferredHolder<Block, PortalBlock> PORTAL_BLOCK = BLOCKS.register("block_portal", () -> new PortalBlock(BlockBehaviour.Properties.of()
@@ -125,8 +151,13 @@ public final class PortalGunRegistries {
       BLOCK_ENTITY_TYPES.register("spring_platform", () -> BlockEntityType.Builder.of(SpringPlatformBlockEntity::new, SPRING_PLATFORM.get()).build(null));
   public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ApertureDispenserBlockEntity>> APERTURE_DISPENSER_BLOCK_ENTITY =
       BLOCK_ENTITY_TYPES.register("aperture_dispenser", () -> BlockEntityType.Builder.of(ApertureDispenserBlockEntity::new, APERTURE_DISPENSER.get()).build(null));
+  public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HighEnergyPelletBlockEntity>> HIGH_ENERGY_PELLET_BLOCK_ENTITY =
+      BLOCK_ENTITY_TYPES.register("high_energy_pellet", () -> BlockEntityType.Builder.of(HighEnergyPelletBlockEntity::new,
+          HIGH_ENERGY_PELLET_LAUNCHER.get(), HIGH_ENERGY_PELLET_CATCHER.get()).build(null));
   public static final DeferredHolder<MenuType<?>, MenuType<ApertureDispenserMenu>> APERTURE_DISPENSER_MENU =
       MENU_TYPES.register("aperture_dispenser", () -> new MenuType<>(ApertureDispenserMenu::new, FeatureFlags.VANILLA_SET));
+  public static final DeferredHolder<MenuType<?>, MenuType<HighEnergyPelletCatcherMenu>> HIGH_ENERGY_PELLET_CATCHER_MENU =
+      MENU_TYPES.register("high_energy_pellet_catcher", () -> new MenuType<>(HighEnergyPelletCatcherMenu::new, FeatureFlags.VANILLA_SET));
 
   public static final DeferredHolder<EntityType<?>, EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)
@@ -157,6 +188,21 @@ public final class PortalGunRegistries {
           .updateInterval(1)
           .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "turret_bullet").toString()));
 
+  public static final DeferredHolder<EntityType<?>, EntityType<HighEnergyPelletEntity>> HIGH_ENERGY_PELLET = ENTITY_TYPES.register("high_energy_pellet", () ->
+      EntityType.Builder.<HighEnergyPelletEntity>of(HighEnergyPelletEntity::new, MobCategory.MISC)
+          .noSave()
+          .sized(0.4F, 0.4F)
+          .clientTrackingRange(80)
+          .updateInterval(1)
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "high_energy_pellet").toString()));
+
+  public static final DeferredHolder<EntityType<?>, EntityType<RadioEntity>> RADIO = ENTITY_TYPES.register("radio", () ->
+      EntityType.Builder.<RadioEntity>of(RadioEntity::new, MobCategory.MISC)
+          .sized(0.4F, 0.4F)
+          .clientTrackingRange(64)
+          .updateInterval(2)
+          .build(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "radio").toString()));
+
   public static final DeferredHolder<EntityType<?>, EntityType<TurretLaserSegmentEntity>> TURRET_LASER_SEGMENT =
       ENTITY_TYPES.register("turret_laser_segment", () ->
           EntityType.Builder.<TurretLaserSegmentEntity>of(TurretLaserSegmentEntity::new, MobCategory.MISC)
@@ -184,6 +230,16 @@ public final class PortalGunRegistries {
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_BLUE = registerSound("portalgun.wpn_portal_gun_fire_blue");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_FIRE_RED = registerSound("portalgun.wpn_portal_gun_fire_red");
   public static final DeferredHolder<SoundEvent, SoundEvent> PORTAL_GUN_ACTIVATION = registerSound("portalgun.wpn_portalgun_activation");
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_LAUNCHER_CHARGE = registerSound("hep.launcher_charge", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_PELLET_TRAVEL = registerSound("hep.pellet_travel", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_PELLET_IMPACT = registerSound("hep.pellet_impact", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_RECEIVER_CAPTURE = registerSound("hep.receiver_capture", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_RECEIVER_RELEASE = registerSound("hep.receiver_release", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> HEP_RECEIVER_LOOP = registerSound("hep.receiver_loop", HIGH_ENERGY_PELLET_SOUND_RANGE);
+  public static final DeferredHolder<SoundEvent, SoundEvent> SPRING_PLATFORM_LAUNCH = registerSound("spring_platform.launch", 16.0F);
+  public static final DeferredHolder<SoundEvent, SoundEvent> APERTURE_DISPENSER_HATCH_OPEN = registerSound("aperture_dispenser.hatch_open", 16.0F);
+  public static final DeferredHolder<SoundEvent, SoundEvent> APERTURE_DISPENSER_HATCH_CLOSE = registerSound("aperture_dispenser.hatch_close", 16.0F);
+  public static final DeferredHolder<SoundEvent, SoundEvent> RADIO_LOOP = registerSound("radio.loop", 24.0F);
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_ACTIVE = registerSound("turret.active");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_AUTOSEARCH = registerSound("turret.autosearch");
   public static final DeferredHolder<SoundEvent, SoundEvent> TURRET_COLLIDE = registerSound("turret.collide");
@@ -233,6 +289,10 @@ public final class PortalGunRegistries {
     return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, name)));
   }
 
+  private static DeferredHolder<SoundEvent, SoundEvent> registerSound(String name, float range) {
+    return SOUND_EVENTS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, name), range));
+  }
+
   private static void addCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
     if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
       event.accept(PortalGunItem.createGlobalStack(PORTAL_GUN.get(), "Chell"));
@@ -245,6 +305,9 @@ public final class PortalGunRegistries {
       event.accept(DEFECTIVE_TURRET_ITEM.get());
       event.accept(SPRING_PLATFORM_ITEM.get());
       event.accept(APERTURE_DISPENSER_ITEM.get());
+      event.accept(HIGH_ENERGY_PELLET_LAUNCHER_ITEM.get());
+      event.accept(HIGH_ENERGY_PELLET_CATCHER_ITEM.get());
+      event.accept(RADIO_ITEM.get());
     }
     else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
       event.accept(ENDER_PEARL_DUST.get());

@@ -6,11 +6,15 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import github.meloweh.portalgun.PortalGunMod;
+import github.meloweh.portalgun.client.sound.HighEnergyPelletTravelSound;
 import github.meloweh.portalgun.client.sound.MoonPortalWindSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabStartSound;
 import github.meloweh.portalgun.client.sound.PortalGunGrabSound;
+import github.meloweh.portalgun.client.sound.RadioLoopSound;
 import github.meloweh.portalgun.config.PortalGunConfig;
+import github.meloweh.portalgun.entity.HighEnergyPelletEntity;
 import github.meloweh.portalgun.entity.PortalGunPortal;
+import github.meloweh.portalgun.entity.RadioEntity;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.server.PortalLinkManager;
@@ -31,6 +35,8 @@ public final class PortalGunClientNetworkEvents {
   private static final Map<Integer, PortalGunGrabSound> GRAB_LOOP_SOUNDS = new HashMap<>();
   private static final Set<Integer> ACTIVE_GRAB_SOUND_PLAYERS = new HashSet<>();
   private static final Map<Integer, MoonPortalWindSound> MOON_PORTAL_WIND_LOOPS = new HashMap<>();
+  private static final Map<Integer, HighEnergyPelletTravelSound> HIGH_ENERGY_PELLET_TRAVEL_LOOPS = new HashMap<>();
+  private static final Map<Integer, RadioLoopSound> RADIO_LOOPS = new HashMap<>();
   private static boolean equipSoundStateInitialized;
   private static boolean wasHoldingPortalGun;
 
@@ -42,6 +48,8 @@ public final class PortalGunClientNetworkEvents {
     PortalLinkManager.clearClient();
     stopGrabSounds();
     stopMoonPortalWindLoops();
+    stopHighEnergyPelletTravelLoops();
+    stopRadioLoops();
     resetEquipSoundState();
   }
 
@@ -52,11 +60,15 @@ public final class PortalGunClientNetworkEvents {
       PortalLinkManager.tickPortalCollisionMonitoring(minecraft.level, minecraft.player);
       tickGrabSounds(minecraft);
       tickMoonPortalWindLoops(minecraft);
+      tickHighEnergyPelletTravelLoops(minecraft);
+      tickRadioLoops(minecraft);
       tickPortalGunEquipSound(minecraft);
     }
     else {
       stopGrabSounds();
       stopMoonPortalWindLoops();
+      stopHighEnergyPelletTravelLoops();
+      stopRadioLoops();
       resetEquipSoundState();
     }
   }
@@ -144,6 +156,65 @@ public final class PortalGunClientNetworkEvents {
       sound.stopSound();
     }
     MOON_PORTAL_WIND_LOOPS.clear();
+  }
+
+  private static void tickHighEnergyPelletTravelLoops(Minecraft minecraft) {
+    Iterator<Map.Entry<Integer, HighEnergyPelletTravelSound>> iterator = HIGH_ENERGY_PELLET_TRAVEL_LOOPS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      Map.Entry<Integer, HighEnergyPelletTravelSound> entry = iterator.next();
+      Entity entity = minecraft.level.getEntity(entry.getKey());
+      if (entry.getValue().isStopped() || !(entity instanceof HighEnergyPelletEntity pellet)
+          || !HighEnergyPelletTravelSound.shouldPlayFor(pellet)) {
+        entry.getValue().stopSound();
+        iterator.remove();
+      }
+    }
+
+    for (Entity entity : minecraft.level.entitiesForRendering()) {
+      if (entity instanceof HighEnergyPelletEntity pellet
+          && HighEnergyPelletTravelSound.shouldPlayFor(pellet)
+          && !HIGH_ENERGY_PELLET_TRAVEL_LOOPS.containsKey(pellet.getId())) {
+        HighEnergyPelletTravelSound sound = new HighEnergyPelletTravelSound(pellet);
+        HIGH_ENERGY_PELLET_TRAVEL_LOOPS.put(pellet.getId(), sound);
+        minecraft.getSoundManager().play(sound);
+      }
+    }
+  }
+
+  private static void stopHighEnergyPelletTravelLoops() {
+    for (HighEnergyPelletTravelSound sound : HIGH_ENERGY_PELLET_TRAVEL_LOOPS.values()) {
+      sound.stopSound();
+    }
+    HIGH_ENERGY_PELLET_TRAVEL_LOOPS.clear();
+  }
+
+  private static void tickRadioLoops(Minecraft minecraft) {
+    Iterator<Map.Entry<Integer, RadioLoopSound>> iterator = RADIO_LOOPS.entrySet().iterator();
+    while (iterator.hasNext()) {
+      Map.Entry<Integer, RadioLoopSound> entry = iterator.next();
+      Entity entity = minecraft.level.getEntity(entry.getKey());
+      if (entry.getValue().isStopped() || !(entity instanceof RadioEntity radio) || !RadioLoopSound.shouldPlayFor(radio)) {
+        entry.getValue().stopSound();
+        iterator.remove();
+      }
+    }
+
+    for (Entity entity : minecraft.level.entitiesForRendering()) {
+      if (entity instanceof RadioEntity radio
+          && RadioLoopSound.shouldPlayFor(radio)
+          && !RADIO_LOOPS.containsKey(radio.getId())) {
+        RadioLoopSound sound = new RadioLoopSound(radio);
+        RADIO_LOOPS.put(radio.getId(), sound);
+        minecraft.getSoundManager().play(sound);
+      }
+    }
+  }
+
+  private static void stopRadioLoops() {
+    for (RadioLoopSound sound : RADIO_LOOPS.values()) {
+      sound.stopSound();
+    }
+    RADIO_LOOPS.clear();
   }
 
   private static void tickPortalGunEquipSound(Minecraft minecraft) {

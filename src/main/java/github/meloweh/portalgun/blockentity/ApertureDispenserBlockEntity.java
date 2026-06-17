@@ -15,11 +15,16 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -59,6 +64,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private boolean pendingManualRelease;
   private boolean deliveryCycleInProgress;
   private boolean deferredPowerOff;
+  private boolean trackLandedBlocks = true;
   private int respawnCooldownTicks = DEFAULT_RESPAWN_COOLDOWN_TICKS;
   private int cooldownRemaining;
   private int reloadTicksRemaining;
@@ -71,6 +77,9 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private long hatchAnimationStartGameTime = Long.MIN_VALUE;
   private boolean hatchTargetOpen;
   private UUID trackedPayloadUuid;
+  private BlockPos trackedPayloadBlockPos;
+  private ResourceKey<Level> trackedPayloadBlockDimension;
+  private BlockState trackedPayloadBlockState = Blocks.AIR.defaultBlockState();
   private UUID ownerUuid;
   private String ownerName = "";
   private final ContainerData settingsData = new ContainerData() {
@@ -79,6 +88,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return switch (index) {
         case 0 -> autoRespawn ? 1 : 0;
         case 1 -> respawnCooldownTicks;
+        case 2 -> trackLandedBlocks ? 1 : 0;
         default -> 0;
       };
     }
@@ -88,6 +98,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       switch (index) {
         case 0 -> setAutoRespawn(value != 0);
         case 1 -> setRespawnCooldownTicks(value);
+        case 2 -> setTrackLandedBlocks(value != 0);
         default -> {
         }
       }
@@ -95,7 +106,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     public int getCount() {
-      return 2;
+      return 3;
     }
   };
 
@@ -127,6 +138,16 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     if (this.respawnCooldownTicks != clamped) {
       this.respawnCooldownTicks = clamped;
       cooldownRemaining = Math.min(cooldownRemaining, clamped);
+      setChanged();
+    }
+  }
+
+  public void setTrackLandedBlocks(boolean trackLandedBlocks) {
+    if (this.trackLandedBlocks != trackLandedBlocks) {
+      this.trackLandedBlocks = trackLandedBlocks;
+      if (!trackLandedBlocks) {
+        clearTrackedLandedBlock();
+      }
       setChanged();
     }
   }
@@ -220,10 +241,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       startHatchClosing();
     }
 
-    if (trackedPayloadUuid != null && isTrackedPayloadGone(serverLevel)) {
-      trackedPayloadUuid = null;
-      setChanged();
-    }
+    updateTrackedPayload(serverLevel);
 
     boolean powered = isPowered(state);
     if (cooldownRemaining > 0 && powered && --cooldownRemaining == 0) {
@@ -254,7 +272,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       blockedReleaseTicks--;
     }
 
-    if (redstonePowered && loaded && (pendingManualRelease || autoRespawn && trackedPayloadUuid == null) && blockedReleaseTicks <= 0) {
+    if (redstonePowered && loaded && (pendingManualRelease || autoRespawn && !hasTrackedPayload()) && blockedReleaseTicks <= 0) {
       beginReleaseLoadedPayload();
       return;
     }
@@ -366,8 +384,13 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return;
     }
 
+    BlockState releasedBlockState = payload instanceof FallingBlockEntity ? payloadBlockStateFor(displayStack) : Blocks.AIR.defaultBlockState();
     consumeLoadedPayloadSource();
     trackedPayloadUuid = payload.getUUID();
+    clearTrackedLandedBlock();
+    if (trackLandedBlocks && payload instanceof FallingBlockEntity fallingBlock && !releasedBlockState.isAir()) {
+      rememberTrackedFallingBlock(fallingBlock, releasedBlockState);
+    }
     displayStack = ItemStack.EMPTY;
     displaySlot = -1;
     loaded = false;
@@ -412,14 +435,9 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   }
 
   private FallingBlockEntity createReleasedBlock(ServerLevel serverLevel, BlockItem blockItem, ItemStack payloadStack) {
-    Block block = blockItem.getBlock();
-    if (block == Blocks.AIR) {
+    BlockState state = payloadBlockStateFor(payloadStack);
+    if (state.isAir()) {
       return null;
-    }
-
-    BlockState state = orientPayloadBlockState(block.defaultBlockState(), getReleaseFacing());
-    if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
-      state = state.setValue(BlockStateProperties.WATERLOGGED, false);
     }
 
     double x = worldPosition.getX() + 0.5D;
@@ -448,6 +466,23 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     return fallingBlock;
   }
 
+  private BlockState payloadBlockStateFor(ItemStack payloadStack) {
+    if (!(payloadStack.getItem() instanceof BlockItem blockItem)) {
+      return Blocks.AIR.defaultBlockState();
+    }
+
+    Block block = blockItem.getBlock();
+    if (block == Blocks.AIR) {
+      return Blocks.AIR.defaultBlockState();
+    }
+
+    BlockState state = orientPayloadBlockState(block.defaultBlockState(), getReleaseFacing());
+    if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+      state = state.setValue(BlockStateProperties.WATERLOGGED, false);
+    }
+    return state;
+  }
+
   public Direction getReleaseFacing() {
     BlockState state = getBlockState();
     if (state.hasProperty(ApertureDispenserBlock.FACING)) {
@@ -470,12 +505,78 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     return state;
   }
 
-  private boolean isTrackedPayloadGone(ServerLevel serverLevel) {
+  private void updateTrackedPayload(ServerLevel serverLevel) {
+    if (trackedPayloadUuid == null) {
+      if (trackedPayloadBlockPos != null && isTrackedLandedBlockGone(serverLevel)) {
+        clearTrackedLandedBlock();
+        setChanged();
+      }
+      return;
+    }
+
     Entity tracked = findTrackedPayload(serverLevel);
-    if (tracked == null || tracked.isRemoved() || !tracked.isAlive()) {
+    if (tracked instanceof FallingBlockEntity fallingBlock && trackLandedBlocks) {
+      rememberTrackedFallingBlock(fallingBlock, trackedPayloadBlockState);
+      return;
+    }
+
+    if (tracked instanceof TurretEntity turret && turret.getTurretState() == TurretState.TIPPED) {
+      clearTrackedPayload();
+      setChanged();
+      return;
+    }
+
+    if (tracked != null && !tracked.isRemoved() && tracked.isAlive()) {
+      return;
+    }
+
+    if (trackLandedBlocks && trackedPayloadBlockPos != null && !isTrackedLandedBlockGone(serverLevel)) {
+      trackedPayloadUuid = null;
+      setChanged();
+      return;
+    }
+
+    clearTrackedPayload();
+    setChanged();
+  }
+
+  private boolean hasTrackedPayload() {
+    return trackedPayloadUuid != null || trackedPayloadBlockPos != null;
+  }
+
+  private void rememberTrackedFallingBlock(FallingBlockEntity fallingBlock, BlockState expectedState) {
+    if (!trackLandedBlocks || expectedState == null || expectedState.isAir()) {
+      return;
+    }
+
+    trackedPayloadBlockPos = fallingBlock.blockPosition().immutable();
+    trackedPayloadBlockDimension = fallingBlock.level().dimension();
+    trackedPayloadBlockState = expectedState;
+  }
+
+  private boolean isTrackedLandedBlockGone(ServerLevel serverLevel) {
+    if (trackedPayloadBlockPos == null || trackedPayloadBlockDimension == null || trackedPayloadBlockState.isAir()) {
       return true;
     }
-    return tracked instanceof TurretEntity turret && turret.getTurretState() == TurretState.TIPPED;
+
+    ServerLevel landingLevel = serverLevel.getServer().getLevel(trackedPayloadBlockDimension);
+    if (landingLevel == null || !landingLevel.isLoaded(trackedPayloadBlockPos)) {
+      return false;
+    }
+
+    BlockState current = landingLevel.getBlockState(trackedPayloadBlockPos);
+    return !current.is(trackedPayloadBlockState.getBlock());
+  }
+
+  private void clearTrackedPayload() {
+    trackedPayloadUuid = null;
+    clearTrackedLandedBlock();
+  }
+
+  private void clearTrackedLandedBlock() {
+    trackedPayloadBlockPos = null;
+    trackedPayloadBlockDimension = null;
+    trackedPayloadBlockState = Blocks.AIR.defaultBlockState();
   }
 
   private Entity findTrackedPayload(ServerLevel serverLevel) {
@@ -657,6 +758,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     hatchTargetOpen = true;
     hatchAnimationStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
     setOpenState(true);
+    playDispenserSound(PortalGunRegistries.APERTURE_DISPENSER_HATCH_OPEN.get(), 0.55F, 1.0F);
   }
 
   private void startHatchClosing() {
@@ -667,6 +769,13 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     hatchTargetOpen = false;
     hatchAnimationStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
     setOpenState(false);
+    playDispenserSound(PortalGunRegistries.APERTURE_DISPENSER_HATCH_CLOSE.get(), 0.55F, 1.0F);
+  }
+
+  private void playDispenserSound(SoundEvent sound, float volume, float pitch) {
+    if (level instanceof ServerLevel serverLevel) {
+      serverLevel.playSound(null, worldPosition, sound, SoundSource.BLOCKS, volume, pitch);
+    }
   }
 
   private void setOpenState(boolean open) {
@@ -730,6 +839,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
     ContainerHelper.loadAllItems(tag, items, registries);
     autoRespawn = tag.contains("autoRespawn") && tag.getBoolean("autoRespawn");
+    trackLandedBlocks = !tag.contains("trackLandedBlocks") || tag.getBoolean("trackLandedBlocks");
     respawnCooldownTicks = tag.contains("respawnCooldownTicks")
         ? Math.max(0, tag.getInt("respawnCooldownTicks"))
         : DEFAULT_RESPAWN_COOLDOWN_TICKS;
@@ -750,6 +860,18 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
         ? ItemStack.parse(registries, tag.getCompound("displayStack")).orElse(ItemStack.EMPTY)
         : ItemStack.EMPTY;
     trackedPayloadUuid = tag.hasUUID("trackedPayloadUuid") ? tag.getUUID("trackedPayloadUuid") : null;
+    if (tag.contains("trackedPayloadBlockPos")) {
+      trackedPayloadBlockPos = BlockPos.of(tag.getLong("trackedPayloadBlockPos"));
+      trackedPayloadBlockDimension = tag.contains("trackedPayloadBlockDimension")
+          ? ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(tag.getString("trackedPayloadBlockDimension")))
+          : Level.OVERWORLD;
+      trackedPayloadBlockState = tag.contains("trackedPayloadBlockState")
+          ? NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), tag.getCompound("trackedPayloadBlockState"))
+          : Blocks.AIR.defaultBlockState();
+    }
+    else {
+      clearTrackedLandedBlock();
+    }
     ownerUuid = tag.hasUUID("ownerUuid") ? tag.getUUID("ownerUuid") : null;
     ownerName = tag.getString("ownerName");
   }
@@ -759,6 +881,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     super.saveAdditional(tag, registries);
     ContainerHelper.saveAllItems(tag, items, registries);
     tag.putBoolean("autoRespawn", autoRespawn);
+    tag.putBoolean("trackLandedBlocks", trackLandedBlocks);
     tag.putInt("respawnCooldownTicks", respawnCooldownTicks);
     tag.putInt("cooldownRemaining", cooldownRemaining);
     tag.putInt("reloadTicksRemaining", reloadTicksRemaining);
@@ -778,6 +901,11 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     }
     if (trackedPayloadUuid != null) {
       tag.putUUID("trackedPayloadUuid", trackedPayloadUuid);
+    }
+    if (trackedPayloadBlockPos != null && trackedPayloadBlockDimension != null && !trackedPayloadBlockState.isAir()) {
+      tag.putLong("trackedPayloadBlockPos", trackedPayloadBlockPos.asLong());
+      tag.putString("trackedPayloadBlockDimension", trackedPayloadBlockDimension.location().toString());
+      tag.put("trackedPayloadBlockState", NbtUtils.writeBlockState(trackedPayloadBlockState));
     }
     if (ownerUuid != null) {
       tag.putUUID("ownerUuid", ownerUuid);

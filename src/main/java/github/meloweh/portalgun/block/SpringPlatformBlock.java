@@ -4,11 +4,11 @@ import com.mojang.serialization.MapCodec;
 import github.meloweh.portalgun.blockentity.SpringPlatformBlockEntity;
 import github.meloweh.portalgun.entity.PortalProjectile;
 import github.meloweh.portalgun.entity.TurretBulletEntity;
+import github.meloweh.portalgun.registry.PortalGunRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -220,7 +220,7 @@ public class SpringPlatformBlock extends BaseEntityBlock {
     if (entity instanceof ServerPlayer player) {
       player.connection.send(new ClientboundSetEntityMotionPacket(player));
     }
-    level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.45F, 1.2F);
+    level.playSound(null, pos, PortalGunRegistries.SPRING_PLATFORM_LAUNCH.get(), SoundSource.BLOCKS, 0.55F, 1.0F);
   }
 
   private static void triggerLaunchAnimation(BlockState state, Level level, BlockPos pos) {

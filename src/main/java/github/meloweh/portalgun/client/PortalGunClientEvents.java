@@ -2,17 +2,21 @@ package github.meloweh.portalgun.client;
 
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.input.PortalGunKeyMappings;
+import github.meloweh.portalgun.client.model.RadioModel;
 import github.meloweh.portalgun.client.model.TurretModel;
 import github.meloweh.portalgun.client.render.ApertureDispenserBlockEntityRenderer;
+import github.meloweh.portalgun.client.render.HighEnergyPelletRenderer;
 import github.meloweh.portalgun.client.render.MoonDimensionEffects;
 import github.meloweh.portalgun.client.render.PortalBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
 import github.meloweh.portalgun.client.render.PortalProjectileRenderer;
+import github.meloweh.portalgun.client.render.RadioRenderer;
 import github.meloweh.portalgun.client.render.SpringPlatformBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.TurretBulletRenderer;
 import github.meloweh.portalgun.client.render.TurretLaserSegmentRenderer;
 import github.meloweh.portalgun.client.render.TurretRenderer;
 import github.meloweh.portalgun.client.screen.ApertureDispenserScreen;
+import github.meloweh.portalgun.client.screen.HighEnergyPelletCatcherScreen;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -36,6 +40,8 @@ public final class PortalGunClientEvents {
     event.registerEntityRenderer(PortalGunRegistries.PORTAL_GUN_PORTAL.get(), PortalGunPortalRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.SENTRY_TURRET.get(), TurretRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_BULLET.get(), TurretBulletRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.HIGH_ENERGY_PELLET.get(), HighEnergyPelletRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.RADIO.get(), RadioRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_LASER_SEGMENT.get(), TurretLaserSegmentRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.SPRING_PLATFORM_BLOCK_ENTITY.get(), SpringPlatformBlockEntityRenderer::new);
@@ -45,6 +51,7 @@ public final class PortalGunClientEvents {
   @SubscribeEvent
   public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
     event.registerLayerDefinition(TurretModel.LAYER, TurretModel::createBodyLayer);
+    event.registerLayerDefinition(RadioModel.LAYER, RadioModel::createBodyLayer);
   }
 
   @SubscribeEvent
@@ -57,6 +64,7 @@ public final class PortalGunClientEvents {
   @SubscribeEvent
   public static void registerMenuScreens(RegisterMenuScreensEvent event) {
     event.register(PortalGunRegistries.APERTURE_DISPENSER_MENU.get(), ApertureDispenserScreen::new);
+    event.register(PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER_MENU.get(), HighEnergyPelletCatcherScreen::new);
   }
 
   @SubscribeEvent
@@ -69,6 +77,8 @@ public final class PortalGunClientEvents {
     event.enqueueWork(() -> {
       ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.PORTAL_BLOCK.get(), RenderType.translucent());
       ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.APERTURE_DISPENSER.get(), RenderType.cutout());
+      ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.HIGH_ENERGY_PELLET_LAUNCHER.get(), RenderType.cutout());
+      ItemBlockRenderTypes.setRenderLayer(PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER.get(), RenderType.cutout());
     });
   }
 }
