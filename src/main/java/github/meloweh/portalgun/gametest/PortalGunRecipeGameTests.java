@@ -2,6 +2,7 @@ package github.meloweh.portalgun.gametest;
 
 import java.util.List;
 import github.meloweh.portalgun.PortalGunMod;
+import github.meloweh.portalgun.item.WhitelistRestrictedBlockItem;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import net.minecraft.gametest.framework.GameTest;
@@ -52,6 +53,24 @@ public final class PortalGunRecipeGameTests {
         Items.IRON_INGOT, Items.REDSTONE, Items.IRON_INGOT), PortalGunRegistries.APERTURE_DISPENSER_ITEM.get());
     helper.assertTrue(PortalGunWhitelistMode.isPortalGunModRecipe(dispenserRecipe, helper.getLevel().registryAccess()),
         "Aperture dispenser recipe must be handled by whitelist-mode recipe filtering");
+
+    RecipeHolder<?> pelletLauncherRecipe = assertCrafts(helper, "high_energy_pellet_launcher", grid(
+        Items.QUARTZ_BLOCK, Items.GLASS, Items.QUARTZ_BLOCK,
+        Items.QUARTZ_BLOCK, Items.REDSTONE_BLOCK, Items.QUARTZ_BLOCK,
+        Items.OBSIDIAN, Items.OBSIDIAN, Items.OBSIDIAN), PortalGunRegistries.HIGH_ENERGY_PELLET_LAUNCHER_ITEM.get());
+    helper.assertTrue(PortalGunWhitelistMode.isPortalGunModRecipe(pelletLauncherRecipe, helper.getLevel().registryAccess()),
+        "High energy pellet launcher recipe must be handled by whitelist-mode recipe filtering");
+    helper.assertTrue(PortalGunRegistries.HIGH_ENERGY_PELLET_LAUNCHER_ITEM.get() instanceof WhitelistRestrictedBlockItem,
+        "High energy pellet launcher item must use whitelist-mode placement restrictions");
+
+    RecipeHolder<?> pelletCatcherRecipe = assertCrafts(helper, "high_energy_pellet_catcher", grid(
+        Items.OBSIDIAN, null, Items.OBSIDIAN,
+        Items.OBSIDIAN, Items.DIAMOND, Items.OBSIDIAN,
+        Items.OBSIDIAN, Items.QUARTZ_BLOCK, Items.OBSIDIAN), PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER_ITEM.get());
+    helper.assertTrue(PortalGunWhitelistMode.isPortalGunModRecipe(pelletCatcherRecipe, helper.getLevel().registryAccess()),
+        "High energy pellet catcher recipe must be handled by whitelist-mode recipe filtering");
+    helper.assertTrue(PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER_ITEM.get() instanceof WhitelistRestrictedBlockItem,
+        "High energy pellet catcher item must use whitelist-mode placement restrictions");
 
     ItemStack longFallBoots = new ItemStack(PortalGunRegistries.LONG_FALL_BOOTS.get());
     helper.assertTrue(!longFallBoots.isDamageableItem(), "Long Fall Boots must be indestructible");

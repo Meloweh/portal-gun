@@ -113,6 +113,64 @@
     ],
     "subtitle": "subtitles.portalgun.portalgun.equip"
   },
+  "hep.launcher_charge": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/launcher_charge",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.launcher_charge"
+  },
+  "hep.pellet_travel": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/pellet_travel",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.pellet_travel"
+  },
+  "hep.pellet_impact": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/pellet_impact_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "portalgun:hep/pellet_impact_2",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.pellet_impact"
+  },
+  "hep.receiver_capture": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/receiver_capture",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.receiver_capture"
+  },
+  "hep.receiver_release": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/receiver_release",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.receiver_release"
+  },
+  "hep.receiver_loop": {
+    "sounds": [
+      {
+        "name": "portalgun:hep/receiver_loop",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.portalgun.hep.receiver_loop"
+  },
   "turret.active": {
     "sounds": [
       "portalgun:turret/floor/turret_active_1",
