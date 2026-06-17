@@ -2,6 +2,7 @@ package github.meloweh.portalgun.client;
 
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.input.PortalGunKeyMappings;
+import github.meloweh.portalgun.client.model.RadioModel;
 import github.meloweh.portalgun.client.model.TurretModel;
 import github.meloweh.portalgun.client.render.ApertureDispenserBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.HighEnergyPelletRenderer;
@@ -9,6 +10,7 @@ import github.meloweh.portalgun.client.render.MoonDimensionEffects;
 import github.meloweh.portalgun.client.render.PortalBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.PortalGunPortalRenderer;
 import github.meloweh.portalgun.client.render.PortalProjectileRenderer;
+import github.meloweh.portalgun.client.render.RadioRenderer;
 import github.meloweh.portalgun.client.render.SpringPlatformBlockEntityRenderer;
 import github.meloweh.portalgun.client.render.TurretBulletRenderer;
 import github.meloweh.portalgun.client.render.TurretLaserSegmentRenderer;
@@ -39,6 +41,7 @@ public final class PortalGunClientEvents {
     event.registerEntityRenderer(PortalGunRegistries.SENTRY_TURRET.get(), TurretRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_BULLET.get(), TurretBulletRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.HIGH_ENERGY_PELLET.get(), HighEnergyPelletRenderer::new);
+    event.registerEntityRenderer(PortalGunRegistries.RADIO.get(), RadioRenderer::new);
     event.registerEntityRenderer(PortalGunRegistries.TURRET_LASER_SEGMENT.get(), TurretLaserSegmentRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.PORTAL_BLOCK_ENTITY.get(), PortalBlockEntityRenderer::new);
     event.registerBlockEntityRenderer(PortalGunRegistries.SPRING_PLATFORM_BLOCK_ENTITY.get(), SpringPlatformBlockEntityRenderer::new);
@@ -48,6 +51,7 @@ public final class PortalGunClientEvents {
   @SubscribeEvent
   public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
     event.registerLayerDefinition(TurretModel.LAYER, TurretModel::createBodyLayer);
+    event.registerLayerDefinition(RadioModel.LAYER, RadioModel::createBodyLayer);
   }
 
   @SubscribeEvent

@@ -65,7 +65,7 @@ public final class PortalGunRecipeGameTests {
 
     RecipeHolder<?> pelletCatcherRecipe = assertCrafts(helper, "high_energy_pellet_catcher", grid(
         Items.OBSIDIAN, null, Items.OBSIDIAN,
-        Items.OBSIDIAN, Items.DIAMOND, Items.OBSIDIAN,
+        Items.QUARTZ_BLOCK, Items.DIAMOND, Items.QUARTZ_BLOCK,
         Items.OBSIDIAN, Items.QUARTZ_BLOCK, Items.OBSIDIAN), PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER_ITEM.get());
     helper.assertTrue(PortalGunWhitelistMode.isPortalGunModRecipe(pelletCatcherRecipe, helper.getLevel().registryAccess()),
         "High energy pellet catcher recipe must be handled by whitelist-mode recipe filtering");
