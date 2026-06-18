@@ -29,6 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
@@ -604,6 +605,32 @@ public final class PortalLinkManager {
     return teleportEntityThroughLinkedPortal(entity, true, ignoredPortalKey);
   }
 
+  public static boolean tryTeleportMovingProjectileThroughLinkedPortal(Entity entity, HitResult vanillaHit) {
+    return teleportMovingProjectileThroughLinkedPortal(entity, vanillaHit) != null;
+  }
+
+  public static PortalTeleportResult teleportMovingProjectileThroughLinkedPortal(Entity entity, HitResult vanillaHit) {
+    if (entity.level().isClientSide() || !canTriggerPortal(entity) || entity.isOnPortalCooldown()) {
+      return null;
+    }
+    Integer lastPortalTick = LAST_PORTAL_TICKS.get(entity);
+    if (lastPortalTick != null && entity.tickCount - lastPortalTick < TELEPORT_COOLDOWN_TICKS) {
+      return null;
+    }
+
+    Vec3 movement = entity.getDeltaMovement();
+    if (movement.lengthSqr() < 1.0E-7D) {
+      return null;
+    }
+
+    Vec3 from = entity.position();
+    PortalCrossing crossing = findFirstPortalCrossing(entity.level(), from, from.add(movement), null);
+    if (crossing == null || !isPortalCrossingBeforeHit(from, crossing, vanillaHit)) {
+      return null;
+    }
+    return teleportMovingProjectileThroughPortal(entity, crossing, movement);
+  }
+
   private static PortalTeleportResult teleportEntityThroughLinkedPortal(Entity entity, boolean allowGrabbedBlock, String ignoredPortalKey) {
     if (entity.level().isClientSide() || !canTriggerPortal(entity)) {
       return null;
@@ -636,6 +663,62 @@ public final class PortalLinkManager {
       }
     }
     return null;
+  }
+
+  private static PortalTeleportResult teleportMovingProjectileThroughPortal(Entity entity, PortalCrossing crossing, Vec3 movement) {
+    if (!(entity.level() instanceof ServerLevel sourceLevel)) {
+      return null;
+    }
+    ServerLevel destinationLevel = sourceLevel.getServer().getLevel(crossing.destination().dimension());
+    if (destinationLevel == null) {
+      return null;
+    }
+
+    PortalTransform transform = PortalTransform.between(crossing.source(), crossing.destination());
+    Vec3 transformedMovement = transform.transformVector(movement);
+    Vec3 transformedHit = transform.transformPoint(crossing.hitPosition());
+    Vec3 exitDirection = transformedMovement.lengthSqr() > 1.0E-7D
+        ? transformedMovement.normalize()
+        : PortalGeometry.directionVector(crossing.destination().facing());
+    Vec3 remainingMovement = transformedMovement.scale(Math.max(0.0D, 1.0D - Mth.clamp(crossing.fraction(), 0.0D, 1.0D)));
+    Vec3 target = transformedHit.add(exitDirection.scale(0.05D)).add(remainingMovement);
+
+    Entity teleportedEntity = entity;
+    if (crossing.destination().dimension().equals(entity.level().dimension())) {
+      entity.teleportTo(target.x, target.y, target.z);
+    }
+    else {
+      teleportedEntity = ServerTeleportationManager.teleportRegularEntityTo(entity, crossing.destination().dimension(), target);
+    }
+
+    teleportedEntity.setDeltaMovement(transformedMovement);
+    alignEntityToMotion(teleportedEntity, transformedMovement);
+    teleportedEntity.resetFallDistance();
+    teleportedEntity.setPortalCooldown(TELEPORT_COOLDOWN_TICKS);
+    LAST_PORTAL_TICKS.put(teleportedEntity, teleportedEntity.tickCount);
+    teleportedEntity.hasImpulse = true;
+    monitorEntity(teleportedEntity, crossing.destination());
+
+    playPortalExitSound(destinationLevel, target);
+    return new PortalTeleportResult(teleportedEntity, crossing.source(), crossing.destination());
+  }
+
+  private static boolean isPortalCrossingBeforeHit(Vec3 from, PortalCrossing crossing, HitResult hit) {
+    return hit == null || hit.getType() == HitResult.Type.MISS
+        || crossing.hitPosition().distanceToSqr(from) <= hit.getLocation().distanceToSqr(from) + 1.0E-6D;
+  }
+
+  private static void alignEntityToMotion(Entity entity, Vec3 movement) {
+    if (movement.lengthSqr() < 1.0E-7D) {
+      return;
+    }
+    double horizontal = movement.horizontalDistance();
+    float yaw = (float)(Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG);
+    float pitch = (float)(Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG);
+    entity.setYRot(yaw);
+    entity.setXRot(pitch);
+    entity.yRotO = yaw;
+    entity.xRotO = pitch;
   }
 
   public static boolean shouldPreventFallingBlockLandingInPortal(Entity entity) {

@@ -4,13 +4,17 @@
   "package": "github.meloweh.portalgun.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractArrowPortalTeleportMixin",
+    "AbstractHurtingProjectilePortalTeleportMixin",
     "BlockCollisionsMixin",
     "CraftingMenuMixin",
     "FallingBlockEntityAccessor",
     "FallingBlockEntityMixin",
     "FlowingFluidMixin",
+    "LlamaSpitPortalTeleportMixin",
     "MoonGravityMixin",
-    "SlotMixin"
+    "SlotMixin",
+    "ThrowableProjectilePortalTeleportMixin"
   ],
   "client": [
     "FallingBlockRendererMixin",
