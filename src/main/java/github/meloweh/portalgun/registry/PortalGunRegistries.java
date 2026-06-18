@@ -28,6 +28,7 @@ import github.meloweh.portalgun.item.TurretItem;
 import github.meloweh.portalgun.item.WhitelistRestrictedBlockItem;
 import github.meloweh.portalgun.menu.ApertureDispenserMenu;
 import github.meloweh.portalgun.menu.HighEnergyPelletCatcherMenu;
+import github.meloweh.portalgun.menu.SpringPlatformMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -158,6 +159,8 @@ public final class PortalGunRegistries {
       MENU_TYPES.register("aperture_dispenser", () -> new MenuType<>(ApertureDispenserMenu::new, FeatureFlags.VANILLA_SET));
   public static final DeferredHolder<MenuType<?>, MenuType<HighEnergyPelletCatcherMenu>> HIGH_ENERGY_PELLET_CATCHER_MENU =
       MENU_TYPES.register("high_energy_pellet_catcher", () -> new MenuType<>(HighEnergyPelletCatcherMenu::new, FeatureFlags.VANILLA_SET));
+  public static final DeferredHolder<MenuType<?>, MenuType<SpringPlatformMenu>> SPRING_PLATFORM_MENU =
+      MENU_TYPES.register("spring_platform", () -> new MenuType<>(SpringPlatformMenu::new, FeatureFlags.VANILLA_SET));
 
   public static final DeferredHolder<EntityType<?>, EntityType<PortalProjectile>> PORTAL_PROJECTILE = ENTITY_TYPES.register("portal_projectile", () ->
       EntityType.Builder.<PortalProjectile>of(PortalProjectile::new, MobCategory.MISC)

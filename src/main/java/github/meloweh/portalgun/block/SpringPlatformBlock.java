@@ -10,7 +10,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -25,6 +27,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -39,9 +42,8 @@ public class SpringPlatformBlock extends BaseEntityBlock {
   public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
   private static final String LAUNCH_COOLDOWN_TAG = "portalgunSpringPlatformCooldown";
   private static final int LAUNCH_COOLDOWN_TICKS = 10;
-  private static final double HORIZONTAL_STRENGTH = 1.5D;
-  private static final double VERTICAL_STRENGTH = 1.5D;
-  private static final double WALL_UPWARD_BIAS = 1.5D;
+  private static final double DEFAULT_HORIZONTAL_STRENGTH = SpringPlatformBlockEntity.DEFAULT_HORIZONTAL_STRENGTH_CENTI / 100.0D;
+  private static final double DEFAULT_VERTICAL_STRENGTH = SpringPlatformBlockEntity.DEFAULT_VERTICAL_STRENGTH_CENTI / 100.0D;
   private static final VoxelShape UP_SHAPE = box(0.0D, 0.0D, 0.0D, 16.0D, 2.0D, 16.0D);
   private static final VoxelShape DOWN_SHAPE = box(0.0D, 14.0D, 0.0D, 16.0D, 16.0D, 16.0D);
   private static final VoxelShape NORTH_SHAPE = box(0.0D, 0.0D, 14.0D, 16.0D, 16.0D, 16.0D);
@@ -196,6 +198,20 @@ public class SpringPlatformBlock extends BaseEntityBlock {
     super.stepOn(level, pos, state, entity);
   }
 
+  @Override
+  protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    if (level.isClientSide()) {
+      return InteractionResult.SUCCESS;
+    }
+
+    SpringPlatformBlockEntity settings = settingsBlockEntity(level, pos, state);
+    if (settings != null) {
+      player.openMenu(settings);
+      return InteractionResult.CONSUME;
+    }
+    return InteractionResult.PASS;
+  }
+
   private static void launchEntity(BlockState state, Level level, BlockPos pos, Entity entity) {
     if (level.isClientSide() || entity instanceof PortalProjectile || entity instanceof TurretBulletEntity || entity.isSpectator()) {
       return;
@@ -206,7 +222,7 @@ public class SpringPlatformBlock extends BaseEntityBlock {
       return;
     }
 
-    Vec3 launch = launchVector(state);
+    Vec3 launch = launchVector(state, level, pos);
     if (launch.lengthSqr() < 1.0E-7D) {
       return;
     }
@@ -236,14 +252,37 @@ public class SpringPlatformBlock extends BaseEntityBlock {
     }
   }
 
-  private static Vec3 launchVector(BlockState state) {
+  private static Vec3 launchVector(BlockState state, Level level, BlockPos pos) {
     Direction facing = state.getValue(FACING);
+    SpringPlatformBlockEntity settings = settingsBlockEntity(level, pos, state);
+    double horizontalStrength = settings == null ? DEFAULT_HORIZONTAL_STRENGTH : settings.getHorizontalLaunchStrength();
+    double verticalStrength = settings == null ? DEFAULT_VERTICAL_STRENGTH : settings.getVerticalLaunchStrength();
     if (facing.getAxis().isVertical()) {
       Direction launchDirection = state.getValue(LAUNCH_DIRECTION);
-      return new Vec3(launchDirection.getStepX() * HORIZONTAL_STRENGTH, facing.getStepY() * VERTICAL_STRENGTH,
-          launchDirection.getStepZ() * HORIZONTAL_STRENGTH);
+      return new Vec3(launchDirection.getStepX() * horizontalStrength, facing.getStepY() * verticalStrength,
+          launchDirection.getStepZ() * horizontalStrength);
     }
-    return new Vec3(facing.getStepX() * HORIZONTAL_STRENGTH, WALL_UPWARD_BIAS, facing.getStepZ() * HORIZONTAL_STRENGTH);
+    return new Vec3(facing.getStepX() * horizontalStrength, verticalStrength, facing.getStepZ() * horizontalStrength);
+  }
+
+  @Nullable
+  private static SpringPlatformBlockEntity settingsBlockEntity(Level level, BlockPos pos, BlockState state) {
+    if (!(state.getBlock() instanceof SpringPlatformBlock springPlatform)) {
+      return null;
+    }
+
+    BlockPos settingsPos = state.getValue(SECONDARY) ? springPlatform.pairedPos(pos, state) : pos;
+    BlockState settingsState = level.getBlockState(settingsPos);
+    if (settingsState.getBlock() instanceof SpringPlatformBlock
+        && !settingsState.getValue(SECONDARY)
+        && isMatchingPair(state, settingsState)
+        && level.getBlockEntity(settingsPos) instanceof SpringPlatformBlockEntity springPlatformEntity) {
+      return springPlatformEntity;
+    }
+    if (!state.getValue(SECONDARY) && level.getBlockEntity(pos) instanceof SpringPlatformBlockEntity springPlatformEntity) {
+      return springPlatformEntity;
+    }
+    return null;
   }
 
   @Override

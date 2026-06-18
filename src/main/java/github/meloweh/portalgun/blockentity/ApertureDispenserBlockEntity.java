@@ -55,6 +55,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private static final int HATCH_ANIMATION_TICKS = 8;
   private static final int RELEASE_TOTAL_TICKS = HATCH_ANIMATION_TICKS + RELEASE_ANIMATION_TICKS;
   private static final int HATCH_OPEN_TICKS = 12;
+  private static final float HATCH_OPEN_SOUND_NATURAL_TICKS = 46.7F;
   private static final double RELEASE_DOWNWARD_SPEED = -0.08D;
 
   private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
@@ -758,7 +759,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     hatchTargetOpen = true;
     hatchAnimationStartGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
     setOpenState(true);
-    playDispenserSound(PortalGunRegistries.APERTURE_DISPENSER_HATCH_OPEN.get(), 0.55F, 1.0F);
+    playDispenserSound(PortalGunRegistries.APERTURE_DISPENSER_HATCH_OPEN.get(), 0.55F, hatchOpenSoundPitch());
   }
 
   private void startHatchClosing() {
@@ -776,6 +777,10 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     if (level instanceof ServerLevel serverLevel) {
       serverLevel.playSound(null, worldPosition, sound, SoundSource.BLOCKS, volume, pitch);
     }
+  }
+
+  private static float hatchOpenSoundPitch() {
+    return Mth.clamp(HATCH_OPEN_SOUND_NATURAL_TICKS / RELEASE_TOTAL_TICKS, 0.5F, 2.0F);
   }
 
   private void setOpenState(boolean open) {
