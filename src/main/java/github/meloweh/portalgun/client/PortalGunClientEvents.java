@@ -17,6 +17,7 @@ import github.meloweh.portalgun.client.render.TurretLaserSegmentRenderer;
 import github.meloweh.portalgun.client.render.TurretRenderer;
 import github.meloweh.portalgun.client.screen.ApertureDispenserScreen;
 import github.meloweh.portalgun.client.screen.HighEnergyPelletCatcherScreen;
+import github.meloweh.portalgun.client.screen.SpringPlatformScreen;
 import github.meloweh.portalgun.registry.PortalGunRegistries;
 import github.meloweh.portalgun.world.PortalGunDimensions;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -65,6 +66,7 @@ public final class PortalGunClientEvents {
   public static void registerMenuScreens(RegisterMenuScreensEvent event) {
     event.register(PortalGunRegistries.APERTURE_DISPENSER_MENU.get(), ApertureDispenserScreen::new);
     event.register(PortalGunRegistries.HIGH_ENERGY_PELLET_CATCHER_MENU.get(), HighEnergyPelletCatcherScreen::new);
+    event.register(PortalGunRegistries.SPRING_PLATFORM_MENU.get(), SpringPlatformScreen::new);
   }
 
   @SubscribeEvent

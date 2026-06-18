@@ -1,0 +1,1 @@
+blender --background models/new_portal_gun.blend --python scripts/export_portal_gun_mesh.py -- --output src/main/resources/assets/portalgun/models/entity/portal_gun_mesh.json

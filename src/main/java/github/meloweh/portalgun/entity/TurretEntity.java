@@ -484,8 +484,13 @@ public class TurretEntity extends Mob {
       return;
     }
 
-    if (target.direct()) {
-      target = new TargetSolution(target.target(), target.target().getEyePosition(), true);
+    target = refreshTargetSolution(target);
+    if (target == null || !canAimAt(target.aimPoint())) {
+      target = null;
+      targetMemory = 0;
+      setFiring(false);
+      tickSearching();
+      return;
     }
     aimAt(target.aimPoint());
 
@@ -665,6 +670,15 @@ public class TurretEntity extends Mob {
     return solution != null && canTarget(solution.target()) && solution.target().level() instanceof ServerLevel;
   }
 
+  private TargetSolution refreshTargetSolution(TargetSolution solution) {
+    if (!isTargetStillValid(solution)) {
+      return null;
+    }
+    return solution.direct()
+        ? new TargetSolution(solution.target(), solution.target().getEyePosition(), true)
+        : solution;
+  }
+
   private boolean canTarget(LivingEntity candidate) {
     if (candidate == this || !candidate.isAlive() || candidate.isRemoved() || candidate.getType().is(IGNORED_TARGETS)
         || candidate instanceof TurretEntity turret && !canTargetTurret(turret)) {
@@ -700,6 +714,11 @@ public class TurretEntity extends Mob {
   private boolean isInsideAimArc(Vec3 direction) {
     float targetYaw = (float) (Mth.atan2(-direction.x, direction.z) * Mth.RAD_TO_DEG);
     return Math.abs(Mth.wrapDegrees(targetYaw - getBaseYaw())) <= AIM_ARC;
+  }
+
+  private boolean canAimAt(Vec3 aimPoint) {
+    Vec3 direction = aimPoint.subtract(getAimOrigin());
+    return direction.lengthSqr() >= 1.0E-6D && isInsideAimArc(direction);
   }
 
   private void aimAt(Vec3 aimPoint) {
@@ -777,7 +796,8 @@ public class TurretEntity extends Mob {
   private void fireAt(Vec3 aimPoint) {
     Vec3 origin = getAimOrigin();
     Vec3 direction = aimPoint.subtract(origin);
-    if (direction.lengthSqr() < 1.0E-6D) {
+    if (direction.lengthSqr() < 1.0E-6D || !isInsideAimArc(direction)) {
+      setFiring(false);
       return;
     }
 

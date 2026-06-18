@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.PortalGunClientState;
+import github.meloweh.portalgun.client.model.PortalGunMeshModel;
 import github.meloweh.portalgun.client.model.PortalGunModel;
 import github.meloweh.portalgun.item.PortalGunItem;
 import net.minecraft.client.Minecraft;
@@ -32,8 +33,17 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final double FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
   private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X = 0.5D;
   private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
+  private static final float CLAW_TOP_PIVOT_X = 9.0F / 16.0F;
+  private static final float CLAW_TOP_PIVOT_Y = 9.5F / 16.0F;
+  private static final float CLAW_TOP_PIVOT_Z = 0.0F;
+  private static final float CLAW_SIDE_PIVOT_X = 9.0F / 16.0F;
+  private static final float CLAW_SIDE_PIVOT_Y = 19.742641F / 16.0F;
+  private static final float CLAW_RIGHT_PIVOT_Z = -4.242641F / 16.0F;
+  private static final float CLAW_LEFT_PIVOT_Z = 4.242641F / 16.0F;
+  private static final float DIAGONAL_AXIS = 0.70710677F;
 
-  private final PortalGunModel model = new PortalGunModel();
+  private final PortalGunMeshModel meshModel = new PortalGunMeshModel();
+  private final PortalGunModel fallbackModel = new PortalGunModel();
 
   public PortalGunItemRenderer() {
     super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -58,31 +68,83 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       applyThirdPersonShake(displayContext, poseStack, holder, partialTick);
     }
 
-    VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
     int overlay = packedOverlay == 0 ? OverlayTexture.NO_OVERLAY : packedOverlay;
-    this.model.renderBase(poseStack, base, packedLight, overlay);
-
-    poseStack.pushPose();
-    if (entityView) {
-      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
-    }
-    this.model.renderBarrel(poseStack, base, packedLight, overlay);
-    this.model.renderClaw(firingOffset, !grabPoseVisible, poseStack, base, packedLight, overlay);
-
     float[] color = getCoreColor(stack);
-    VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
-    this.model.renderCore(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
-    VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
-    this.model.renderTube(poseStack, tube, packedLight, overlay);
-    poseStack.popPose();
-
-    glow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
-    this.model.renderIndicator(poseStack, glow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+    if (this.meshModel.isAvailable()) {
+      renderMeshModel(poseStack, bufferSource, packedLight, overlay, entityView, firingOffset, !grabPoseVisible, color);
+    }
+    else {
+      renderFallbackModel(poseStack, bufferSource, packedLight, overlay, entityView, firingOffset, !grabPoseVisible, color);
+    }
 
     if (holdingGrabbedObject) {
       renderGrabElectricEffect(poseStack, bufferSource.getBuffer(RenderType.lightning()), holder, firstPerson, grabPoseProgress, firingOffset);
     }
 
+    poseStack.popPose();
+  }
+
+  private void renderMeshModel(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int overlay, boolean entityView, float firingOffset,
+      boolean firingPortal, float[] color) {
+    VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
+    this.meshModel.renderGroup("base", poseStack, base, packedLight, overlay);
+
+    poseStack.pushPose();
+    if (entityView) {
+      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+    }
+    this.meshModel.renderGroup("barrel", poseStack, base, packedLight, overlay);
+    renderMeshClaws(firingOffset, firingPortal, poseStack, base, packedLight, overlay);
+
+    VertexConsumer coreGlow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
+    this.meshModel.renderGroup("core", poseStack, coreGlow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+    VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
+    this.meshModel.renderGroup("tube", poseStack, tube, packedLight, overlay);
+    poseStack.popPose();
+
+    VertexConsumer indicatorGlow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
+    this.meshModel.renderGroup("indicator", poseStack, indicatorGlow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+  }
+
+  private void renderFallbackModel(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int overlay, boolean entityView, float firingOffset,
+      boolean firingPortal, float[] color) {
+    VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
+    this.fallbackModel.renderBase(poseStack, base, packedLight, overlay);
+
+    poseStack.pushPose();
+    if (entityView) {
+      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+    }
+    this.fallbackModel.renderBarrel(poseStack, base, packedLight, overlay);
+    this.fallbackModel.renderClaw(firingOffset, firingPortal, poseStack, base, packedLight, overlay);
+
+    VertexConsumer coreGlow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
+    this.fallbackModel.renderCore(poseStack, coreGlow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+    VertexConsumer tube = bufferSource.getBuffer(RenderType.itemEntityTranslucentCull(PORTAL_GUN_GLOW_TEXTURE));
+    this.fallbackModel.renderTube(poseStack, tube, packedLight, overlay);
+    poseStack.popPose();
+
+    VertexConsumer indicatorGlow = bufferSource.getBuffer(RenderType.eyes(PORTAL_GUN_GLOW_TEXTURE));
+    this.fallbackModel.renderIndicator(poseStack, indicatorGlow, LightTexture.FULL_BRIGHT, overlay, color[0], color[1], color[2], 1.0F);
+  }
+
+  private void renderMeshClaws(float progress, boolean firingPortal, PoseStack poseStack, VertexConsumer base, int packedLight, int overlay) {
+    float angle = -0.3F * (firingPortal ? -progress : progress);
+    renderMeshClaw("claw_top", angle, CLAW_TOP_PIVOT_X, CLAW_TOP_PIVOT_Y, CLAW_TOP_PIVOT_Z, 0.0F, 0.0F, 1.0F, poseStack, base, packedLight,
+        overlay);
+    renderMeshClaw("claw_right", angle, CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_RIGHT_PIVOT_Z, 0.0F, -DIAGONAL_AXIS, -DIAGONAL_AXIS,
+        poseStack, base, packedLight, overlay);
+    renderMeshClaw("claw_left", angle, CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_LEFT_PIVOT_Z, 0.0F, DIAGONAL_AXIS, -DIAGONAL_AXIS,
+        poseStack, base, packedLight, overlay);
+  }
+
+  private void renderMeshClaw(String group, float angle, float pivotX, float pivotY, float pivotZ, float axisX, float axisY, float axisZ,
+      PoseStack poseStack, VertexConsumer base, int packedLight, int overlay) {
+    poseStack.pushPose();
+    poseStack.translate(pivotX, pivotY, pivotZ);
+    poseStack.mulPose(new Quaternionf().rotationAxis(angle, axisX, axisY, axisZ));
+    poseStack.translate(-pivotX, -pivotY, -pivotZ);
+    this.meshModel.renderGroup(group, poseStack, base, packedLight, overlay);
     poseStack.popPose();
   }
 
