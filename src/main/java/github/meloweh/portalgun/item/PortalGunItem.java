@@ -35,6 +35,7 @@ public class PortalGunItem extends Item {
   private static final String TAG_HEIGHT = "height";
   private static final String TAG_GRAB_STRENGTH = "grabStrength";
   private static final String TAG_LAST_FIRED = "lastFired";
+  private static final String GLOBAL_OWNER = "Global";
   private static final int DEFAULT_BLUE = 0x37A6FF;
   private static final int DEFAULT_ORANGE = 0xFF9C24;
 
@@ -86,7 +87,7 @@ public class PortalGunItem extends Item {
     }
 
     String ownerName = tag.getString(TAG_USERNAME);
-    if ("Global".equals(ownerName)) {
+    if (GLOBAL_OWNER.equals(ownerName)) {
       tooltip.add(Component.translatable("portalgun.info.global").withStyle(ChatFormatting.GRAY));
     }
     else if (!ownerName.isEmpty()) {
@@ -116,7 +117,7 @@ public class PortalGunItem extends Item {
 
   public static ItemStack createGlobalStack(Item item, String channelName) {
     ItemStack stack = new ItemStack(item);
-    setPortalGunTag(stack, createBaseTag("Global", "Global", channelName));
+    setPortalGunTag(stack, createBaseTag(GLOBAL_OWNER, GLOBAL_OWNER, channelName));
     return stack;
   }
 
@@ -135,6 +136,10 @@ public class PortalGunItem extends Item {
     if (tag == null) {
       setRandomTags(stack, player);
       tag = getPortalGunTag(stack);
+    }
+    else if (GLOBAL_OWNER.equals(tag.getString(TAG_UUID))) {
+      setOwnerTags(tag, player);
+      setPortalGunTag(stack, tag);
     }
     return tag;
   }
@@ -198,6 +203,12 @@ public class PortalGunItem extends Item {
 
   private static void setPortalGunTag(ItemStack stack, CompoundTag tag) {
     stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+  }
+
+  private static void setOwnerTags(CompoundTag tag, Player player) {
+    UUID uuid = player.getGameProfile().getId();
+    tag.putString(TAG_UUID, uuid == null ? "Unknown" : uuid.toString().replace("-", ""));
+    tag.putString(TAG_USERNAME, player.getName().getString());
   }
 
   private static CompoundTag createBaseTag(String uuid, String username, String channelName) {

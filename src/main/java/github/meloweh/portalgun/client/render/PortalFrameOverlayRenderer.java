@@ -70,10 +70,16 @@ public final class PortalFrameOverlayRenderer {
   }
 
   public static void queueVisibleFrame(PortalGunPortal portal, float partialTick) {
+    if (!PortalFrameVisibility.canRenderFrame(portal.getPortalKey())) {
+      return;
+    }
     queuePortalShader(portal, partialTick, 0.0F);
   }
 
   public static void queueStandalonePortal(PortalGunPortal portal, float partialTick) {
+    if (!PortalFrameVisibility.canRenderFrame(portal.getPortalKey())) {
+      return;
+    }
     queuePortalShader(portal, partialTick, 1.0F);
   }
 
