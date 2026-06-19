@@ -1,0 +1,8 @@
+{
+  "parent": "portalgun:block/template_high_energy_pellet_catcher_idle",
+  "textures": {
+    "front": "portalgun:block/high_energy_pellet/catcher_idle_face",
+    "side": "portalgun:block/high_energy_pellet/receiver_open_side",
+    "back": "portalgun:block/high_energy_pellet/back_fallback"
+  }
+}

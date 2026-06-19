@@ -1,0 +1,8 @@
+{
+  "parent": "portalgun:block/template_high_energy_pellet_launcher",
+  "textures": {
+    "front": "portalgun:block/high_energy_pellet/launcher_active_face",
+    "side": "portalgun:block/high_energy_pellet/generator_side",
+    "back": "portalgun:block/high_energy_pellet/back_fallback"
+  }
+}
