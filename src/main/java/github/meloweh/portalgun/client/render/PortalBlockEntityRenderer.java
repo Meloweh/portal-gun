@@ -38,10 +38,8 @@ public class PortalBlockEntityRenderer implements BlockEntityRenderer<PortalBloc
     VertexConsumer open = buffer.getBuffer(RenderType.entityTranslucentEmissive(OPEN_TEXTURE));
     drawPlane(open, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, EDGE_INSET, red, green, blue, 0.82F);
 
-    if (PortalFrameVisibility.canRenderFrame(portal.getPortalKey())) {
-      VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(OUTLINE_TEXTURE));
-      drawPlane(outline, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, 0.0F, red, green, blue, 1.0F);
-    }
+    VertexConsumer outline = buffer.getBuffer(RenderType.entityTranslucentEmissive(OUTLINE_TEXTURE));
+    drawPlane(outline, poseStack.last(), portal.getFacing(), portal.getExtension(), widthDirection, widthIndex, heightIndex, width, height, 0.0F, red, green, blue, 1.0F);
   }
 
   @Override

@@ -70,33 +70,24 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
     float green = ((colour >> 8) & 0xFF) / 255.0F;
     float blue = (colour & 0xFF) / 255.0F;
     double openScale = portal.getOpenScale(partialTick);
-    boolean canRenderFrame = PortalFrameVisibility.canRenderFrame(portal.getPortalKey());
 
     boolean renderingPortalView = PortalRendering.isRendering();
     if (!renderingPortalView && isOccludedFromCamera(portal)) {
-      if (!canRenderFrame) {
-        return;
-      }
       VertexConsumer outline = buffer.getBuffer(PortalRenderTypes.occludedOutline());
       drawPortalQuad(outline, poseStack.last(), portal, openScale, red, green, blue, 1.0F);
       return;
     }
     if (portal.isVisible() && PortalRenderTypes.hasPortalShader()) {
-      if (shouldRenderSinglePortalFallback(portal) && canRenderFrame) {
+      if (shouldRenderSinglePortalFallback(portal)) {
         PortalFrameOverlayRenderer.queueStandalonePortal(portal, partialTick);
       }
-      else if (canRenderFrame) {
+      else {
         PortalFrameOverlayRenderer.queueVisibleFrame(portal, partialTick);
       }
       return;
     }
     if (!portal.isVisible() && PortalRenderTypes.hasPortalShader() && PortalRenderTypes.isIrisShaderpackActive()) {
-      if (canRenderFrame) {
-        PortalFrameOverlayRenderer.queueStandalonePortal(portal, partialTick);
-      }
-      return;
-    }
-    if (!portal.isVisible() && !canRenderFrame) {
+      PortalFrameOverlayRenderer.queueStandalonePortal(portal, partialTick);
       return;
     }
 

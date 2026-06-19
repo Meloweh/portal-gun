@@ -311,9 +311,6 @@ final class PortalStencilRenderer {
 
   private static void renderPortalFrameOverlay(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix,
       int stencilValue, double openScale) {
-    if (!PortalFrameVisibility.canRenderFrame(source.portalKey())) {
-      return;
-    }
     if (PortalRenderTypes.hasPortalShader()) {
       renderPortalShaderFrameOverlay(source, cameraPosition, modelViewMatrix, projectionMatrix, stencilValue, openScale);
       return;
