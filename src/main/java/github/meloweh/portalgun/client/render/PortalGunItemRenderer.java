@@ -41,6 +41,8 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final float CLAW_RIGHT_PIVOT_Z = -4.242641F / 16.0F;
   private static final float CLAW_LEFT_PIVOT_Z = 4.242641F / 16.0F;
   private static final float DIAGONAL_AXIS = 0.70710677F;
+  private static final float BARREL_RECOIL_X = -0.36F;
+  private static final float BARREL_RECOIL_Y = 0.0F;
 
   private final PortalGunMeshModel meshModel = new PortalGunMeshModel();
   private final PortalGunModel fallbackModel = new PortalGunModel();
@@ -91,7 +93,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     poseStack.pushPose();
     if (entityView) {
-      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+      applyBarrelRecoil(poseStack, firingOffset);
     }
     this.meshModel.renderGroup("barrel", poseStack, base, packedLight, overlay);
     renderMeshClaws(firingOffset, firingPortal, poseStack, base, packedLight, overlay);
@@ -113,7 +115,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     poseStack.pushPose();
     if (entityView) {
-      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+      applyBarrelRecoil(poseStack, firingOffset);
     }
     this.fallbackModel.renderBarrel(poseStack, base, packedLight, overlay);
     this.fallbackModel.renderClaw(firingOffset, firingPortal, poseStack, base, packedLight, overlay);
@@ -136,6 +138,10 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack, base, packedLight, overlay);
     renderMeshClaw("claw_left", angle, CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_LEFT_PIVOT_Z, 0.0F, DIAGONAL_AXIS, -DIAGONAL_AXIS,
         poseStack, base, packedLight, overlay);
+  }
+
+  private static void applyBarrelRecoil(PoseStack poseStack, float progress) {
+    poseStack.translate(BARREL_RECOIL_X * progress, BARREL_RECOIL_Y * progress, 0.0F);
   }
 
   private void renderMeshClaw(String group, float angle, float pivotX, float pivotY, float pivotZ, float axisX, float axisY, float axisZ,
@@ -257,7 +263,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     poseStack.pushPose();
     if (!firstPerson) {
-      poseStack.translate(-0.6F * firingOffset, -0.1F * firingOffset, 0.0F);
+      applyBarrelRecoil(poseStack, firingOffset);
     }
     poseStack.translate(firstPerson ? 3.8F : 3.8F * 1.15F, firstPerson ? 1.32F : 1.32F * 1.09F, 0.0F);
     poseStack.scale(scale, scale, scale);

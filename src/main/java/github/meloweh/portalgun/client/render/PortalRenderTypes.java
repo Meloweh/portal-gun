@@ -21,7 +21,6 @@ public final class PortalRenderTypes extends RenderStateShard {
   @Nullable
   private static ShaderInstance portalShader;
   private static final ShaderStateShard PORTAL_SHADER = new ShaderStateShard(() -> portalShader);
-  private static final TextureStateShard PORTAL_OUTLINE_TEXTURE = new TextureStateShard(PortalBlockEntityRenderer.OUTLINE_TEXTURE, false, false);
   private static final RenderType PORTAL = RenderType.create("portalgun_portal",
       DefaultVertexFormat.NEW_ENTITY,
       VertexFormat.Mode.QUADS,
@@ -38,23 +37,6 @@ public final class PortalRenderTypes extends RenderStateShard {
           .setLayeringState(VIEW_OFFSET_Z_LAYERING)
           .setWriteMaskState(COLOR_WRITE)
           .createCompositeState(false));
-  private static final RenderType PORTAL_OCCLUDED_OUTLINE = RenderType.create("portalgun_occluded_outline",
-      DefaultVertexFormat.NEW_ENTITY,
-      VertexFormat.Mode.QUADS,
-      256,
-      false,
-      true,
-      RenderType.CompositeState.builder()
-          .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
-          .setTextureState(PORTAL_OUTLINE_TEXTURE)
-          .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-          .setCullState(NO_CULL)
-          .setLightmapState(NO_LIGHTMAP)
-          .setOverlayState(NO_OVERLAY)
-          .setDepthTestState(NO_DEPTH_TEST)
-          .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-          .setWriteMaskState(COLOR_WRITE)
-          .createCompositeState(false));
 
   private PortalRenderTypes(String name, Runnable setupState, Runnable clearState) {
     super(name, setupState, clearState);
@@ -62,10 +44,6 @@ public final class PortalRenderTypes extends RenderStateShard {
 
   public static RenderType portal() {
     return !usesPortalRenderTypeShader() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
-  }
-
-  public static RenderType occludedOutline() {
-    return PORTAL_OCCLUDED_OUTLINE;
   }
 
   static boolean hasPortalShader() {

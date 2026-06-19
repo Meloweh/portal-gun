@@ -53,7 +53,7 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
 
   @Override
   public @NotNull ResourceLocation getTextureLocation(PortalGunPortal portal) {
-    return PortalBlockEntityRenderer.OUTLINE_TEXTURE;
+    return PortalBlockEntityRenderer.OPEN_TEXTURE;
   }
 
   @Override
@@ -73,8 +73,6 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
 
     boolean renderingPortalView = PortalRendering.isRendering();
     if (!renderingPortalView && isOccludedFromCamera(portal)) {
-      VertexConsumer outline = buffer.getBuffer(PortalRenderTypes.occludedOutline());
-      drawPortalQuad(outline, poseStack.last(), portal, openScale, red, green, blue, 1.0F);
       return;
     }
     if (portal.isVisible() && PortalRenderTypes.hasPortalShader()) {

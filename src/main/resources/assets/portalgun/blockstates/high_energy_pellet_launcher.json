@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "active=false,facing=north": { "model": "portalgun:block/high_energy_pellet_launcher_idle" },
+    "active=false,facing=east": { "model": "portalgun:block/high_energy_pellet_launcher_idle", "y": 90 },
+    "active=false,facing=south": { "model": "portalgun:block/high_energy_pellet_launcher_idle", "y": 180 },
+    "active=false,facing=west": { "model": "portalgun:block/high_energy_pellet_launcher_idle", "y": 270 },
+    "active=false,facing=up": { "model": "portalgun:block/high_energy_pellet_launcher_idle", "x": 90 },
+    "active=false,facing=down": { "model": "portalgun:block/high_energy_pellet_launcher_idle", "x": 270 },
+    "active=true,facing=north": { "model": "portalgun:block/high_energy_pellet_launcher_active" },
+    "active=true,facing=east": { "model": "portalgun:block/high_energy_pellet_launcher_active", "y": 90 },
+    "active=true,facing=south": { "model": "portalgun:block/high_energy_pellet_launcher_active", "y": 180 },
+    "active=true,facing=west": { "model": "portalgun:block/high_energy_pellet_launcher_active", "y": 270 },
+    "active=true,facing=up": { "model": "portalgun:block/high_energy_pellet_launcher_active", "x": 90 },
+    "active=true,facing=down": { "model": "portalgun:block/high_energy_pellet_launcher_active", "x": 270 }
+  }
+}
