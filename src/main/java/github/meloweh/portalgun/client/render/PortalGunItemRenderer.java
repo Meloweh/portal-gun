@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.PortalGunClientState;
 import github.meloweh.portalgun.client.model.PortalGunMeshModel;
+import github.meloweh.portalgun.client.model.PortalGunMeshModel.MeshAxis;
+import github.meloweh.portalgun.client.model.PortalGunMeshModel.MeshPoint;
 import github.meloweh.portalgun.client.model.PortalGunModel;
 import github.meloweh.portalgun.item.PortalGunItem;
 import net.minecraft.client.Minecraft;
@@ -33,6 +35,14 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final double FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
   private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X = 0.5D;
   private static final double THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z = 0.0D;
+  private static final float GRAB_CLAW_FULL_ANGLE = -0.3F;
+  private static final double GRAB_LIGHTNING_SCALE = 0.0455D;
+  private static final double FIRST_PERSON_GRAB_LIGHTNING_TRANSLATE_X = 3.8D;
+  private static final double FIRST_PERSON_GRAB_LIGHTNING_TRANSLATE_Y = 1.32D;
+  private static final double THIRD_PERSON_GRAB_LIGHTNING_TRANSLATE_X = 3.8D * 1.15D;
+  private static final double THIRD_PERSON_GRAB_LIGHTNING_TRANSLATE_Y = 1.32D * 1.09D;
+  private static final String GRAB_LIGHTNING_BARREL_CENTER_OBJECT = "muzzle1H";
+  private static final double FIRST_PERSON_GRAB_LIGHTNING_CENTER_FORWARD_OFFSET = 3.0D;
   private static final float CLAW_TOP_PIVOT_X = 9.0F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Y = 9.5F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Z = 0.0F;
@@ -131,7 +141,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   }
 
   private void renderMeshClaws(float progress, boolean firingPortal, PoseStack poseStack, VertexConsumer base, int packedLight, int overlay) {
-    float angle = -0.3F * (firingPortal ? -progress : progress);
+    float angle = GRAB_CLAW_FULL_ANGLE * (firingPortal ? -progress : progress);
     renderMeshClaw("claw_top", angle, CLAW_TOP_PIVOT_X, CLAW_TOP_PIVOT_Y, CLAW_TOP_PIVOT_Z, 0.0F, 0.0F, 1.0F, poseStack, base, packedLight,
         overlay);
     renderMeshClaw("claw_right", angle, CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_RIGHT_PIVOT_Z, 0.0F, -DIAGONAL_AXIS, -DIAGONAL_AXIS,
@@ -250,7 +260,7 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     return displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
   }
 
-  private static void renderGrabElectricEffect(PoseStack poseStack, VertexConsumer vertices, LivingEntity holder, boolean firstPerson, float grabPoseProgress, float firingOffset) {
+  private void renderGrabElectricEffect(PoseStack poseStack, VertexConsumer vertices, LivingEntity holder, boolean firstPerson, float grabPoseProgress, float firingOffset) {
     Minecraft minecraft = Minecraft.getInstance();
     int tick = holder == null ? (minecraft.player == null ? 0 : minecraft.player.tickCount) : holder.tickCount;
     int bends = 8;
@@ -259,19 +269,36 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     int layerCount = 6;
     double layerSize = 0.2D;
     float intensity = 0.4F * Math.max(0.15F, grabPoseProgress);
-    float scale = firstPerson ? 0.0455F : 0.0455F;
+    float scale = (float) GRAB_LIGHTNING_SCALE;
+    double effectTranslateX = firstPerson ? FIRST_PERSON_GRAB_LIGHTNING_TRANSLATE_X : THIRD_PERSON_GRAB_LIGHTNING_TRANSLATE_X;
+    double effectTranslateY = firstPerson ? FIRST_PERSON_GRAB_LIGHTNING_TRANSLATE_Y : THIRD_PERSON_GRAB_LIGHTNING_TRANSLATE_Y;
+    boolean meshAvailable = this.meshModel.isAvailable();
+    boolean attachFirstPersonToMesh = firstPerson && meshAvailable;
 
     poseStack.pushPose();
-    if (!firstPerson) {
+    if (!firstPerson || attachFirstPersonToMesh) {
       applyBarrelRecoil(poseStack, firingOffset);
     }
-    poseStack.translate(firstPerson ? 3.8F : 3.8F * 1.15F, firstPerson ? 1.32F : 1.32F * 1.09F, 0.0F);
+    poseStack.translate(effectTranslateX, effectTranslateY, 0.0D);
     poseStack.scale(scale, scale, scale);
 
+    double centerX = firstPerson ? -71.5D : -72.7D;
+    double centerY = firstPerson ? -9.0D : -11.0D;
+    double centerZ = firstPerson ? -0.5D : 0.0D;
+    if (meshAvailable) {
+      LightningTip barrelCenter = meshObjectCenter(GRAB_LIGHTNING_BARREL_CENTER_OBJECT, centerX, centerY, centerZ, effectTranslateX, effectTranslateY);
+      centerY = barrelCenter.y();
+      centerZ = barrelCenter.z();
+    }
+    if (attachFirstPersonToMesh) {
+      centerX -= BARREL_RECOIL_X * firingOffset / GRAB_LIGHTNING_SCALE;
+      centerY -= BARREL_RECOIL_Y * firingOffset / GRAB_LIGHTNING_SCALE;
+    }
     if (firstPerson) {
-      double centerX = -71.5D;
-      double centerY = -9.0D;
-      double centerZ = -0.5D;
+      centerX += FIRST_PERSON_GRAB_LIGHTNING_CENTER_FORWARD_OFFSET;
+    }
+
+    if (firstPerson) {
       double tip1X = -71.0D;
       double tip1Y = 2.017D;
       double tip1Z = -11.973D;
@@ -281,44 +308,126 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       double tip3X = -69.5D;
       double tip3Y = 1.723D;
       double tip3Z = 12.517D;
-      renderGrabLightningBranch(poseStack, vertices, tip1X, tip1Y, tip1Z, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
+      LightningTip tip1 = firstPersonMeshTip("claw1C_right_claw", MeshAxis.Z, true, tip1X, tip1Y, tip1Z, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_RIGHT_PIVOT_Z, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS);
+      LightningTip tip2 = firstPersonMeshTip("claw1C_top_claw", MeshAxis.Y, true, tip2X, tip2Y, tip2Z, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_TOP_PIVOT_X, CLAW_TOP_PIVOT_Y, CLAW_TOP_PIVOT_Z, 0.0D, 0.0D, 1.0D);
+      LightningTip tip3 = firstPersonMeshTip("claw1C_left_claw", MeshAxis.Z, false, tip3X, tip3Y, tip3Z, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_LEFT_PIVOT_Z, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS);
+      renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningBranch(poseStack, vertices, tip2X, tip2Y, tip2Z, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+      renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningBranch(poseStack, vertices, tip3X, tip3Y, tip3Z, centerX, centerY, centerZ, tick * 5000, bends, spread, layerCount, layerSize, intensity,
+      renderGrabLightningBranch(poseStack, vertices, tip3.x(), tip3.y(), tip3.z(), centerX, centerY, centerZ, tick * 5000, bends, spread, layerCount, layerSize, intensity,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, tip1X, tip1Y, tip1Z, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, tip2X, tip2Y, tip2Z, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, tip3X, tip3Y, tip3Z, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip3.x(), tip3.y(), tip3.z(), centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
     }
     else {
-      double centerX = -72.7D;
-      double centerY = -11.0D;
-      double centerZ = 0.0D;
-      renderGrabLightningBranch(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
+      LightningTip tip1 = animatedGrabLightningTip(-69.5D, 2.3D, -12.6D, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_RIGHT_PIVOT_Z, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS);
+      LightningTip tip2 = animatedGrabLightningTip(-69.5D, -28.2D, 0.0D, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_TOP_PIVOT_X, CLAW_TOP_PIVOT_Y, CLAW_TOP_PIVOT_Z, 0.0D, 0.0D, 1.0D);
+      LightningTip tip3 = animatedGrabLightningTip(-69.5D, 2.3D, 12.6D, effectTranslateX, effectTranslateY, firingOffset,
+          CLAW_SIDE_PIVOT_X, CLAW_SIDE_PIVOT_Y, CLAW_LEFT_PIVOT_Z, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS);
+      renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningBranch(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+      renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningBranch(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
+      renderGrabLightningBranch(poseStack, vertices, tip3.x(), tip3.y(), tip3.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, -69.5D, 2.3D, -12.6D, centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, intensity * 2.9F,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, -69.5D, -28.2D, 0.0D, centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, intensity * 2.9F,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
-      renderGrabLightningTipNode(poseStack, vertices, -69.5D, 2.3D, 12.6D, centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
+      renderGrabLightningTipNode(poseStack, vertices, tip3.x(), tip3.y(), tip3.z(), centerX, centerY, centerZ, tick * 5000, intensity * 2.9F,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
     }
 
     poseStack.pushPose();
-    poseStack.translate(firstPerson ? -71.5D : -72.7D, firstPerson ? -9.0D : -11.0D, firstPerson ? -0.5D : 0.0D);
+    poseStack.translate(centerX, centerY, centerZ);
     poseStack.mulPose(Axis.ZP.rotationDegrees(-90.0F));
     renderLegacyLightning(poseStack, vertices, 0.0D, -2.0D, 0.0D, tick * 3000, 1, 0, 2.0D, layerCount - 1, 1.0D, intensity * 4.0F);
     poseStack.popPose();
 
     poseStack.popPose();
+  }
+
+  private LightningTip firstPersonMeshTip(String objectName, MeshAxis meshAxis, boolean positiveSide, double fallbackX, double fallbackY,
+      double fallbackZ, double translateX, double translateY, float progress, double pivotX, double pivotY, double pivotZ,
+      double axisX, double axisY, double axisZ) {
+    return this.meshModel.getObjectFaceCenter(objectName, meshAxis, positiveSide)
+        .map(tip -> animatedGrabLightningTipFromModel(tip, translateX, translateY, progress, pivotX, pivotY, pivotZ, axisX, axisY, axisZ))
+        .orElseGet(() -> new LightningTip(fallbackX, fallbackY, fallbackZ));
+  }
+
+  private LightningTip meshObjectCenter(String objectName, double fallbackX, double fallbackY, double fallbackZ, double translateX,
+      double translateY) {
+    return this.meshModel.getObjectCenter(objectName)
+        .map(center -> modelToLightningTip(center.x(), center.y(), center.z(), translateX, translateY))
+        .orElseGet(() -> new LightningTip(fallbackX, fallbackY, fallbackZ));
+  }
+
+  private static LightningTip animatedGrabLightningTipFromModel(MeshPoint tip, double translateX, double translateY, float progress,
+      double pivotX, double pivotY, double pivotZ, double axisX, double axisY, double axisZ) {
+    LightningTip animatedTip = rotateAroundPivot(tip.x(), tip.y(), tip.z(), pivotX, pivotY, pivotZ, axisX, axisY, axisZ,
+        GRAB_CLAW_FULL_ANGLE * clamp01(progress));
+    return modelToLightningTip(animatedTip.x(), animatedTip.y(), animatedTip.z(), translateX, translateY);
+  }
+
+  private static LightningTip animatedGrabLightningTip(double x, double y, double z, double translateX, double translateY, float progress,
+      double pivotX, double pivotY, double pivotZ, double axisX, double axisY, double axisZ) {
+    double modelX = translateX + x * GRAB_LIGHTNING_SCALE;
+    double modelY = translateY + y * GRAB_LIGHTNING_SCALE;
+    double modelZ = z * GRAB_LIGHTNING_SCALE;
+
+    LightningTip baseTip = rotateAroundPivot(modelX, modelY, modelZ, pivotX, pivotY, pivotZ, axisX, axisY, axisZ, -GRAB_CLAW_FULL_ANGLE);
+    LightningTip animatedTip = rotateAroundPivot(baseTip.x(), baseTip.y(), baseTip.z(), pivotX, pivotY, pivotZ, axisX, axisY, axisZ,
+        GRAB_CLAW_FULL_ANGLE * clamp01(progress));
+    return new LightningTip(
+        (animatedTip.x() - translateX) / GRAB_LIGHTNING_SCALE,
+        (animatedTip.y() - translateY) / GRAB_LIGHTNING_SCALE,
+        animatedTip.z() / GRAB_LIGHTNING_SCALE);
+  }
+
+  private static LightningTip modelToLightningTip(double modelX, double modelY, double modelZ, double translateX, double translateY) {
+    return new LightningTip(
+        (modelX - translateX) / GRAB_LIGHTNING_SCALE,
+        (modelY - translateY) / GRAB_LIGHTNING_SCALE,
+        modelZ / GRAB_LIGHTNING_SCALE);
+  }
+
+  private static LightningTip rotateAroundPivot(double x, double y, double z, double pivotX, double pivotY, double pivotZ,
+      double axisX, double axisY, double axisZ, double angle) {
+    double localX = x - pivotX;
+    double localY = y - pivotY;
+    double localZ = z - pivotZ;
+    double length = Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ);
+    if (length <= 1.0E-7D) {
+      return new LightningTip(x, y, z);
+    }
+
+    double nx = axisX / length;
+    double ny = axisY / length;
+    double nz = axisZ / length;
+    double sin = Math.sin(angle);
+    double cos = Math.cos(angle);
+    double dot = nx * localX + ny * localY + nz * localZ;
+    double rotatedX = localX * cos + (ny * localZ - nz * localY) * sin + nx * dot * (1.0D - cos);
+    double rotatedY = localY * cos + (nz * localX - nx * localZ) * sin + ny * dot * (1.0D - cos);
+    double rotatedZ = localZ * cos + (nx * localY - ny * localX) * sin + nz * dot * (1.0D - cos);
+    return new LightningTip(pivotX + rotatedX, pivotY + rotatedY, pivotZ + rotatedZ);
+  }
+
+  private static double clamp01(double value) {
+    return Math.max(0.0D, Math.min(1.0D, value));
+  }
+
+  private record LightningTip(double x, double y, double z) {
   }
 
   private static void renderGrabLightningBranch(PoseStack poseStack, VertexConsumer vertices,

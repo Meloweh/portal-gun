@@ -20,7 +20,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 public final class PortalGunWhitelistMode {
-  public static boolean WHITELIST_MODE = true;
+  public static boolean WHITELIST_MODE = false;
   public static final String[] WHITELIST = {"AuraXP"};
 
   private PortalGunWhitelistMode() {}
