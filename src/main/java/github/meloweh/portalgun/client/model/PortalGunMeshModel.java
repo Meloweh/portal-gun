@@ -70,6 +70,16 @@ public class PortalGunMeshModel {
     return object == null ? Optional.empty() : Optional.of(object.faceCenter(axis, positiveSide));
   }
 
+  public Optional<MeshPoint> getObjectNormalFaceCenter(String name, MeshAxis normalAxis, boolean positiveSide) {
+    loadIfNeeded();
+    if (this.meshData == null) {
+      return Optional.empty();
+    }
+
+    MeshObject object = this.meshData.objectsByName().get(name);
+    return object == null ? Optional.empty() : object.normalFaceCenter(normalAxis, positiveSide);
+  }
+
   public Optional<MeshPoint> getObjectCenter(String name) {
     loadIfNeeded();
     if (this.meshData == null) {
@@ -78,6 +88,16 @@ public class PortalGunMeshModel {
 
     MeshObject object = this.meshData.objectsByName().get(name);
     return object == null ? Optional.empty() : Optional.of(object.center());
+  }
+
+  public Optional<MeshPoint> getGroupCenter(String group) {
+    loadIfNeeded();
+    if (this.meshData == null) {
+      return Optional.empty();
+    }
+
+    List<MeshObject> objects = this.meshData.groups().get(group);
+    return objects == null || objects.isEmpty() ? Optional.empty() : Optional.of(MeshObject.centerOf(objects));
   }
 
   private void loadIfNeeded() {
@@ -146,6 +166,29 @@ public class PortalGunMeshModel {
   }
 
   private record MeshObject(float[] data) {
+    private static MeshPoint centerOf(List<MeshObject> objects) {
+      float minX = Float.MAX_VALUE;
+      float minY = Float.MAX_VALUE;
+      float minZ = Float.MAX_VALUE;
+      float maxX = -Float.MAX_VALUE;
+      float maxY = -Float.MAX_VALUE;
+      float maxZ = -Float.MAX_VALUE;
+      boolean foundVertex = false;
+      for (MeshObject object : objects) {
+        for (int i = 0; i + STRIDE - 1 < object.data.length; i += STRIDE) {
+          minX = Math.min(minX, object.data[i]);
+          minY = Math.min(minY, object.data[i + 1]);
+          minZ = Math.min(minZ, object.data[i + 2]);
+          maxX = Math.max(maxX, object.data[i]);
+          maxY = Math.max(maxY, object.data[i + 1]);
+          maxZ = Math.max(maxZ, object.data[i + 2]);
+          foundVertex = true;
+        }
+      }
+
+      return foundVertex ? new MeshPoint((minX + maxX) * 0.5F, (minY + maxY) * 0.5F, (minZ + maxZ) * 0.5F) : new MeshPoint(0.0F, 0.0F, 0.0F);
+    }
+
     private MeshPoint center() {
       float minX = Float.MAX_VALUE;
       float minY = Float.MAX_VALUE;
@@ -199,6 +242,57 @@ public class PortalGunMeshModel {
       return new MeshPoint(x / count, y / count, z / count);
     }
 
+    private Optional<MeshPoint> normalFaceCenter(MeshAxis axis, boolean positiveSide) {
+      int normalCoordinate = STRIDE - 3 + axis.ordinal();
+      float sign = positiveSide ? 1.0F : -1.0F;
+      Map<NormalBucketKey, NormalFaceBucket> buckets = new HashMap<>();
+      for (int i = 0; i + STRIDE * 4 - 1 < this.data.length; i += STRIDE * 4) {
+        float normalComponent = this.data[i + normalCoordinate];
+        if (normalComponent * sign <= 0.2F) {
+          continue;
+        }
+
+        float x1 = this.data[i];
+        float y1 = this.data[i + 1];
+        float z1 = this.data[i + 2];
+        float x2 = this.data[i + STRIDE];
+        float y2 = this.data[i + STRIDE + 1];
+        float z2 = this.data[i + STRIDE + 2];
+        float x3 = this.data[i + STRIDE * 2];
+        float y3 = this.data[i + STRIDE * 2 + 1];
+        float z3 = this.data[i + STRIDE * 2 + 2];
+        float area = triangleArea(x1, y1, z1, x2, y2, z2, x3, y3, z3);
+        if (area <= 1.0E-7F) {
+          continue;
+        }
+
+        NormalBucketKey key = NormalBucketKey.of(this.data[i + STRIDE - 3], this.data[i + STRIDE - 2], this.data[i + STRIDE - 1]);
+        NormalFaceBucket bucket = buckets.computeIfAbsent(key, ignored -> new NormalFaceBucket());
+        bucket.add(area, (x1 + x2 + x3) / 3.0F, (y1 + y2 + y3) / 3.0F, (z1 + z2 + z3) / 3.0F);
+      }
+
+      NormalFaceBucket best = null;
+      for (NormalFaceBucket bucket : buckets.values()) {
+        if (best == null || bucket.area > best.area) {
+          best = bucket;
+        }
+      }
+      return best == null ? Optional.empty() : Optional.of(best.center());
+    }
+
+    private static float triangleArea(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3) {
+      float ax = x2 - x1;
+      float ay = y2 - y1;
+      float az = z2 - z1;
+      float bx = x3 - x1;
+      float by = y3 - y1;
+      float bz = z3 - z1;
+      float cx = ay * bz - az * by;
+      float cy = az * bx - ax * bz;
+      float cz = ax * by - ay * bx;
+      return (float)Math.sqrt(cx * cx + cy * cy + cz * cz) * 0.5F;
+    }
+
     private void render(VertexConsumer vertices, PoseStack.Pose pose, Matrix4f matrix, int packedLight, int packedOverlay, int red, int green, int blue,
         int alpha) {
       for (int i = 0; i + STRIDE - 1 < this.data.length; i += STRIDE) {
@@ -209,6 +303,30 @@ public class PortalGunMeshModel {
             .setLight(packedLight)
             .setNormal(pose, this.data[i + 5], this.data[i + 6], this.data[i + 7]);
       }
+    }
+  }
+
+  private record NormalBucketKey(int x, int y, int z) {
+    private static NormalBucketKey of(float x, float y, float z) {
+      return new NormalBucketKey(Math.round(x * 1000.0F), Math.round(y * 1000.0F), Math.round(z * 1000.0F));
+    }
+  }
+
+  private static final class NormalFaceBucket {
+    private float area;
+    private float x;
+    private float y;
+    private float z;
+
+    private void add(float triangleArea, float centerX, float centerY, float centerZ) {
+      this.area += triangleArea;
+      this.x += centerX * triangleArea;
+      this.y += centerY * triangleArea;
+      this.z += centerZ * triangleArea;
+    }
+
+    private MeshPoint center() {
+      return this.area <= 0.0F ? new MeshPoint(0.0F, 0.0F, 0.0F) : new MeshPoint(this.x / this.area, this.y / this.area, this.z / this.area);
     }
   }
 }

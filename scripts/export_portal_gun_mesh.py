@@ -70,7 +70,7 @@ def object_group(obj: bpy.types.Object, material: str) -> str:
         return "core"
     if name.startswith("indicator_"):
         return "indicator"
-    if name.startswith("tube") and (name.endswith("_glass") or material == "glass"):
+    if material == "glass" or name.endswith("_glass") or name.startswith("tube"):
         return "tube"
     if name.endswith("_top_claw"):
         return "claw_top"
