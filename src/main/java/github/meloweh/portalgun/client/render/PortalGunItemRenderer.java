@@ -109,6 +109,8 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       boolean firingPortal, float[] color) {
     VertexConsumer base = bufferSource.getBuffer(RenderType.entityCutoutNoCull(PORTAL_GUN_TEXTURE));
     this.meshModel.renderGroup("base", poseStack, base, packedLight, overlay);
+    this.meshModel.renderGroupWithXGradientTranslation("cable", poseStack, base, packedLight, overlay,
+        BARREL_RECOIL_X * firingOffset, BARREL_RECOIL_Y * firingOffset, 0.0F);
 
     poseStack.pushPose();
     if (entityView) {

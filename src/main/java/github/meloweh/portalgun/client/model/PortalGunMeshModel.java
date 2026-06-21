@@ -23,6 +23,9 @@ import java.util.Optional;
 public class PortalGunMeshModel {
   private static final ResourceLocation MESH_RESOURCE = ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "models/entity/portal_gun_mesh.json");
   private static final int STRIDE = 8;
+  private static final int CABLE_DEFORMATION_SLICES = 32;
+  private static final float CABLE_MIN_COMPRESSION = 0.45F;
+  private static final float CABLE_MAX_DIAMETER_SCALE = 1.35F;
 
   private MeshData meshData;
   private boolean attemptedLoad;
@@ -57,6 +60,26 @@ public class PortalGunMeshModel {
     int a = channel(alpha);
     for (MeshObject object : objects) {
       object.render(vertices, pose, matrix, packedLight, overlay, r, g, b, a);
+    }
+  }
+
+  public void renderGroupWithXGradientTranslation(String group, PoseStack poseStack, VertexConsumer vertices, int packedLight, int packedOverlay,
+      float translateX, float translateY, float translateZ) {
+    loadIfNeeded();
+    if (this.meshData == null) {
+      return;
+    }
+
+    List<MeshObject> objects = this.meshData.groups().get(group);
+    if (objects == null) {
+      return;
+    }
+
+    PoseStack.Pose pose = poseStack.last();
+    Matrix4f matrix = pose.pose();
+    int overlay = packedOverlay == 0 ? OverlayTexture.NO_OVERLAY : packedOverlay;
+    for (MeshObject object : objects) {
+      object.renderWithXGradientTranslation(vertices, pose, matrix, packedLight, overlay, translateX, translateY, translateZ);
     }
   }
 
@@ -317,6 +340,62 @@ public class PortalGunMeshModel {
             .setLight(packedLight)
             .setNormal(pose, this.data[i + 5], this.data[i + 6], this.data[i + 7]);
       }
+    }
+
+    private void renderWithXGradientTranslation(VertexConsumer vertices, PoseStack.Pose pose, Matrix4f matrix, int packedLight, int packedOverlay,
+        float translateX, float translateY, float translateZ) {
+      float minX = Float.MAX_VALUE;
+      float maxX = -Float.MAX_VALUE;
+      for (int i = 0; i + STRIDE - 1 < this.data.length; i += STRIDE) {
+        minX = Math.min(minX, this.data[i]);
+        maxX = Math.max(maxX, this.data[i]);
+      }
+
+      float range = maxX - minX;
+      float[] centerX = new float[CABLE_DEFORMATION_SLICES];
+      float[] centerY = new float[CABLE_DEFORMATION_SLICES];
+      float[] centerZ = new float[CABLE_DEFORMATION_SLICES];
+      int[] centerCount = new int[CABLE_DEFORMATION_SLICES];
+      if (range > 1.0E-6F) {
+        for (int i = 0; i + STRIDE - 1 < this.data.length; i += STRIDE) {
+          int slice = xGradientSlice(this.data[i], minX, range);
+          centerX[slice] += this.data[i];
+          centerY[slice] += this.data[i + 1];
+          centerZ[slice] += this.data[i + 2];
+          centerCount[slice]++;
+        }
+        for (int slice = 0; slice < CABLE_DEFORMATION_SLICES; slice++) {
+          if (centerCount[slice] > 0) {
+            centerX[slice] /= centerCount[slice];
+            centerY[slice] /= centerCount[slice];
+            centerZ[slice] /= centerCount[slice];
+          }
+        }
+      }
+
+      float compression = range <= 1.0E-6F ? 1.0F : Math.max(CABLE_MIN_COMPRESSION, Math.min(1.0F, (range + translateX) / range));
+      float diameterScale = translateX < 0.0F ? Math.min(CABLE_MAX_DIAMETER_SCALE, (float)(1.0D / Math.sqrt(compression))) : 1.0F;
+      for (int i = 0; i + STRIDE - 1 < this.data.length; i += STRIDE) {
+        int slice = range <= 1.0E-6F ? 0 : xGradientSlice(this.data[i], minX, range);
+        float sliceCenterX = range <= 1.0E-6F || centerCount[slice] == 0 ? this.data[i] : centerX[slice];
+        float sliceCenterY = range <= 1.0E-6F || centerCount[slice] == 0 ? this.data[i + 1] : centerY[slice];
+        float sliceCenterZ = range <= 1.0E-6F || centerCount[slice] == 0 ? this.data[i + 2] : centerZ[slice];
+        float recoilWeight = range <= 1.0E-6F ? 1.0F : Math.max(0.0F, Math.min(1.0F, (sliceCenterX - minX) / range));
+        vertices.addVertex(matrix,
+                sliceCenterX + (this.data[i] - sliceCenterX) * diameterScale + translateX * recoilWeight,
+                sliceCenterY + (this.data[i + 1] - sliceCenterY) * diameterScale + translateY * recoilWeight,
+                sliceCenterZ + (this.data[i + 2] - sliceCenterZ) * diameterScale + translateZ * recoilWeight)
+            .setColor(255, 255, 255, 255)
+            .setUv(this.data[i + 3], this.data[i + 4])
+            .setOverlay(packedOverlay)
+            .setLight(packedLight)
+            .setNormal(pose, this.data[i + 5], this.data[i + 6], this.data[i + 7]);
+      }
+    }
+
+    private static int xGradientSlice(float x, float minX, float range) {
+      float normalized = Math.max(0.0F, Math.min(1.0F, (x - minX) / range));
+      return Math.min(CABLE_DEFORMATION_SLICES - 1, (int)(normalized * CABLE_DEFORMATION_SLICES));
     }
   }
 

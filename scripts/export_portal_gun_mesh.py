@@ -78,6 +78,8 @@ def object_group(obj: bpy.types.Object, material: str) -> str:
         return "claw_right"
     if name.endswith("_left_claw"):
         return "claw_left"
+    if "Cable" in collection_names:
+        return "base" if name.startswith("Socket") else "cable"
     if "Portal Gun Base" in collection_names:
         return "base"
     if "Portal Gun Barrel" in collection_names:
