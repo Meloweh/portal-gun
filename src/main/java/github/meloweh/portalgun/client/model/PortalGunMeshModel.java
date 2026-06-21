@@ -77,7 +77,17 @@ public class PortalGunMeshModel {
     }
 
     MeshObject object = this.meshData.objectsByName().get(name);
-    return object == null ? Optional.empty() : object.normalFaceCenter(normalAxis, positiveSide);
+    return object == null ? Optional.empty() : object.normalFace(normalAxis, positiveSide).map(MeshFacePoint::center);
+  }
+
+  public Optional<MeshFacePoint> getObjectNormalFace(String name, MeshAxis normalAxis, boolean positiveSide) {
+    loadIfNeeded();
+    if (this.meshData == null) {
+      return Optional.empty();
+    }
+
+    MeshObject object = this.meshData.objectsByName().get(name);
+    return object == null ? Optional.empty() : object.normalFace(normalAxis, positiveSide);
   }
 
   public Optional<MeshPoint> getObjectCenter(String name) {
@@ -154,6 +164,9 @@ public class PortalGunMeshModel {
   }
 
   public record MeshPoint(float x, float y, float z) {
+  }
+
+  public record MeshFacePoint(MeshPoint center, MeshPoint normal) {
   }
 
   public enum MeshAxis {
@@ -242,7 +255,7 @@ public class PortalGunMeshModel {
       return new MeshPoint(x / count, y / count, z / count);
     }
 
-    private Optional<MeshPoint> normalFaceCenter(MeshAxis axis, boolean positiveSide) {
+    private Optional<MeshFacePoint> normalFace(MeshAxis axis, boolean positiveSide) {
       int normalCoordinate = STRIDE - 3 + axis.ordinal();
       float sign = positiveSide ? 1.0F : -1.0F;
       Map<NormalBucketKey, NormalFaceBucket> buckets = new HashMap<>();
@@ -268,7 +281,8 @@ public class PortalGunMeshModel {
 
         NormalBucketKey key = NormalBucketKey.of(this.data[i + STRIDE - 3], this.data[i + STRIDE - 2], this.data[i + STRIDE - 1]);
         NormalFaceBucket bucket = buckets.computeIfAbsent(key, ignored -> new NormalFaceBucket());
-        bucket.add(area, (x1 + x2 + x3) / 3.0F, (y1 + y2 + y3) / 3.0F, (z1 + z2 + z3) / 3.0F);
+        bucket.add(area, (x1 + x2 + x3) / 3.0F, (y1 + y2 + y3) / 3.0F, (z1 + z2 + z3) / 3.0F,
+            this.data[i + STRIDE - 3], this.data[i + STRIDE - 2], this.data[i + STRIDE - 1]);
       }
 
       NormalFaceBucket best = null;
@@ -277,7 +291,7 @@ public class PortalGunMeshModel {
           best = bucket;
         }
       }
-      return best == null ? Optional.empty() : Optional.of(best.center());
+      return best == null ? Optional.empty() : Optional.of(best.face());
     }
 
     private static float triangleArea(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3) {
@@ -317,16 +331,31 @@ public class PortalGunMeshModel {
     private float x;
     private float y;
     private float z;
+    private float normalX;
+    private float normalY;
+    private float normalZ;
 
-    private void add(float triangleArea, float centerX, float centerY, float centerZ) {
+    private void add(float triangleArea, float centerX, float centerY, float centerZ, float normalX, float normalY, float normalZ) {
       this.area += triangleArea;
       this.x += centerX * triangleArea;
       this.y += centerY * triangleArea;
       this.z += centerZ * triangleArea;
+      this.normalX += normalX * triangleArea;
+      this.normalY += normalY * triangleArea;
+      this.normalZ += normalZ * triangleArea;
     }
 
-    private MeshPoint center() {
-      return this.area <= 0.0F ? new MeshPoint(0.0F, 0.0F, 0.0F) : new MeshPoint(this.x / this.area, this.y / this.area, this.z / this.area);
+    private MeshFacePoint face() {
+      if (this.area <= 0.0F) {
+        return new MeshFacePoint(new MeshPoint(0.0F, 0.0F, 0.0F), new MeshPoint(0.0F, 1.0F, 0.0F));
+      }
+
+      float x = this.normalX / this.area;
+      float y = this.normalY / this.area;
+      float z = this.normalZ / this.area;
+      float length = (float)Math.sqrt(x * x + y * y + z * z);
+      MeshPoint normal = length <= 1.0E-7F ? new MeshPoint(0.0F, 1.0F, 0.0F) : new MeshPoint(x / length, y / length, z / length);
+      return new MeshFacePoint(new MeshPoint(this.x / this.area, this.y / this.area, this.z / this.area), normal);
     }
   }
 }

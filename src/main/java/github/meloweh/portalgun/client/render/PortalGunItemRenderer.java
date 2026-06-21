@@ -7,6 +7,7 @@ import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.client.PortalGunClientState;
 import github.meloweh.portalgun.client.model.PortalGunMeshModel;
 import github.meloweh.portalgun.client.model.PortalGunMeshModel.MeshAxis;
+import github.meloweh.portalgun.client.model.PortalGunMeshModel.MeshFacePoint;
 import github.meloweh.portalgun.client.model.PortalGunMeshModel.MeshPoint;
 import github.meloweh.portalgun.client.model.PortalGunModel;
 import github.meloweh.portalgun.item.PortalGunItem;
@@ -48,6 +49,9 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final String FALLBACK_GRAB_LIGHTNING_CENTER_OBJECT = "muzzle";
   private static final String OLD_FALLBACK_GRAB_LIGHTNING_CENTER_OBJECT = "muzzle1H";
   private static final double FIRST_PERSON_GRAB_LIGHTNING_CENTER_FORWARD_OFFSET = 3.0D;
+  private static final float GRAB_LIGHTNING_TIP_SURFACE_OFFSET = -0.0125F*2;
+  private static final float GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET = 0.0125F*2;
+  private static final float GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE = 0.0125F;
   private static final float CLAW_TOP_PIVOT_X = 9.0F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Y = 9.5F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Z = 0.0F;
@@ -320,11 +324,11 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       double tip3Y = 1.723D;
       double tip3Z = 12.517D;
       LightningTip tip1 = meshNormalFaceTip("claw1C_right_claw", MeshAxis.Z, false, tip1X, tip1Y, tip1Z, effectTranslateX, effectTranslateY, firingOffset,
-          rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS);
-      LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, true, tip2X, tip2Y, tip2Z, effectTranslateX, effectTranslateY, firingOffset,
+          rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, -GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+      LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, false, tip2X, tip2Y, tip2Z, effectTranslateX, effectTranslateY, firingOffset,
           topPivot, 0.0D, 0.0D, 1.0D);
       LightningTip tip3 = meshNormalFaceTip("claw1C_left_claw", MeshAxis.Z, true, tip3X, tip3Y, tip3Z, effectTranslateX, effectTranslateY, firingOffset,
-          leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS);
+          leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
       renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
       renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
@@ -340,11 +344,13 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
     else {
       LightningTip tip1 = meshNormalFaceTip("claw1C_right_claw", MeshAxis.Z, false, -69.5D, 2.3D, -12.6D, effectTranslateX, effectTranslateY,
-          firingOffset, rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS);
-      LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, true, -69.5D, -28.2D, 0.0D, effectTranslateX, effectTranslateY,
+          firingOffset, rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, -GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET,
+          -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+      LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, false, -69.5D, -28.2D, 0.0D, effectTranslateX, effectTranslateY,
           firingOffset, topPivot, 0.0D, 0.0D, 1.0D);
       LightningTip tip3 = meshNormalFaceTip("claw1C_left_claw", MeshAxis.Z, true, -69.5D, 2.3D, 12.6D, effectTranslateX, effectTranslateY,
-          firingOffset, leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS);
+          firingOffset, leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET,
+          -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
       renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
       renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
@@ -372,14 +378,49 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private LightningTip meshNormalFaceTip(String objectName, MeshAxis normalAxis, boolean positiveSide, double fallbackX, double fallbackY,
       double fallbackZ, double translateX, double translateY, float progress, MeshPoint pivot,
       double axisX, double axisY, double axisZ) {
-    Optional<MeshPoint> tip = this.meshModel.getObjectNormalFaceCenter(objectName, normalAxis, positiveSide);
+    return meshNormalFaceTip(objectName, normalAxis, positiveSide, fallbackX, fallbackY, fallbackZ, translateX, translateY, progress, pivot,
+        axisX, axisY, axisZ, 0.0F, 0.0F, 0.0F);
+  }
+
+  private LightningTip meshNormalFaceTip(String objectName, MeshAxis normalAxis, boolean positiveSide, double fallbackX, double fallbackY,
+      double fallbackZ, double translateX, double translateY, float progress, MeshPoint pivot,
+      double axisX, double axisY, double axisZ, float centerOffsetX, float centerOffsetY, float centerOffsetZ) {
+    return meshNormalFaceTip(objectName, normalAxis, positiveSide, fallbackX, fallbackY, fallbackZ, translateX, translateY, progress, pivot,
+        axisX, axisY, axisZ, centerOffsetX, centerOffsetY, centerOffsetZ, 0.0F);
+  }
+
+  private LightningTip meshNormalFaceTip(String objectName, MeshAxis normalAxis, boolean positiveSide, double fallbackX, double fallbackY,
+      double fallbackZ, double translateX, double translateY, float progress, MeshPoint pivot,
+      double axisX, double axisY, double axisZ, float centerOffsetX, float centerOffsetY, float centerOffsetZ, float normalOffset) {
+    Optional<MeshFacePoint> normalFace = this.meshModel.getObjectNormalFace(objectName, normalAxis, positiveSide);
+    Optional<MeshPoint> tip = normalFace.map(MeshFacePoint::center);
     if (tip.isEmpty()) {
       tip = this.meshModel.getObjectFaceCenter(objectName, normalAxis, positiveSide);
     }
+    float surfaceOffset = positiveSide ? GRAB_LIGHTNING_TIP_SURFACE_OFFSET : -GRAB_LIGHTNING_TIP_SURFACE_OFFSET;
     return tip
-        .map(point -> animatedGrabLightningTipFromModel(point, translateX, translateY, progress, pivot, axisX, axisY, axisZ))
+        .map(point -> {
+          MeshPoint adjusted = offsetMeshPoint(offsetMeshPoint(point, normalAxis, surfaceOffset), centerOffsetX, centerOffsetY, centerOffsetZ);
+          if (normalOffset != 0.0F && normalFace.isPresent()) {
+            MeshPoint normal = normalFace.get().normal();
+            adjusted = offsetMeshPoint(adjusted, normal.x() * normalOffset, normal.y() * normalOffset, normal.z() * normalOffset);
+          }
+          return animatedGrabLightningTipFromModel(adjusted, translateX, translateY, progress, pivot, axisX, axisY, axisZ);
+        })
         .orElseGet(() -> animatedGrabLightningTip(fallbackX, fallbackY, fallbackZ, translateX, translateY, progress, pivot.x(), pivot.y(), pivot.z(),
             axisX, axisY, axisZ));
+  }
+
+  private static MeshPoint offsetMeshPoint(MeshPoint point, float offsetX, float offsetY, float offsetZ) {
+    return new MeshPoint(point.x() + offsetX, point.y() + offsetY, point.z() + offsetZ);
+  }
+
+  private static MeshPoint offsetMeshPoint(MeshPoint point, MeshAxis axis, float offset) {
+    return switch (axis) {
+      case X -> new MeshPoint(point.x() + offset, point.y(), point.z());
+      case Y -> new MeshPoint(point.x(), point.y() + offset, point.z());
+      case Z -> new MeshPoint(point.x(), point.y(), point.z() + offset);
+    };
   }
 
   private LightningTip meshGrabLightningCenter(double fallbackX, double fallbackY, double fallbackZ, double translateX,
