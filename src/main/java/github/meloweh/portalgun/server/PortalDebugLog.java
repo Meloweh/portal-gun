@@ -17,7 +17,7 @@ public final class PortalDebugLog {
       return PortalGunConfig.DEBUG_PORTAL_CHUNK_LOADING.get();
     }
     catch (IllegalStateException ignored) {
-      return true;
+      return false;
     }
   }
 

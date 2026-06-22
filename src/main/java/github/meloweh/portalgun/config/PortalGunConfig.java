@@ -50,8 +50,8 @@ public final class PortalGunConfig {
         .comment("Debug-only: log framebuffer/depth state and depth samples for the custom portal shader replay pass.")
         .define("debugPortalShaderDepth", false);
     DEBUG_PORTAL_CHUNK_LOADING = builder
-        .comment("Debug-only: log portal endpoint reset/place/chunk-loader lifecycle. Disable after diagnosing cross-dimension chunk loading.")
-        .define("debugPortalChunkLoading", true);
+        .comment("Debug-only: log portal endpoint reset/place/chunk-loader lifecycle.")
+        .define("debugPortalChunkLoading", false);
     FANCY_PORTALS = builder
         .comment("Enable fancy portal shader/outline rendering where supported.")
         .define("fancyPortals", true);

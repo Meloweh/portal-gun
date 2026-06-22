@@ -26,7 +26,5 @@ public class PortalGunMod {
     modEventBus.addListener(PortalGunNetwork::register);
     modEventBus.addListener(PortalChunkLoader::registerTicketController);
     modContainer.registerConfig(ModConfig.Type.COMMON, PortalGunConfig.COMMON_SPEC);
-
-    LOGGER.info("PortalGun 1.21.1 migration bootstrap loaded");
   }
 }

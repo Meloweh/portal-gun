@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.blockentity.PortalBlockEntity;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.entity.PortalGunPortal;
@@ -23,7 +22,6 @@ import org.joml.Vector3f;
 
 final class PortalPeekRenderer {
   private static final Map<String, PortalViewRequest> QUEUED_VIEWS = new LinkedHashMap<>();
-  private static int debugReports;
 
   private PortalPeekRenderer() {}
 
@@ -68,7 +66,6 @@ final class PortalPeekRenderer {
 
     PortalEndpoint destination = PortalLinkManager.getPairedEndpoint(level, portalKey);
     if (source == null || destination == null) {
-      debug("Portal view not queued for {}: source={}, destination={}", portalKey, source != null, destination != null);
       return false;
     }
     if (source.portalKey().equals(destination.portalKey())
@@ -76,7 +73,6 @@ final class PortalPeekRenderer {
         || !PortalLinkManager.isRenderableEndpointPresent(level, destination)
         || requirePhysicalEndpoints && (!PortalLinkManager.isPhysicalEndpointPresent(level, source)
         || !PortalLinkManager.isPhysicalEndpointPresent(level, destination))) {
-      debug("Portal view not queued for {}: source/destination endpoint is stale or not renderable", portalKey);
       return false;
     }
 
@@ -104,8 +100,6 @@ final class PortalPeekRenderer {
         maxRecursions,
         sourceOpenScale);
     if (!QUEUED_VIEWS.containsKey(recursionDepth + ":" + portalKey)) {
-      debug("Queued portal view key={} recursion={} sourceBlocks={} destinationBlocks={} sourceFacing={} destinationFacing={}",
-          portalKey, recursionDepth, source.positions().size(), destination.positions().size(), source.facing(), destination.facing());
       QUEUED_VIEWS.put(recursionDepth + ":" + portalKey, request);
     }
 
@@ -133,9 +127,6 @@ final class PortalPeekRenderer {
 
   static void renderQueuedPortalViews(RenderLevelStageEvent event) {
     if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-      if (!QUEUED_VIEWS.isEmpty()) {
-        debug("Submitting {} queued portal view(s) at {}", QUEUED_VIEWS.size(), event.getStage());
-      }
       List<PortalViewRequest> queuedViews = List.copyOf(QUEUED_VIEWS.values());
       QUEUED_VIEWS.clear();
       PortalRenderHooks.submitPortalViews(queuedViews, event);
@@ -157,13 +148,5 @@ final class PortalPeekRenderer {
       return portal.getOpenScale(partialTick);
     }
     return 1.0D;
-  }
-
-  private static void debug(String message, Object... args) {
-    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get() || debugReports >= 80) {
-      return;
-    }
-    debugReports++;
-    PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 }

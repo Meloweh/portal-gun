@@ -18,7 +18,9 @@
   ],
   "client": [
     "FallingBlockRendererMixin",
-    "ItemInHandLayerMixin"
+    "GameRendererMixin",
+    "ItemInHandLayerMixin",
+    "MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

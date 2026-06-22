@@ -11,7 +11,7 @@ public final class PortalGunKeyMappings {
   public static final KeyMapping RESET = new KeyMapping("key.portalgun.reset",
       InputConstants.Type.KEYSYM, InputConstants.KEY_R, CATEGORY);
   public static final KeyMapping ZOOM = new KeyMapping("key.portalgun.zoom",
-      InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, CATEGORY);
+      InputConstants.Type.KEYSYM, InputConstants.KEY_LCONTROL, CATEGORY);
 
   private PortalGunKeyMappings() {}
 }

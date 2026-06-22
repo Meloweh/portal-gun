@@ -10,10 +10,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.List;
-import github.meloweh.portalgun.PortalGunMod;
 import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.mixin.CameraAccessor;
 import github.meloweh.portalgun.mixin.GameRendererAccessor;
@@ -56,7 +54,6 @@ final class PortalStencilRenderer {
   private static final int STENCIL_MASK = 0xFF;
   private static PortalCameraEntity cameraMarker;
   private static Level markerLevel;
-  private static int debugReports;
   private static int directProgram;
   private static int directVertexArray;
   private static int directVertexBuffer;
@@ -74,8 +71,6 @@ final class PortalStencilRenderer {
     minecraft.getMainRenderTarget().bindWrite(false);
     GL11.glEnable(GL11.GL_STENCIL_TEST);
     GL11.glClearStencil(0);
-    GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-    debugStencilWriteProbe(minecraft.getMainRenderTarget());
     GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
     setStencilLimitation(0);
   }
@@ -103,9 +98,6 @@ final class PortalStencilRenderer {
     ensureStencilTarget(minecraft.getMainRenderTarget());
     minecraft.getMainRenderTarget().bindWrite(false);
     GL11.glEnable(GL11.GL_STENCIL_TEST);
-    debug("renderPortalViews count={} target={} stencilEnabled={} stencilAttachmentSize={} framebufferStatus={}",
-        requests.size(), minecraft.getMainRenderTarget().frameBufferId, minecraft.getMainRenderTarget().isStencilEnabled(),
-        stencilAttachmentSize(), GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER));
 
     int activeDepth = PortalRenderHooks.portalRenderDepth();
     for (PortalViewRequest request : requests) {
@@ -130,9 +122,6 @@ final class PortalStencilRenderer {
 
     int stencilQuads = renderPortalAreaToStencil(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix(),
         outerStencilValue, request.sourceOpenScale());
-    debug("Rendered portal stencil area key={} sourceFacing={} blocks={} quads={} camera={}", request.portalKey(), request.source().facing(),
-        request.source().positions().size(), stencilQuads, event.getCamera().getPosition());
-    debugStencilCenter(request.source(), event.getCamera().getPosition(), event.getModelViewMatrix(), event.getProjectionMatrix());
     if (stencilQuads <= 0) {
       return;
     }
@@ -949,114 +938,6 @@ final class PortalStencilRenderer {
       markerLevel = level;
     }
     return cameraMarker;
-  }
-
-  private static int stencilAttachmentSize() {
-    int objectType = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT,
-        GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
-    if (objectType == GL11.GL_NONE) {
-      return 0;
-    }
-    return GL30.glGetFramebufferAttachmentParameteri(GL30.GL_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT,
-        GL30.GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE);
-  }
-
-  private static void debugStencilCenter(PortalEndpoint source, Vec3 cameraPosition, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
-    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get()) {
-      return;
-    }
-
-    Vec3 relativeCenter = PortalGeometry.planeCenter(source).subtract(cameraPosition);
-    Vector4f projected = new Vector4f((float)relativeCenter.x, (float)relativeCenter.y, (float)relativeCenter.z, 1.0F);
-    projected.mul(modelViewMatrix);
-    projected.mul(projectionMatrix);
-    if (projected.w() == 0.0F) {
-      debug("Stencil center sample skipped: projected center has zero W");
-      return;
-    }
-
-    float ndcX = projected.x() / projected.w();
-    float ndcY = projected.y() / projected.w();
-    if (ndcX < -1.0F || ndcX > 1.0F || ndcY < -1.0F || ndcY > 1.0F) {
-      debug("Stencil center sample outside screen: ndc=({}, {})", ndcX, ndcY);
-      return;
-    }
-
-    int pixelX = ndcToPixelX(ndcX);
-    int pixelY = ndcToPixelY(ndcY);
-    int stencilValue = readStencilPixel(pixelX, pixelY);
-    debug("Stencil center sample sourceFacing={} screen=({}, {}) ndc=({}, {}) value={}", source.facing(), pixelX, pixelY, ndcX, ndcY,
-        stencilValue);
-  }
-
-  private static void debugStencilWriteProbe(RenderTarget target) {
-    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get()) {
-      return;
-    }
-
-    int pixelX = ndcToPixelX(-0.9F);
-    int pixelY = ndcToPixelY(-0.9F);
-
-    GL11.glStencilMask(STENCIL_MASK);
-    GL11.glClearStencil(7);
-    GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-    int clearValue = readStencilPixel(pixelX, pixelY);
-    GL11.glClearStencil(0);
-    GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-
-    boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
-    boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-    boolean scissorWasEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-    GL11.glEnable(GL11.GL_STENCIL_TEST);
-    GL11.glStencilFunc(GL11.GL_ALWAYS, 7, STENCIL_MASK);
-    GL11.glStencilOp(GL11.GL_REPLACE, GL11.GL_REPLACE, GL11.GL_REPLACE);
-    RenderSystem.disableDepthTest();
-    RenderSystem.depthMask(false);
-    RenderSystem.disableCull();
-    GL11.glDisable(GL11.GL_SCISSOR_TEST);
-    RenderSystem.enableBlend();
-    RenderSystem.defaultBlendFunc();
-    RenderSystem.colorMask(true, true, true, true);
-    drawScreenQuad(-0.95D, -0.95D, -0.85D, -0.85D, 255, 255, 255, 0);
-    RenderSystem.colorMask(true, true, true, true);
-    if (!blendWasEnabled) {
-      RenderSystem.disableBlend();
-    }
-    if (cullWasEnabled) {
-      RenderSystem.enableCull();
-    }
-    if (scissorWasEnabled) {
-      GL11.glEnable(GL11.GL_SCISSOR_TEST);
-    }
-    RenderSystem.depthMask(true);
-    RenderSystem.enableDepthTest();
-
-    debug("Stencil write probe target={} screen=({}, {}) clearValue={} drawValue={}", target.frameBufferId, pixelX, pixelY, clearValue,
-        readStencilPixel(pixelX, pixelY));
-  }
-
-  private static int ndcToPixelX(float ndcX) {
-    RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-    return Mth.clamp((int)((ndcX * 0.5F + 0.5F) * target.viewWidth), 0, target.viewWidth - 1);
-  }
-
-  private static int ndcToPixelY(float ndcY) {
-    RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-    return Mth.clamp((int)((ndcY * 0.5F + 0.5F) * target.viewHeight), 0, target.viewHeight - 1);
-  }
-
-  private static int readStencilPixel(int pixelX, int pixelY) {
-    ByteBuffer stencilValue = BufferUtils.createByteBuffer(1);
-    GL11.glReadPixels(pixelX, pixelY, 1, 1, GL11.GL_STENCIL_INDEX, GL11.GL_UNSIGNED_BYTE, stencilValue);
-    return stencilValue.get(0) & 0xFF;
-  }
-
-  private static void debug(String message, Object... args) {
-    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get() || debugReports >= 120) {
-      return;
-    }
-    debugReports++;
-    PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 
   private static final class LevelRenderSnapshot {
