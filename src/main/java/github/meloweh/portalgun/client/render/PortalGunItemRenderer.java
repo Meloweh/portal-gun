@@ -51,7 +51,8 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
   private static final double FIRST_PERSON_GRAB_LIGHTNING_CENTER_FORWARD_OFFSET = 3.0D;
   private static final float GRAB_LIGHTNING_TIP_SURFACE_OFFSET = -0.0125F*2;
   private static final float GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET = 0.0125F*2;
-  private static final float GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE = 0.0125F;
+  private static final float GRAB_LIGHTNING_TIP_FACE_CLEARANCE = 0.0125F*5;
+  private static final float GRAB_LIGHTNING_TOP_TIP_EXTRA_FACE_OFFSET = 0.0125F*3;
   private static final float CLAW_TOP_PIVOT_X = 9.0F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Y = 9.5F / 16.0F;
   private static final float CLAW_TOP_PIVOT_Z = 0.0F;
@@ -326,11 +327,12 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
       double tip3Y = 1.723D;
       double tip3Z = 12.517D;
       LightningTip tip1 = meshNormalFaceTip("claw1C_right_claw", MeshAxis.Z, false, tip1X, tip1Y, tip1Z, effectTranslateX, effectTranslateY, firingOffset,
-          rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, -GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+          rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, -GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_TIP_FACE_CLEARANCE);
       LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, false, tip2X, tip2Y, tip2Z, effectTranslateX, effectTranslateY, firingOffset,
-          topPivot, 0.0D, 0.0D, 1.0D);
+          topPivot, 0.0D, 0.0D, 1.0D, 0.0F, 0.0F, 0.0F,
+          -GRAB_LIGHTNING_TIP_FACE_CLEARANCE + GRAB_LIGHTNING_TOP_TIP_EXTRA_FACE_OFFSET);
       LightningTip tip3 = meshNormalFaceTip("claw1C_left_claw", MeshAxis.Z, true, tip3X, tip3Y, tip3Z, effectTranslateX, effectTranslateY, firingOffset,
-          leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+          leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET, -GRAB_LIGHTNING_TIP_FACE_CLEARANCE);
       renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, FIRST_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
       renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,
@@ -347,12 +349,13 @@ public class PortalGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     else {
       LightningTip tip1 = meshNormalFaceTip("claw1C_right_claw", MeshAxis.Z, false, -69.5D, 2.3D, -12.6D, effectTranslateX, effectTranslateY,
           firingOffset, rightPivot, 0.0D, -DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, -GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET,
-          -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+          -GRAB_LIGHTNING_TIP_FACE_CLEARANCE);
       LightningTip tip2 = meshNormalFaceTip("claw1C_top_claw", MeshAxis.Y, false, -69.5D, -28.2D, 0.0D, effectTranslateX, effectTranslateY,
-          firingOffset, topPivot, 0.0D, 0.0D, 1.0D);
+          firingOffset, topPivot, 0.0D, 0.0D, 1.0D, 0.0F, 0.0F, 0.0F,
+          -GRAB_LIGHTNING_TIP_FACE_CLEARANCE + GRAB_LIGHTNING_TOP_TIP_EXTRA_FACE_OFFSET);
       LightningTip tip3 = meshNormalFaceTip("claw1C_left_claw", MeshAxis.Z, true, -69.5D, 2.3D, 12.6D, effectTranslateX, effectTranslateY,
           firingOffset, leftPivot, 0.0D, DIAGONAL_AXIS, -DIAGONAL_AXIS, 0.0F, 0.0F, GRAB_LIGHTNING_SIDE_TIP_CENTER_OFFSET,
-          -GRAB_LIGHTNING_SIDE_TIP_FACE_CLEARANCE);
+          -GRAB_LIGHTNING_TIP_FACE_CLEARANCE);
       renderGrabLightningBranch(poseStack, vertices, tip1.x(), tip1.y(), tip1.z(), centerX, centerY, centerZ, tick * 1000, bends, spread, layerCount, layerSize, intensity,
           THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_X, THIRD_PERSON_GRAB_LIGHTNING_TIP_FACE_CENTER_Z);
       renderGrabLightningBranch(poseStack, vertices, tip2.x(), tip2.y(), tip2.z(), centerX, centerY, centerZ, tick * 3000, bends, spread, layerCount, layerSize, intensity,

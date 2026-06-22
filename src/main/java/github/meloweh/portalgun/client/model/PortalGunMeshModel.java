@@ -382,7 +382,7 @@ public class PortalGunMeshModel {
         float sliceCenterZ = range <= 1.0E-6F || centerCount[slice] == 0 ? this.data[i + 2] : centerZ[slice];
         float recoilWeight = range <= 1.0E-6F ? 1.0F : Math.max(0.0F, Math.min(1.0F, (sliceCenterX - minX) / range));
         vertices.addVertex(matrix,
-                sliceCenterX + (this.data[i] - sliceCenterX) * diameterScale + translateX * recoilWeight,
+                this.data[i] + translateX * recoilWeight,
                 sliceCenterY + (this.data[i + 1] - sliceCenterY) * diameterScale + translateY * recoilWeight,
                 sliceCenterZ + (this.data[i + 2] - sliceCenterZ) * diameterScale + translateZ * recoilWeight)
             .setColor(255, 255, 255, 255)
