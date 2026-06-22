@@ -36,7 +36,6 @@ public class MiniatureBlackHoleItemRenderer extends BlockEntityWithoutLevelRende
     VertexConsumer glow = bufferSource.getBuffer(RenderType.lightning());
     drawAccretionRing(poseStack, glow, age * 0.045F, 0.44F, 0.026F, 1.0F, 0.58F, 0.18F, 0.30F);
     drawAccretionRing(poseStack, glow, age * -0.033F + 1.4F, 0.51F, 0.014F, 0.30F, 0.72F, 1.0F, 0.18F);
-    drawPolarHalo(poseStack, glow, age);
 
     poseStack.popPose();
   }
@@ -117,14 +116,6 @@ public class MiniatureBlackHoleItemRenderer extends BlockEntityWithoutLevelRende
       ringVertex(vertices, matrix, t1, (radius + halfWidth) * jitter1, red, green, blue, alpha);
       ringVertex(vertices, matrix, t0, (radius + halfWidth) * jitter0, red, green, blue, alpha);
     }
-    poseStack.popPose();
-  }
-
-  private static void drawPolarHalo(PoseStack poseStack, VertexConsumer vertices, float age) {
-    poseStack.pushPose();
-    poseStack.mulPose(Axis.YP.rotation(age * 0.025F));
-    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-    drawAccretionRing(poseStack, vertices, age * 0.018F, 0.34F, 0.008F, 0.56F, 0.80F, 1.0F, 0.13F);
     poseStack.popPose();
   }
 
