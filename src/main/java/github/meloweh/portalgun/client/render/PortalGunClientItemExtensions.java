@@ -49,4 +49,15 @@ public final class PortalGunClientItemExtensions {
       }
     });
   }
+
+  public static void initializeMiniatureBlackHole(Consumer<IClientItemExtensions> consumer) {
+    consumer.accept(new IClientItemExtensions() {
+      private final MiniatureBlackHoleItemRenderer renderer = new MiniatureBlackHoleItemRenderer();
+
+      @Override
+      public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+        return this.renderer;
+      }
+    });
+  }
 }
