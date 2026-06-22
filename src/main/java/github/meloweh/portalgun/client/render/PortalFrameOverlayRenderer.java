@@ -185,6 +185,7 @@ public final class PortalFrameOverlayRenderer {
     boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
     boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
     boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+    boolean depthMaskWasEnabled = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
     boolean scissorWasEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
     boolean polygonOffsetWasEnabled = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
     int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
@@ -205,8 +206,10 @@ public final class PortalFrameOverlayRenderer {
         GL11.glDisable(GL11.GL_STENCIL_TEST);
       }
       RenderSystem.enableDepthTest();
+      GL11.glEnable(GL11.GL_DEPTH_TEST);
       GL11.glDepthFunc(GL11.GL_LEQUAL);
       RenderSystem.depthMask(false);
+      GL11.glDepthMask(false);
       RenderSystem.colorMask(true, true, true, true);
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
@@ -245,11 +248,14 @@ public final class PortalFrameOverlayRenderer {
       GL11.glDepthFunc(previousDepthFunc);
       if (depthWasEnabled) {
         RenderSystem.enableDepthTest();
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
       }
       else {
         RenderSystem.disableDepthTest();
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
       }
-      RenderSystem.depthMask(true);
+      RenderSystem.depthMask(depthMaskWasEnabled);
+      GL11.glDepthMask(depthMaskWasEnabled);
       if (blendWasEnabled) {
         RenderSystem.enableBlend();
       }

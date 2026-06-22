@@ -169,6 +169,27 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         
         FrontClipping.disableClipping();
     }
+
+    @Inject(
+        method = "renderLevel",
+        at = {
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+                ordinal = 3
+            ),
+            @At(
+                value = "INVOKE",
+                target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+                ordinal = 5
+            )
+        }
+    )
+    private void onBeforeTranslucentTerrainRendering(
+        DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
+    ) {
+        PortalFrameOverlayRenderer.capturePreTranslucentDepth();
+    }
     
     @IPVanillaCopy
     @Inject(
