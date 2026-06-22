@@ -70,7 +70,7 @@ def object_group(obj: bpy.types.Object, material: str) -> str:
         return "core"
     if name.startswith("indicator_"):
         return "indicator"
-    if name.startswith("tube") and (name.endswith("_glass") or material == "glass"):
+    if material == "glass" or name.endswith("_glass") or name.startswith("tube"):
         return "tube"
     if name.endswith("_top_claw"):
         return "claw_top"
@@ -78,6 +78,12 @@ def object_group(obj: bpy.types.Object, material: str) -> str:
         return "claw_right"
     if name.endswith("_left_claw"):
         return "claw_left"
+    if "Cable" in collection_names:
+        if name.startswith("Socket"):
+            return "base"
+        if name in {"cable1_plug", "cable2_plug", "cable3_plug"}:
+            return "barrel"
+        return "cable"
     if "Portal Gun Base" in collection_names:
         return "base"
     if "Portal Gun Barrel" in collection_names:

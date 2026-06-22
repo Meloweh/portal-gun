@@ -1,8 +1,6 @@
 package github.meloweh.portalgun.client.render;
 
 import java.util.List;
-import github.meloweh.portalgun.PortalGunMod;
-import github.meloweh.portalgun.config.PortalGunConfig;
 import net.minecraft.client.DeltaTracker;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
@@ -12,7 +10,6 @@ public final class PortalRenderHooks {
   private static DeltaTracker activeDeltaTracker = DeltaTracker.ZERO;
   private static List<PortalViewRequest> activePortalViews = List.of();
   private static int lastSubmittedPortalViewCount;
-  private static int debugReports;
 
   private PortalRenderHooks() {}
 
@@ -42,7 +39,6 @@ public final class PortalRenderHooks {
     activeDeltaTracker = event.getPartialTick();
     activePortalViews = List.copyOf(portalViews);
     lastSubmittedPortalViewCount = activePortalViews.size();
-    debug("PortalRenderHooks.submitPortalViews count={} depth={} stage={}", activePortalViews.size(), portalRenderDepth, event.getStage());
     PortalStencilRenderer.renderPortalViews(activePortalViews, event);
   }
 
@@ -78,13 +74,5 @@ public final class PortalRenderHooks {
     if (portalRenderDepth > 0) {
       PortalStencilRenderer.applyPortalViewStencil(portalRenderDepth);
     }
-  }
-
-  private static void debug(String message, Object... args) {
-    if (!PortalGunConfig.DEBUG_PORTAL_STENCIL_MASK.get() || debugReports >= 40) {
-      return;
-    }
-    debugReports++;
-    PortalGunMod.LOGGER.info("[PortalStencilDebug] " + message, args);
   }
 }

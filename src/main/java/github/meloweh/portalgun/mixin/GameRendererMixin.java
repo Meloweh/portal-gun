@@ -1,8 +1,10 @@
 package github.meloweh.portalgun.mixin;
 
+import github.meloweh.portalgun.client.PortalGunZoom;
 import github.meloweh.portalgun.client.render.PortalRenderState;
 import github.meloweh.portalgun.client.render.PortalRenderHooks;
 import github.meloweh.portalgun.client.render.PortalWorldRenderInfo;
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
@@ -26,6 +28,13 @@ public abstract class GameRendererMixin {
     PortalRenderHooks.afterRenderLevel(deltaTracker);
   }
 
+  @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+  private void portalgun$applyPortalGunZoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Double> callback) {
+    if (useFovSetting && PortalGunZoom.isActive()) {
+      callback.setReturnValue(callback.getReturnValue() * PortalGunZoom.FOV_SCALE);
+    }
+  }
+
   @Inject(method = "getProjectionMatrix", at = @At("HEAD"), cancellable = true)
   private void portalgun$portalProjectionAspect(double fov, CallbackInfoReturnable<Matrix4f> callback) {
     Float aspect = PortalRenderState.projectionAspect();
@@ -47,4 +56,5 @@ public abstract class GameRendererMixin {
     }
     return result;
   }
+
 }

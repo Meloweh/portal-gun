@@ -36,7 +36,9 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -48,6 +50,7 @@ public final class PortalGrabManager {
   private static final Logger LOGGER = LogUtils.getLogger();
   private static final Map<UUID, GrabState> ACTIVE_GRABS = new HashMap<>();
   private static final String TAG_PORTAL_GUN_FALLING_BLOCK = "portalgunGrabbedBlock";
+  private static final String TAG_RELEASED_BLOCK_SURFACE_TICKS = "portalgunReleasedBlockSurfaceTicks";
   private static final double TRACE_DISTANCE = 5.0D;
   private static final double BASE_GRAB_DISTANCE = 3.15D;
   private static final double MAX_GRAB_DISTANCE = 6.0D;
@@ -63,6 +66,7 @@ public final class PortalGrabManager {
   private static final double PORTAL_CONTACT_MARGIN = 0.15D;
   private static final int PORTAL_GRAB_HANDOFF_GRACE_TICKS = 8;
   private static final int PORTAL_CONTACT_GRIP_GRACE_TICKS = 20;
+  private static final int RELEASED_BLOCK_SURFACE_BREAK_TICKS = 100;
 
   private PortalGrabManager() {}
 
@@ -165,6 +169,10 @@ public final class PortalGrabManager {
 
     Optional<BlockPos> snapPosition = findReleasedBlockSnapPosition(block);
     if (snapPosition.isPresent() && placeGrabbedBlock(block, snapPosition.get())) {
+      return true;
+    }
+    if (incrementReleasedBlockSurfaceTicks(block) >= RELEASED_BLOCK_SURFACE_BREAK_TICKS) {
+      breakPortalGunFallingBlock(block);
       return true;
     }
     return false;
@@ -522,6 +530,18 @@ public final class PortalGrabManager {
     return true;
   }
 
+  private static void breakPortalGunFallingBlock(FallingBlockEntity block) {
+    BlockState state = block.getBlockState();
+    Block blockType = state.getBlock();
+    BlockPos pos = block.blockPosition();
+    block.discard();
+    block.callOnBrokenAfterFall(blockType, pos);
+    block.level().levelEvent(null, 2001, pos, Block.getId(state));
+    if (block.dropItem && block.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+      block.spawnAtLocation(blockType);
+    }
+  }
+
   private static void restoreGrabbedBlockEntityData(FallingBlockEntity block, BlockPos pos) {
     CompoundTag carriedData = carriedBlockEntityData(block);
     if (carriedData == null || !block.getBlockState().hasBlockEntity()) {
@@ -640,6 +660,7 @@ public final class PortalGrabManager {
       boolean snappedBlock = false;
       if (grab.blockEntity() && target instanceof FallingBlockEntity fallingBlock) {
         markPortalGunFallingBlock(fallingBlock);
+        resetReleasedBlockSurfaceTicks(fallingBlock);
         fallingBlock.dropItem = true;
         snappedBlock = !justTeleported && trySnapReleasedBlockAtRelease(fallingBlock);
         if (!snappedBlock && !justTeleported) {
@@ -694,6 +715,17 @@ public final class PortalGrabManager {
     if (block instanceof PortalGunCarriedBlockData carriedBlockData && block.getBlockState().hasBlockEntity()) {
       carriedBlockData.portalgun$setCarriedBlockEntityData(carriedBlockEntityData(block));
     }
+  }
+
+  private static int incrementReleasedBlockSurfaceTicks(FallingBlockEntity block) {
+    CompoundTag data = block.getPersistentData();
+    int ticks = data.getInt(TAG_RELEASED_BLOCK_SURFACE_TICKS) + 1;
+    data.putInt(TAG_RELEASED_BLOCK_SURFACE_TICKS, ticks);
+    return ticks;
+  }
+
+  private static void resetReleasedBlockSurfaceTicks(FallingBlockEntity block) {
+    block.getPersistentData().putInt(TAG_RELEASED_BLOCK_SURFACE_TICKS, 0);
   }
 
   private static void syncGrabbedTargetHandoff(ServerPlayer player, Entity target) {

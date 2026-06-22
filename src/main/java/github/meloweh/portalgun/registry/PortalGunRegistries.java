@@ -21,6 +21,7 @@ import github.meloweh.portalgun.entity.TurretEntity;
 import github.meloweh.portalgun.entity.TurretLaserSegmentEntity;
 import github.meloweh.portalgun.entity.TurretVariant;
 import github.meloweh.portalgun.item.LongFallBootsItem;
+import github.meloweh.portalgun.item.MiniatureBlackHoleItem;
 import github.meloweh.portalgun.item.PortalGunItem;
 import github.meloweh.portalgun.item.RadioItem;
 import github.meloweh.portalgun.item.SpringPlatformItem;
@@ -112,7 +113,8 @@ public final class PortalGunRegistries {
           .noOcclusion()));
 
   public static final DeferredHolder<Item, Item> ENDER_PEARL_DUST = ITEMS.register("item_dust_ender_pearl", () -> new Item(new Item.Properties()));
-  public static final DeferredHolder<Item, Item> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () -> new Item(new Item.Properties()));
+  public static final DeferredHolder<Item, MiniatureBlackHoleItem> MINIATURE_BLACK_HOLE = ITEMS.register("item_miniature_black_hole", () ->
+      new MiniatureBlackHoleItem(new Item.Properties()));
   public static final DeferredHolder<Item, PortalGunItem> PORTAL_GUN = ITEMS.register("item_portalgun", () -> new PortalGunItem(new Item.Properties().stacksTo(1)));
   public static final DeferredHolder<Item, Item> LONG_FALL_BOOT = ITEMS.register("long_fall_boot", () -> new Item(new Item.Properties()));
   public static final DeferredHolder<Item, LongFallBootsItem> LONG_FALL_BOOTS = ITEMS.register("long_fall_boots",

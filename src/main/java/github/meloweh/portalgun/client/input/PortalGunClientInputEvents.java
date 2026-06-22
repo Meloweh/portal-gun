@@ -97,9 +97,6 @@ public final class PortalGunClientInputEvents {
       return;
     }
 
-    if (event.getAction() == InputConstants.PRESS && PortalGunKeyMappings.ZOOM.matchesMouse(event.getButton())) {
-      // The original zoom visuals are not ported yet; consuming the configured key here reserves the binding path.
-    }
   }
 
   private static boolean canHandleInput(Minecraft minecraft) {

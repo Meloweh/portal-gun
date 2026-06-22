@@ -20,7 +20,10 @@ import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 public final class PortalRenderTypes extends RenderStateShard {
   @Nullable
   private static ShaderInstance portalShader;
+  @Nullable
+  private static ShaderInstance blackHoleItemShader;
   private static final ShaderStateShard PORTAL_SHADER = new ShaderStateShard(() -> portalShader);
+  private static final ShaderStateShard BLACK_HOLE_ITEM_SHADER = new ShaderStateShard(() -> blackHoleItemShader);
   private static final RenderType PORTAL = RenderType.create("portalgun_portal",
       DefaultVertexFormat.NEW_ENTITY,
       VertexFormat.Mode.QUADS,
@@ -37,6 +40,21 @@ public final class PortalRenderTypes extends RenderStateShard {
           .setLayeringState(VIEW_OFFSET_Z_LAYERING)
           .setWriteMaskState(COLOR_WRITE)
           .createCompositeState(false));
+  private static final RenderType BLACK_HOLE_ITEM = RenderType.create("portalgun_black_hole_item",
+      DefaultVertexFormat.NEW_ENTITY,
+      VertexFormat.Mode.QUADS,
+      256,
+      false,
+      true,
+      RenderType.CompositeState.builder()
+          .setShaderState(BLACK_HOLE_ITEM_SHADER)
+          .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+          .setCullState(NO_CULL)
+          .setLightmapState(NO_LIGHTMAP)
+          .setOverlayState(NO_OVERLAY)
+          .setDepthTestState(LEQUAL_DEPTH_TEST)
+          .setWriteMaskState(COLOR_WRITE)
+          .createCompositeState(false));
 
   private PortalRenderTypes(String name, Runnable setupState, Runnable clearState) {
     super(name, setupState, clearState);
@@ -44,6 +62,10 @@ public final class PortalRenderTypes extends RenderStateShard {
 
   public static RenderType portal() {
     return !usesPortalRenderTypeShader() ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : PORTAL;
+  }
+
+  public static RenderType blackHoleItem() {
+    return blackHoleItemShader == null ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : BLACK_HOLE_ITEM;
   }
 
   static boolean hasPortalShader() {
@@ -66,5 +88,7 @@ public final class PortalRenderTypes extends RenderStateShard {
   public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
     event.registerShader(new ShaderInstance(event.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "portal"), DefaultVertexFormat.NEW_ENTITY),
         shader -> portalShader = shader);
+    event.registerShader(new ShaderInstance(event.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "black_hole_item"), DefaultVertexFormat.NEW_ENTITY),
+        shader -> blackHoleItemShader = shader);
   }
 }

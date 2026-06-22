@@ -1,11 +1,21 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_ender_pearl_dust": {
+    "has_piston": {
       "conditions": {
         "items": [
           {
-            "items": "portalgun:item_dust_ender_pearl"
+            "items": "minecraft:piston"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_ender_pearl": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:ender_pearl"
           }
         ]
       },
@@ -21,7 +31,8 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_ender_pearl_dust"
+      "has_piston",
+      "has_ender_pearl"
     ]
   ],
   "rewards": {
