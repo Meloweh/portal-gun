@@ -14,12 +14,14 @@ import github.meloweh.portalgun.server.PortalRayTrace;
 import github.meloweh.portalgun.server.PortalTransform;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
@@ -82,6 +84,8 @@ public class TurretEntity extends Mob {
   private static final double BARREL_SIDE_OFFSET = 0.23D;
   private static final double BARREL_VERTICAL_OFFSET = 0.06D;
   private static final double BULLET_FORWARD_OFFSET = 0.75D;
+  private static final double STOP_TURRET_SOUND_DISTANCE = 64.0D;
+  private static final double STOP_TURRET_SOUND_DISTANCE_SQR = STOP_TURRET_SOUND_DISTANCE * STOP_TURRET_SOUND_DISTANCE;
 
   private TargetSolution target;
   private int targetMemory;
@@ -867,6 +871,60 @@ public class TurretEntity extends Mob {
     return 45;
   }
 
+  private void stopTurretSounds() {
+    if (!(level() instanceof ServerLevel serverLevel)) {
+      return;
+    }
+
+    Vec3 position = position();
+    for (ServerPlayer player : serverLevel.players()) {
+      if (player.distanceToSqr(position) <= STOP_TURRET_SOUND_DISTANCE_SQR) {
+        stopTurretSounds(player, SoundSource.NEUTRAL);
+        stopTurretSounds(player, SoundSource.HOSTILE);
+      }
+    }
+  }
+
+  private static void stopTurretSounds(ServerPlayer player, SoundSource source) {
+    for (SoundEvent sound : turretStopSounds()) {
+      player.connection.send(new ClientboundStopSoundPacket(sound.getLocation(), source));
+    }
+  }
+
+  private static List<SoundEvent> turretStopSounds() {
+    return List.of(
+        PortalGunRegistries.TURRET_ACTIVE.get(),
+        PortalGunRegistries.TURRET_AUTOSEARCH.get(),
+        PortalGunRegistries.TURRET_COLLIDE.get(),
+        PortalGunRegistries.TURRET_DEPLOY.get(),
+        PortalGunRegistries.TURRET_DISABLED.get(),
+        PortalGunRegistries.TURRET_FIZZLER.get(),
+        PortalGunRegistries.TURRET_PICKUP.get(),
+        PortalGunRegistries.TURRET_RETIRE.get(),
+        PortalGunRegistries.TURRET_SEARCH.get(),
+        PortalGunRegistries.TURRET_SHOT_AT.get(),
+        PortalGunRegistries.TURRET_TIPPED.get(),
+        PortalGunRegistries.TURRET_FIRE.get(),
+        PortalGunRegistries.TURRET_FIRE_1.get(),
+        PortalGunRegistries.TURRET_FIRE_2.get(),
+        PortalGunRegistries.TURRET_FIRE_3.get(),
+        PortalGunRegistries.TURRET_LAUNCHED.get(),
+        PortalGunRegistries.TURRET_ORACLE.get(),
+        PortalGunRegistries.TURRET_DEFECTIVE.get(),
+        PortalGunRegistries.TURRET_WITNESS_DEATH.get(),
+        PortalGunRegistries.TURRET_SQUASHED.get(),
+        PortalGunRegistries.TURRET_SHOT_BY_LASER.get(),
+        PortalGunRegistries.TURRET_LIGHT_BRIDGE_BLOCK.get(),
+        PortalGunRegistries.TURRET_STUCK_IN_TUBE.get(),
+        PortalGunRegistries.TURRET_MECHANICAL_DEPLOY.get(),
+        PortalGunRegistries.TURRET_MECHANICAL_RETRACT.get(),
+        PortalGunRegistries.TURRET_MECHANICAL_ACTIVE.get(),
+        PortalGunRegistries.TURRET_ALARM.get(),
+        PortalGunRegistries.TURRET_PING.get(),
+        PortalGunRegistries.TURRET_DIE.get(),
+        PortalGunRegistries.TURRET_LOOP.get());
+  }
+
   private void explode() {
     if (!(level() instanceof ServerLevel serverLevel)) {
       return;
@@ -919,6 +977,15 @@ public class TurretEntity extends Mob {
   }
 
   @Override
+  public void remove(Entity.RemovalReason reason) {
+    if (!level().isClientSide()) {
+      stopTurretSounds();
+      clearPortalLaserSegments();
+    }
+    super.remove(reason);
+  }
+
+  @Override
   protected SoundEvent getDeathSound() {
     return PortalGunRegistries.TURRET_DIE.get();
   }
@@ -949,6 +1016,7 @@ public class TurretEntity extends Mob {
         if (!player.getInventory().add(stack)) {
           player.drop(stack, false);
         }
+        stopTurretSounds();
         discard();
       }
       return InteractionResult.sidedSuccess(level().isClientSide());

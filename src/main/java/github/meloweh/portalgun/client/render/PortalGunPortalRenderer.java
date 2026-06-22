@@ -31,9 +31,9 @@ public class PortalGunPortalRenderer extends EntityRenderer<PortalGunPortal> {
   private static final double SURFACE_EPSILON = 0.006D;
   private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
   private static final double OCCLUSION_TARGET_OFFSET = 0.03D;
-  private static final double OCCLUSION_MARGIN = 0.12D;
+  private static final double OCCLUSION_MARGIN = 0.025D;
   private static final int OCCLUSION_SAMPLES_PER_AXIS = 5;
-  private static final double OCCLUSION_SAMPLE_INSET = 0.08D;
+  private static final double OCCLUSION_SAMPLE_INSET = 0.04D;
 
   public PortalGunPortalRenderer(EntityRendererProvider.Context context) {
     super(context);

@@ -220,6 +220,7 @@ public class IrisPortalRenderer extends PortalRenderer {
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
             float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(false);
+            pipeline.get().beginHand();
             HandRenderer.INSTANCE.renderSolid(modelView, tickDelta, camera, gameRenderer, pipeline.get());
             HandRenderer.INSTANCE.renderTranslucent(modelView, tickDelta, camera, gameRenderer, pipeline.get());
         }

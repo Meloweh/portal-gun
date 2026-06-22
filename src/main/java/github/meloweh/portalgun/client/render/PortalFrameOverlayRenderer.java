@@ -1,5 +1,6 @@
 package github.meloweh.portalgun.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -344,13 +345,33 @@ public final class PortalFrameOverlayRenderer {
   }
 
   private static int preTranslucentDepthSourceFramebuffer() {
-    if (!PortalRendering.isRendering()) {
-      Minecraft minecraft = Minecraft.getInstance();
-      if (minecraft.getMainRenderTarget() != null) {
-        return minecraft.getMainRenderTarget().frameBufferId;
+    RenderTarget sourceTarget = preTranslucentDepthSourceTarget();
+    if (sourceTarget != null) {
+      return sourceTarget.frameBufferId;
+    }
+
+    int drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    if (drawFramebuffer != 0) {
+      return drawFramebuffer;
+    }
+
+    Minecraft minecraft = Minecraft.getInstance();
+    return minecraft.getMainRenderTarget() != null ? minecraft.getMainRenderTarget().frameBufferId : drawFramebuffer;
+  }
+
+  private static RenderTarget preTranslucentDepthSourceTarget() {
+    if (PortalRendering.isRendering()) {
+      return null;
+    }
+
+    Minecraft minecraft = Minecraft.getInstance();
+    if (Minecraft.useShaderTransparency() && minecraft.levelRenderer != null) {
+      RenderTarget itemEntityTarget = minecraft.levelRenderer.getItemEntityTarget();
+      if (itemEntityTarget != null) {
+        return itemEntityTarget;
       }
     }
-    return GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    return null;
   }
 
   private static SecondaryFrameBuffer acquirePreTranslucentDepthBuffer() {
