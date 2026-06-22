@@ -18,7 +18,7 @@
   ],
   "client": [
     "FallingBlockRendererMixin",
-    "GameRendererMixin",
+    "GameRendererZoomMixin",
     "ItemInHandLayerMixin",
     "MouseHandlerMixin"
   ],
