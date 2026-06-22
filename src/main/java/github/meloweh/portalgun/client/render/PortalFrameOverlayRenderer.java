@@ -33,17 +33,26 @@ import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 public final class PortalFrameOverlayRenderer {
   private static final double SURFACE_EPSILON = 0.006D;
   private static final double SHADER_FRAME_PLANE_SCALE = 2.45D;
-  private static final SecondaryFrameBuffer IRIS_DEPTH_SNAPSHOT = new SecondaryFrameBuffer();
+  private static final SecondaryFrameBuffer IRIS_COMPOSITE_DEPTH_SNAPSHOT = new SecondaryFrameBuffer();
+  private static final SecondaryFrameBuffer OVERLAY_FINAL_DEPTH_SNAPSHOT = new SecondaryFrameBuffer();
+  private static final List<SecondaryFrameBuffer> PRE_TRANSLUCENT_DEPTH_SNAPSHOTS = new ArrayList<>();
   private static final Deque<RenderPassFrames> RENDER_PASSES = new ArrayDeque<>();
+  private static RenderPassFrames activeIrisCompositePass;
+  private static int nextPreTranslucentDepthSnapshot;
 
   private PortalFrameOverlayRenderer() {}
 
   public static void beginFrame() {
     RENDER_PASSES.clear();
+    nextPreTranslucentDepthSnapshot = 0;
   }
 
   public static void beginRenderPass() {
-    RENDER_PASSES.push(new RenderPassFrames());
+    RENDER_PASSES.push(new RenderPassFrames(acquirePreTranslucentDepthBuffer()));
+  }
+
+  public static boolean hasPendingRenderPass() {
+    return !RENDER_PASSES.isEmpty();
   }
 
   public static void captureFrameMatrices(Matrix4f modelViewMatrix, Matrix4f projectionMatrix, Vec3 cameraPosition) {
@@ -96,31 +105,54 @@ public final class PortalFrameOverlayRenderer {
     renderQueuedOverlays(false);
   }
 
-  public static void renderQueuedOverlaysAfterIrisPortalComposite(Runnable irisPortalComposite) {
+  public static void capturePreTranslucentDepth() {
+    RenderPassFrames pass = RENDER_PASSES.peek();
+    if (pass == null) {
+      return;
+    }
+    pass.preTranslucentDepthSnapshot = captureDepthSnapshot(pass.preTranslucentDepthBuffer, preTranslucentDepthSourceFramebuffer());
+  }
+
+  public static boolean renderQueuedOverlaysAfterIrisPortalComposite(Runnable irisPortalComposite) {
     RenderPassFrames pass = RENDER_PASSES.poll();
     if (pass == null) {
       irisPortalComposite.run();
-      return;
+      return false;
     }
 
-    if (pass.queuedFrames.isEmpty() || !PortalRenderTypes.hasPortalShader()) {
-      pass.queuedFrames.clear();
-      irisPortalComposite.run();
-      return;
-    }
-
-    DepthSnapshot depthSnapshot = captureDepthSnapshot();
+    boolean hasRenderableOverlay = !pass.queuedFrames.isEmpty() && PortalRenderTypes.hasPortalShader();
+    DepthSnapshot depthSnapshot = !hasRenderableOverlay
+        ? null
+        : captureDepthSnapshot(IRIS_COMPOSITE_DEPTH_SNAPSHOT);
     try {
+      activeIrisCompositePass = pass;
       irisPortalComposite.run();
+      activeIrisCompositePass = null;
+      if (!hasRenderableOverlay) {
+        pass.queuedFrames.clear();
+        return false;
+      }
       if (depthSnapshot != null) {
-        restoreDepthSnapshot(depthSnapshot);
+        restoreDepthSnapshot(depthSnapshot, IRIS_COMPOSITE_DEPTH_SNAPSHOT);
       }
       renderQueuedOverlays(pass, false);
+      return true;
     }
     catch (Throwable throwable) {
+      activeIrisCompositePass = null;
       pass.queuedFrames.clear();
       throw throwable;
     }
+  }
+
+  public static boolean restoreActivePreTranslucentDepth(int targetFramebuffer) {
+    RenderPassFrames pass = activeIrisCompositePass;
+    if (pass == null || pass.preTranslucentDepthSnapshot == null) {
+      return false;
+    }
+
+    restoreDepthSnapshot(pass.preTranslucentDepthSnapshot, pass.preTranslucentDepthBuffer, targetFramebuffer);
+    return true;
   }
 
   private static void renderQueuedOverlays(boolean keepPortalStencil) {
@@ -158,6 +190,14 @@ public final class PortalFrameOverlayRenderer {
     Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
     var previousSorting = RenderSystem.getVertexSorting();
     Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+    int overlayFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    DepthSnapshot finalDepthSnapshot = null;
+    if (pass.preTranslucentDepthSnapshot != null) {
+      finalDepthSnapshot = captureDepthSnapshot(OVERLAY_FINAL_DEPTH_SNAPSHOT);
+      if (finalDepthSnapshot != null) {
+        restoreDepthSnapshot(pass.preTranslucentDepthSnapshot, pass.preTranslucentDepthBuffer, overlayFramebuffer);
+      }
+    }
 
     try {
       if (!keepPortalStencil) {
@@ -195,6 +235,9 @@ public final class PortalFrameOverlayRenderer {
     }
     finally {
       pass.queuedFrames.clear();
+      if (finalDepthSnapshot != null) {
+        restoreDepthSnapshot(finalDepthSnapshot, OVERLAY_FINAL_DEPTH_SNAPSHOT, overlayFramebuffer);
+      }
       modelViewStack.popMatrix();
       RenderSystem.applyModelViewMatrix();
       RenderSystem.setProjectionMatrix(previousProjection, previousSorting);
@@ -239,7 +282,11 @@ public final class PortalFrameOverlayRenderer {
     }
   }
 
-  private static DepthSnapshot captureDepthSnapshot() {
+  private static DepthSnapshot captureDepthSnapshot(SecondaryFrameBuffer snapshotBuffer) {
+    return captureDepthSnapshot(snapshotBuffer, GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING));
+  }
+
+  private static DepthSnapshot captureDepthSnapshot(SecondaryFrameBuffer snapshotBuffer, int sourceFramebuffer) {
     IntBuffer viewport = BufferUtils.createIntBuffer(4);
     GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
     int viewportX = viewport.get(0);
@@ -250,12 +297,12 @@ public final class PortalFrameOverlayRenderer {
       return null;
     }
 
-    int sourceDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    int previousDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
     int previousReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-    IRIS_DEPTH_SNAPSHOT.prepare(viewportWidth, viewportHeight);
-    int snapshotFramebuffer = IRIS_DEPTH_SNAPSHOT.fb.frameBufferId;
+    snapshotBuffer.prepare(viewportWidth, viewportHeight);
+    int snapshotFramebuffer = snapshotBuffer.fb.frameBufferId;
 
-    GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, sourceDrawFramebuffer);
+    GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, sourceFramebuffer);
     GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, snapshotFramebuffer);
     GL30.glBlitFramebuffer(
         viewportX, viewportY, viewportX + viewportWidth, viewportY + viewportHeight,
@@ -264,22 +311,27 @@ public final class PortalFrameOverlayRenderer {
     int error = GL11.glGetError();
 
     GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousReadFramebuffer);
-    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, sourceDrawFramebuffer);
+    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
 
     if (error != GL11.GL_NO_ERROR) {
       return null;
     }
-    return new DepthSnapshot(sourceDrawFramebuffer, viewportX, viewportY, viewportWidth, viewportHeight);
+    return new DepthSnapshot(sourceFramebuffer, viewportX, viewportY, viewportWidth, viewportHeight);
   }
 
-  private static void restoreDepthSnapshot(DepthSnapshot snapshot) {
-    if (IRIS_DEPTH_SNAPSHOT.fb == null) {
+  private static void restoreDepthSnapshot(DepthSnapshot snapshot, SecondaryFrameBuffer snapshotBuffer) {
+    restoreDepthSnapshot(snapshot, snapshotBuffer, snapshot.targetFramebuffer());
+  }
+
+  private static void restoreDepthSnapshot(DepthSnapshot snapshot, SecondaryFrameBuffer snapshotBuffer, int targetFramebuffer) {
+    if (snapshotBuffer.fb == null) {
       return;
     }
 
     int previousReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-    GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, IRIS_DEPTH_SNAPSHOT.fb.frameBufferId);
-    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, snapshot.targetFramebuffer());
+    int previousDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, snapshotBuffer.fb.frameBufferId);
+    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, targetFramebuffer);
     GL30.glBlitFramebuffer(
         0, 0, snapshot.width(), snapshot.height(),
         snapshot.viewportX(), snapshot.viewportY(), snapshot.viewportX() + snapshot.width(), snapshot.viewportY() + snapshot.height(),
@@ -287,14 +339,32 @@ public final class PortalFrameOverlayRenderer {
     int error = GL11.glGetError();
 
     GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousReadFramebuffer);
-    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, snapshot.targetFramebuffer());
+    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
 
+  }
+
+  private static int preTranslucentDepthSourceFramebuffer() {
+    if (!PortalRendering.isRendering()) {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.getMainRenderTarget() != null) {
+        return minecraft.getMainRenderTarget().frameBufferId;
+      }
+    }
+    return GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+  }
+
+  private static SecondaryFrameBuffer acquirePreTranslucentDepthBuffer() {
+    int index = nextPreTranslucentDepthSnapshot++;
+    while (PRE_TRANSLUCENT_DEPTH_SNAPSHOTS.size() <= index) {
+      PRE_TRANSLUCENT_DEPTH_SNAPSHOTS.add(new SecondaryFrameBuffer());
+    }
+    return PRE_TRANSLUCENT_DEPTH_SNAPSHOTS.get(index);
   }
 
   private static RenderPassFrames currentRenderPass() {
     RenderPassFrames pass = RENDER_PASSES.peek();
     if (pass == null) {
-      pass = new RenderPassFrames();
+      pass = new RenderPassFrames(acquirePreTranslucentDepthBuffer());
       RENDER_PASSES.push(pass);
     }
     return pass;
@@ -337,9 +407,15 @@ public final class PortalFrameOverlayRenderer {
   private record DepthSnapshot(int targetFramebuffer, int viewportX, int viewportY, int width, int height) {}
 
   private static final class RenderPassFrames {
+    private final SecondaryFrameBuffer preTranslucentDepthBuffer;
     private final List<QueuedFrame> queuedFrames = new ArrayList<>();
+    private DepthSnapshot preTranslucentDepthSnapshot;
     private Matrix4f modelViewMatrix;
     private Matrix4f projectionMatrix;
     private Vec3 cameraPosition = Vec3.ZERO;
+
+    private RenderPassFrames(SecondaryFrameBuffer preTranslucentDepthBuffer) {
+      this.preTranslucentDepthBuffer = preTranslucentDepthBuffer;
+    }
   }
 }

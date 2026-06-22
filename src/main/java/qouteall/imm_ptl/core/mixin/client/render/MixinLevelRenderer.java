@@ -40,6 +40,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import github.meloweh.portalgun.client.render.PortalFrameOverlayRenderer;
 import qouteall.imm_ptl.core.CHelper;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPCGlobal;
@@ -158,6 +159,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private void onMyBeforeTranslucentRendering(
         DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f modelView, Matrix4f matrix4f2, CallbackInfo ci
     ) {
+        PortalFrameOverlayRenderer.capturePreTranslucentDepth();
         IPCGlobal.renderer.onBeforeTranslucentRendering(modelView);
         
         MyGameRenderer.updateFogColor();

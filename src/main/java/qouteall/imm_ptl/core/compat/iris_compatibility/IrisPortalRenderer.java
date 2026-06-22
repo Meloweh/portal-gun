@@ -4,6 +4,13 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import github.meloweh.portalgun.client.render.PortalFrameOverlayRenderer;
+import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.pathways.HandRenderer;
+import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.apache.commons.lang3.Validate;
@@ -27,6 +34,7 @@ import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
 import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
 import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
@@ -141,6 +149,10 @@ public class IrisPortalRenderer extends PortalRenderer {
                     "Switched to compatibility portal rendering mode." +
                     " Portal-in-portal wont' be rendered");
             }
+
+            if (portalLayer == 0) {
+                PortalFrameOverlayRenderer.restoreActivePreTranslucentDepth(deferredFbs[portalLayer].fb.frameBufferId);
+            }
             
             initStencilForLayer(portalLayer);
             
@@ -178,6 +190,50 @@ public class IrisPortalRenderer extends PortalRenderer {
     @Override
     public void onHandRenderingEnded() {
     
+    }
+
+    public boolean didRenderPortalCompositeThisFrame() {
+        return portalRenderingNeeded && RenderStates.getRenderedPortalNum() != 0;
+    }
+
+    public static void renderFirstPersonHandsAfterPortalComposite(
+        Matrix4f modelView, DeltaTracker deltaTracker, Camera camera, GameRenderer gameRenderer
+    ) {
+        if (PortalRendering.isRendering() || !Iris.isPackInUseQuick()) {
+            return;
+        }
+
+        Optional<WorldRenderingPipeline> pipeline = Iris.getPipelineManager().getPipeline();
+        if (pipeline.isEmpty()) {
+            return;
+        }
+
+        Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean depthMaskWasEnabled = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+
+            float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(false);
+            HandRenderer.INSTANCE.renderSolid(modelView, tickDelta, camera, gameRenderer, pipeline.get());
+            HandRenderer.INSTANCE.renderTranslucent(modelView, tickDelta, camera, gameRenderer, pipeline.get());
+        }
+        finally {
+            gameRenderer.resetProjectionMatrix(previousProjection);
+            GL11.glDepthFunc(previousDepthFunc);
+            RenderSystem.depthMask(depthMaskWasEnabled);
+            if (depthWasEnabled) {
+                RenderSystem.enableDepthTest();
+            }
+            else {
+                RenderSystem.disableDepthTest();
+            }
+        }
     }
     
     private void initStencilForLayer(int portalLayer) {

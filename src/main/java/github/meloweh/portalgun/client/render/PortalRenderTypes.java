@@ -18,6 +18,8 @@ import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 
 @EventBusSubscriber(modid = PortalGunMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PortalRenderTypes extends RenderStateShard {
+  private static final ResourceLocation BLACK_HOLE_ITEM_TEXTURE =
+      ResourceLocation.fromNamespaceAndPath(PortalGunMod.MOD_ID, "textures/item/item_miniature_black_hole.png");
   @Nullable
   private static ShaderInstance portalShader;
   @Nullable
@@ -65,7 +67,9 @@ public final class PortalRenderTypes extends RenderStateShard {
   }
 
   public static RenderType blackHoleItem() {
-    return blackHoleItemShader == null ? RenderType.entityTranslucentEmissive(PortalBlockEntityRenderer.OPEN_TEXTURE) : BLACK_HOLE_ITEM;
+    return blackHoleItemShader == null || isIrisShaderpackActive()
+        ? RenderType.entityTranslucentEmissive(BLACK_HOLE_ITEM_TEXTURE)
+        : BLACK_HOLE_ITEM;
   }
 
   static boolean hasPortalShader() {
