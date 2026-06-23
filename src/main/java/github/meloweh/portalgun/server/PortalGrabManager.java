@@ -352,13 +352,11 @@ public final class PortalGrabManager {
       fallingBlock.setYRot(grab.player().getYRot());
       fallingBlock.yRotO = fallingBlock.getYRot();
     }
-    PortalTeleportResult teleportResult = grab.blockEntity()
-        ? PortalLinkManager.teleportGrabbedEntityThroughLinkedPortal(target, grab.ignoredPortalKey())
-        : null;
+    PortalTeleportResult teleportResult = PortalLinkManager.teleportGrabbedEntityThroughLinkedPortal(target, grab.ignoredPortalKey());
     if (teleportResult != null) {
       Entity teleportedTarget = teleportResult.entity();
       teleportedTarget.setNoGravity(true);
-      teleportedTarget.noPhysics = true;
+      teleportedTarget.noPhysics = grab.blockEntity();
       teleportedTarget.setDeltaMovement(Vec3.ZERO);
       teleportedTarget.resetFallDistance();
       if (teleportedTarget instanceof FallingBlockEntity fallingBlock) {
@@ -373,6 +371,8 @@ public final class PortalGrabManager {
       grab.finishOrStartPortalSeparation(teleportResult.source().portalKey(), teleportResult.destination().portalKey());
       grab.setLastFocus(null);
       syncGrabbedTargetHandoff(grab.player(), teleportedTarget);
+      PortalGunNetwork.sendToTrackingAndSelf(grab.player(),
+          new PortalGrabStatusPacket(grab.player().getId(), teleportedTarget.getId(), (float) grab.distance(), grab.blockEntity(), true));
       return true;
     }
     if (grab.isInPortalHandoffGrace()) {
