@@ -18,6 +18,7 @@ public final class PortalGunConfig {
   public static final ModConfigSpec.BooleanValue CAN_FIRE_THROUGH_LIQUID;
   public static final ModConfigSpec.BooleanValue CAN_PORTALS_RESIZE_WHEN_CREATED;
   public static final ModConfigSpec.BooleanValue CAN_PORTAL_PROJECTILES_CHUNKLOAD;
+  public static final ModConfigSpec.BooleanValue DISABLE_IMMERSIVE_VANILLA_NETHER_PORTALS;
   public static final ModConfigSpec.BooleanValue MOON_PORTALS;
   public static final ModConfigSpec.IntValue MOON_PORTAL_RANGE;
   public static final ModConfigSpec.IntValue TURRET_RANGE;
@@ -76,6 +77,9 @@ public final class PortalGunConfig {
     CAN_PORTAL_PROJECTILES_CHUNKLOAD = builder
         .comment("Allow portal projectiles to keep chunks loaded while travelling. Not ported yet.")
         .define("canPortalProjectilesChunkload", true);
+    DISABLE_IMMERSIVE_VANILLA_NETHER_PORTALS = builder
+        .comment("Make vanilla Nether portals use vanilla behavior instead of the embedded Immersive Portals backend. True disables immersive vanilla Nether portals.")
+        .define("disableImmersiveVanillaNetherPortals", true);
     MOON_PORTALS = builder
         .comment("Allow portal projectiles to create remote moon/earth portals when fired upward into open sky.")
         .define("moonPortals", true);
@@ -108,6 +112,13 @@ public final class PortalGunConfig {
         .defineInRange("oracleChance", 20, -1, 10000);
     builder.pop();
     COMMON_SPEC = builder.build();
+  }
+
+  public static boolean disableImmersiveVanillaNetherPortals() {
+    if (!COMMON_SPEC.isLoaded()) {
+      return true;
+    }
+    return DISABLE_IMMERSIVE_VANILLA_NETHER_PORTALS.get();
   }
 
   private PortalGunConfig() {}

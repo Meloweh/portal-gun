@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.platform_specific;
 
 import net.minecraft.util.Mth;
+import github.meloweh.portalgun.config.PortalGunConfig;
 import github.meloweh.portalgun.server.PortalGunWhitelistMode;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.portal.nether_portal.BlockPortalShape;
@@ -116,7 +117,8 @@ public class IPConfig {
         IPGlobal.looseMovementCheck = looseMovementCheck;
         IPGlobal.pureMirror = pureMirror;
         IPGlobal.indirectLoadingRadiusCap = indirectLoadingRadiusCap;
-        IPGlobal.netherPortalMode = whitelistMode ? netherPortalMode : IPGlobal.NetherPortalMode.vanilla;
+        boolean vanillaNetherPortalsOnly = PortalGunConfig.disableImmersiveVanillaNetherPortals();
+        IPGlobal.netherPortalMode = whitelistMode && !vanillaNetherPortalsOnly ? netherPortalMode : IPGlobal.NetherPortalMode.vanilla;
         IPGlobal.endPortalMode = whitelistMode ? endPortalMode : IPGlobal.EndPortalMode.vanilla;
         IPGlobal.reducedPortalRendering = reducedPortalRendering;
         IPGlobal.offsetOcclusionQuery = visibilityPrediction;
