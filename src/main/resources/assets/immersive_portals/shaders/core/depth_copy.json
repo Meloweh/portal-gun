@@ -1,0 +1,15 @@
+{
+  "vertex": "depth_copy",
+  "fragment": "depth_copy",
+  "samplers": [
+    { "name": "DepthSampler" }
+  ],
+  "uniforms": [
+    { "name": "SourceX", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "SourceY", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "SourceWidth", "type": "float", "count": 1, "values": [ 1.0 ] },
+    { "name": "SourceHeight", "type": "float", "count": 1, "values": [ 1.0 ] },
+    { "name": "TextureWidth", "type": "float", "count": 1, "values": [ 1.0 ] },
+    { "name": "TextureHeight", "type": "float", "count": 1, "values": [ 1.0 ] }
+  ]
+}
