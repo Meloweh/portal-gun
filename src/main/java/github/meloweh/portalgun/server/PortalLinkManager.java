@@ -59,6 +59,8 @@ public final class PortalLinkManager {
   private static final double PORTAL_ENDPOINT_REFRESH_DISTANCE = 4.0D;
   private static final double PORTAL_COLLISION_INDEX_DEPTH = 8.0D;
   private static final double PORTAL_COLLISION_INDEX_MARGIN = 1.0D;
+  private static final double PORTAL_ENTITY_FIT_MARGIN = 0.05D;
+  private static final double PORTAL_GRABBED_BLOCK_FIT_MARGIN = 0.35D;
 
   private PortalLinkManager() {}
 
@@ -1281,6 +1283,11 @@ public final class PortalLinkManager {
   private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint) {
     PortalBasis basis = PortalGeometry.basis(endpoint);
     Vec3 center = PortalGeometry.planeCenter(endpoint);
+    AABB currentBox = entity.getBoundingBox();
+    if (!isEntityFullyWithinPortalSpan(currentBox, endpoint, basis, portalFitMargin(entity))) {
+      return false;
+    }
+
     if (PortalTransform.crossesPortal(endpoint, entity, PORTAL_BOUND_MARGIN)) {
       return true;
     }
@@ -1293,7 +1300,6 @@ public final class PortalLinkManager {
 
     Vec3 previousPosition = new Vec3(entity.xo, entity.yo, entity.zo);
     Vec3 movement = entity.position().subtract(previousPosition);
-    AABB currentBox = entity.getBoundingBox();
     if (!overlapsPortalBounds(currentBox, endpoint, basis)) {
       return false;
     }
@@ -1438,12 +1444,16 @@ public final class PortalLinkManager {
   }
 
   private static boolean isEntityFullyWithinPortalSpan(AABB box, PortalEndpoint endpoint, PortalBasis basis) {
+    return isEntityFullyWithinPortalSpan(box, endpoint, basis, 0.0D);
+  }
+
+  private static boolean isEntityFullyWithinPortalSpan(AABB box, PortalEndpoint endpoint, PortalBasis basis, double margin) {
     PortalSpan span = PortalGeometry.span(endpoint, basis);
     Vec3 center = PortalGeometry.planeCenter(endpoint);
     Projection entityRight = projectAabb(box, center, basis.right());
     Projection entityUp = projectAabb(box, center, basis.up());
-    return entityRight.min() >= span.minRight() && entityRight.max() <= span.maxRight()
-        && entityUp.min() >= span.minUp() && entityUp.max() <= span.maxUp();
+    return entityRight.min() >= span.minRight() - margin && entityRight.max() <= span.maxRight() + margin
+        && entityUp.min() >= span.minUp() - margin && entityUp.max() <= span.maxUp() + margin;
   }
 
   private static double exitDistanceFromPlane(Entity entity, Direction facing) {
@@ -1518,6 +1528,10 @@ public final class PortalLinkManager {
       return false;
     }
 
+    if (!isEntityFullyWithinPortalSpan(entity.getBoundingBox(), endpoint, basis, portalFitMargin(entity))) {
+      return false;
+    }
+
     if (!overlapsPortalBounds(collisionBox, endpoint, basis, PORTAL_COLLISION_BOUND_MARGIN)) {
       return false;
     }
@@ -1528,6 +1542,10 @@ public final class PortalLinkManager {
 
   private static double collisionRemovalDepth(Entity entity) {
     return Math.max(Math.max(entity.getBbWidth(), entity.getBbHeight()) + entity.getDeltaMovement().length(), 1.0D);
+  }
+
+  private static double portalFitMargin(Entity entity) {
+    return PortalGrabManager.isActivelyGrabbedBlock(entity) ? PORTAL_GRABBED_BLOCK_FIT_MARGIN : PORTAL_ENTITY_FIT_MARGIN;
   }
 
   private static AABB collisionRemovalBounds(PortalEndpoint endpoint, double depth) {
