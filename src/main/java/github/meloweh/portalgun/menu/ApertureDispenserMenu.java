@@ -14,11 +14,12 @@ import net.minecraft.world.item.ItemStack;
 
 public class ApertureDispenserMenu extends AbstractContainerMenu {
   private static final int SLOT_COUNT = 9;
-  private static final int SETTINGS_COUNT = 3;
+  private static final int SETTINGS_COUNT = 4;
   private static final int BUTTON_TOGGLE_AUTO = 0;
   private static final int BUTTON_COOLDOWN_DOWN = 1;
   private static final int BUTTON_COOLDOWN_UP = 2;
   private static final int BUTTON_TOGGLE_TRACK_LANDED_BLOCKS = 3;
+  private static final int BUTTON_TOGGLE_JAM_STOP = 4;
   private static final int COOLDOWN_STEP_TICKS = 5;
   private static final int MAX_COOLDOWN_TICKS = 20 * 60;
   private final Container dispenser;
@@ -71,6 +72,10 @@ public class ApertureDispenserMenu extends AbstractContainerMenu {
     return settings.get(2) != 0;
   }
 
+  public boolean isJamStop() {
+    return settings.get(3) != 0;
+  }
+
   @Override
   public boolean clickMenuButton(Player player, int buttonId) {
     switch (buttonId) {
@@ -88,6 +93,10 @@ public class ApertureDispenserMenu extends AbstractContainerMenu {
       }
       case BUTTON_TOGGLE_TRACK_LANDED_BLOCKS -> {
         settings.set(2, isTrackingLandedBlocks() ? 0 : 1);
+        return true;
+      }
+      case BUTTON_TOGGLE_JAM_STOP -> {
+        settings.set(3, isJamStop() ? 0 : 1);
         return true;
       }
       default -> {

@@ -12,6 +12,7 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
   private static final ResourceLocation CONTAINER_LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/container/dispenser.png");
   private Button autoButton;
   private Button trackLandedBlocksButton;
+  private Button jamStopButton;
   private Button cooldownDownButton;
   private Button cooldownUpButton;
 
@@ -28,6 +29,9 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
         .build());
     trackLandedBlocksButton = addRenderableWidget(Button.builder(trackLandedBlocksButtonLabel(), button -> sendButton(3))
         .bounds(leftPos + 118, topPos + 17, 50, 20)
+        .build());
+    jamStopButton = addRenderableWidget(Button.builder(jamStopButtonLabel(), button -> sendButton(4))
+        .bounds(leftPos + 118, topPos + 42, 82, 20)
         .build());
     cooldownDownButton = addRenderableWidget(Button.builder(Component.literal("-"), button -> sendButton(1))
         .bounds(leftPos + 8, topPos + 42, 23, 20)
@@ -77,6 +81,9 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
     if (trackLandedBlocksButton != null) {
       trackLandedBlocksButton.setMessage(trackLandedBlocksButtonLabel());
     }
+    if (jamStopButton != null) {
+      jamStopButton.setMessage(jamStopButtonLabel());
+    }
   }
 
   private Component autoButtonLabel() {
@@ -85,5 +92,9 @@ public class ApertureDispenserScreen extends AbstractContainerScreen<ApertureDis
 
   private Component trackLandedBlocksButtonLabel() {
     return Component.literal(menu.isTrackingLandedBlocks() ? "[x] Block" : "[ ] Block");
+  }
+
+  private Component jamStopButtonLabel() {
+    return Component.literal(menu.isJamStop() ? "[x] Jam Stop" : "[ ] Jam Stop");
   }
 }

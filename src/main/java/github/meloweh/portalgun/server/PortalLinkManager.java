@@ -686,7 +686,8 @@ public final class PortalLinkManager {
       if (destination == null || endpoint.portalKey().equals(destination.portalKey())) {
         continue;
       }
-      if (!shouldTriggerPortal(entity, endpoint)) {
+      boolean allowInsideFallback = !allowGrabbedEntity;
+      if (!shouldTriggerPortal(entity, endpoint, allowInsideFallback)) {
         continue;
       }
 
@@ -812,7 +813,8 @@ public final class PortalLinkManager {
     if (source == null || destination == null) {
       return null;
     }
-    if (!shouldTriggerPortal(entity, source)) {
+    boolean allowInsideFallback = !allowGrabbedEntity;
+    if (!shouldTriggerPortal(entity, source, allowInsideFallback)) {
       return null;
     }
     if (!(level instanceof ServerLevel sourceLevel)) {
@@ -1281,6 +1283,10 @@ public final class PortalLinkManager {
   }
 
   private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint) {
+    return shouldTriggerPortal(entity, endpoint, true);
+  }
+
+  private static boolean shouldTriggerPortal(Entity entity, PortalEndpoint endpoint, boolean allowInsideFallback) {
     PortalBasis basis = PortalGeometry.basis(endpoint);
     Vec3 center = PortalGeometry.planeCenter(endpoint);
     AABB currentBox = entity.getBoundingBox();
@@ -1294,7 +1300,7 @@ public final class PortalLinkManager {
     if (shouldTriggerPlayerPortal(entity, endpoint, basis, center)) {
       return true;
     }
-    if (crossesPortalInside(entity, endpoint, basis, center)) {
+    if (allowInsideFallback && crossesPortalInside(entity, endpoint, basis, center)) {
       return true;
     }
 

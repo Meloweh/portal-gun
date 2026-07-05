@@ -66,6 +66,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
   private boolean deliveryCycleInProgress;
   private boolean deferredPowerOff;
   private boolean trackLandedBlocks = true;
+  private boolean jamStop = true;
   private int respawnCooldownTicks = DEFAULT_RESPAWN_COOLDOWN_TICKS;
   private int cooldownRemaining;
   private int reloadTicksRemaining;
@@ -90,6 +91,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
         case 0 -> autoRespawn ? 1 : 0;
         case 1 -> respawnCooldownTicks;
         case 2 -> trackLandedBlocks ? 1 : 0;
+        case 3 -> jamStop ? 1 : 0;
         default -> 0;
       };
     }
@@ -100,6 +102,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
         case 0 -> setAutoRespawn(value != 0);
         case 1 -> setRespawnCooldownTicks(value);
         case 2 -> setTrackLandedBlocks(value != 0);
+        case 3 -> setJamStop(value != 0);
         default -> {
         }
       }
@@ -107,7 +110,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     public int getCount() {
-      return 3;
+      return 4;
     }
   };
 
@@ -148,6 +151,16 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       this.trackLandedBlocks = trackLandedBlocks;
       if (!trackLandedBlocks) {
         clearTrackedLandedBlock();
+      }
+      setChanged();
+    }
+  }
+
+  public void setJamStop(boolean jamStop) {
+    if (this.jamStop != jamStop) {
+      this.jamStop = jamStop;
+      if (!jamStop) {
+        blockedReleaseTicks = 0;
       }
       setChanged();
     }
@@ -273,7 +286,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       blockedReleaseTicks--;
     }
 
-    if (redstonePowered && loaded && (pendingManualRelease || autoRespawn && !hasTrackedPayload()) && blockedReleaseTicks <= 0) {
+    if (redstonePowered && loaded && (pendingManualRelease || autoRespawn && !hasTrackedPayload()) && (!jamStop || blockedReleaseTicks <= 0)) {
       beginReleaseLoadedPayload();
       return;
     }
@@ -334,7 +347,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return;
     }
 
-    if (!serverLevel.noCollision(payload)) {
+    if (jamStop && !serverLevel.noCollision(payload)) {
       pendingManualRelease = false;
       blockedReleaseTicks = 10;
       return;
@@ -372,7 +385,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
       return;
     }
 
-    if (!serverLevel.noCollision(payload)) {
+    if (jamStop && !serverLevel.noCollision(payload)) {
       blockedReleaseTicks = 10;
       sync();
       return;
@@ -845,6 +858,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     ContainerHelper.loadAllItems(tag, items, registries);
     autoRespawn = tag.contains("autoRespawn") && tag.getBoolean("autoRespawn");
     trackLandedBlocks = !tag.contains("trackLandedBlocks") || tag.getBoolean("trackLandedBlocks");
+    jamStop = !tag.contains("jamStop") || tag.getBoolean("jamStop");
     respawnCooldownTicks = tag.contains("respawnCooldownTicks")
         ? Math.max(0, tag.getInt("respawnCooldownTicks"))
         : DEFAULT_RESPAWN_COOLDOWN_TICKS;
@@ -887,6 +901,7 @@ public class ApertureDispenserBlockEntity extends BaseContainerBlockEntity {
     ContainerHelper.saveAllItems(tag, items, registries);
     tag.putBoolean("autoRespawn", autoRespawn);
     tag.putBoolean("trackLandedBlocks", trackLandedBlocks);
+    tag.putBoolean("jamStop", jamStop);
     tag.putInt("respawnCooldownTicks", respawnCooldownTicks);
     tag.putInt("cooldownRemaining", cooldownRemaining);
     tag.putInt("reloadTicksRemaining", reloadTicksRemaining);
